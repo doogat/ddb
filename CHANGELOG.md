@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **cli**: `ddb schema sdl` prints the GraphQL SDL for a repo's installed typedefs without starting a server; `--out <path>` writes it to a file instead of stdout.
+- **server**: `/health` and `/health/ready` now report a `capabilities` array of feature-flag strings alongside `version`.
+- **graphql**: new `capabilities { version flags }` query field returns the server version and the same feature-flag list as `/health`.
 - **schema-apply**: a `unique_together` change on an EXISTING type now migrates the live table (`ALTER TABLE ... ADD/DROP UNIQUE`) instead of reporting `SCHEMA_UNSUPPORTED_CHANGE`; adding a constraint over rows with existing duplicates fails with a structured error before any typedef write, and re-apply is an idempotent no-op. (PRD 00184)
 - **ffi**: `ColumnDefRecord` (returned by `list_type_schemas`) gained a `zone` field (`Option<String>`) matching the GraphQL introspection value exactly, including `None`/null for an undeclared zone. The field is additive; regenerate the bindings. (PRD 00184)
 - **ffi**: `DoogatDriver.create_structured(title, tags, doogat_type, body, fields, on_conflict)` and `update_structured(id, UpdateStructuredInput { title, tags, doogat_type, body, fields, unset_fields })` take typed input and route through the app contract, returning `CreateResultRecord`/`UpdateResultRecord` with the id, meta, path and any warnings. They replace the raw-markdown `create_doogat`/`update_doogat` exports: conflict handling is explicit (`ConflictActionRecord`), an unregistered `doogat_type` creates a base doogat with an `UNREGISTERED_TYPE_BASE_ONLY` warning instead of failing, and warnings reach Swift/Kotlin callers instead of being dropped. Regenerate the bindings. (PRD 00177)

@@ -293,6 +293,15 @@ FFI is the embedded/mobile surface. It runs in-process with no server needed and
 - *Server auth* - the host app owns the repo in-process; no Bearer token or server auth is needed or available.
 - *Ongoing remote sync* - continuous push/pull runs through CLI `ddb sync` or the GraphQL `sync` mutation. FFI's remote-sync promise is `Specialized` (bundle-shaped export/import only).
 
+### Offline schema export
+
+`ddb schema sdl` prints the GraphQL SDL for a repo's installed typedefs without starting a server: no listener, no auth token, no network port. Use it to generate a typed GraphQL client (codegen) against a repo offline. Pass `--out <path>` to write the SDL to a file instead of stdout.
+
+```bash
+ddb schema sdl                      # print SDL to stdout
+ddb schema sdl --out schema.graphql # write SDL to a file
+```
+
 ### Auth and setup
 
 **Server-mode interfaces** (GraphQL, REST, PgWire, NoSQL HTTP) share one setup chain:

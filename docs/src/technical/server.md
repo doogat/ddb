@@ -173,7 +173,7 @@ Unauthenticated endpoints for monitoring and orchestration:
 | `GET /health/ready` | Actor alive + index reachable | 200 `{"status":"ok"}` or 503 `{"status":"degraded"}` |
 | `GET /health/live` | Process alive | Always 200 `{"status":"ok"}` |
 
-Ready response includes `version`, `uptime_seconds`, and `index_reachable` fields.
+Ready response includes `version`, `uptime_seconds`, `index_reachable`, and `capabilities` fields. `capabilities` is a flat array of feature-flag name strings, e.g. `["typed_orderby_base_fields", "relation_where_filters", "inline_zone_ddl", "schema_apply", "offline_sdl", "capabilities_handshake"]`. It is the same set the GraphQL `capabilities { version flags }` query field returns (see [Capabilities](#capabilities)).
 
 ## Authentication
 
@@ -284,6 +284,16 @@ input SearchFieldFilter {
   in: [String]
 }
 ```
+
+### Capabilities
+
+Clients can ask the server which features it supports:
+
+```graphql
+{ capabilities { version flags } }
+```
+
+`version` is the server's semver version. `flags` is the same flat array of feature-flag name strings that `/health` reports in its `capabilities` field. Both read from one module, `ddb-server/src/capabilities.rs`, so the two never drift.
 
 ### Mutations
 
