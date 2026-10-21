@@ -208,6 +208,49 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn offline_sdl_equals_served_sdl_for_same_typedefs() {
+        // Conformance: the offline export path (`render_sdl`, reloader: None)
+        // and the live server path (reloader: Some) must emit identical SDL.
+        let tmp = tempfile::tempdir().unwrap();
+        let (actor, pool) = test_actor_and_pool(tmp.path());
+
+        let schemas = vec![
+            make_table_schema("link", vec![simple_column("url")]),
+            make_table_schema("test-item", vec![simple_column("status")]),
+        ];
+
+        let offline = build_schema(actor.clone(), pool.clone(), schemas.clone(), None)
+            .expect("offline schema should build")
+            .sdl();
+
+        let (reloader, _swap) = SchemaReloader::new(actor.clone(), pool.clone());
+        let served = build_schema(actor, pool, schemas, Some(reloader))
+            .expect("served schema should build")
+            .sdl();
+
+        assert!(
+            offline.contains("type Link {") && offline.contains("type TestItem {"),
+            "fixture typedefs must appear in SDL, got:\n{offline}"
+        );
+        assert_eq!(offline, served, "exported SDL must equal served SDL");
+    }
+
+    #[tokio::test]
+    async fn empty_typedef_set_builds_base_sdl() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (actor, pool) = test_actor_and_pool(tmp.path());
+
+        let sdl = build_schema(actor, pool, Vec::<TableSchema>::new(), None)
+            .expect("empty typedef set must still build a schema")
+            .sdl();
+
+        assert!(
+            sdl.contains("type Query {") && sdl.contains("type Mutation {"),
+            "empty typedef set must yield base root types, got:\n{sdl}"
+        );
+    }
+
+    #[tokio::test]
     async fn build_schema_includes_hyphenated_type() {
         let tmp = tempfile::tempdir().unwrap();
         let (actor, pool) = test_actor_and_pool(tmp.path());
