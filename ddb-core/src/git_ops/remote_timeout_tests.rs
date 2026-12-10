@@ -22,7 +22,7 @@ use crate::error::{codes, DoogatError};
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::sync::{mpsc, Once};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use tempfile::TempDir;
 
 const BOUND: Duration = Duration::from_secs(1);
@@ -95,6 +95,19 @@ fn assert_remote_timeout(err: &DoogatError) {
     );
 }
 
+/// Wait for a remote call running on another thread. A call that never
+/// returns fails the test at the bound instead of hanging the whole run:
+/// on Windows, libgit2's WinHTTP transport ignores the server timeout
+/// (PRD 00246).
+fn recv_within<T>(rx: &mpsc::Receiver<T>) -> T {
+    rx.recv_timeout(BOUND * 4).unwrap_or_else(|_| {
+        panic!(
+            "remote call did not return within {:?}: the remote timeout never fired",
+            BOUND * 4
+        )
+    })
+}
+
 fn assert_stall_times_out(op: Op, prefix: &'static [u8]) {
     ensure_remote_timeouts_installed();
     let (url, closed) = stalled_remote(prefix);
@@ -103,12 +116,14 @@ fn assert_stall_times_out(op: Op, prefix: &'static [u8]) {
     repo.add_remote("origin", &url).unwrap();
     let head_before = repo.head_oid().unwrap();
 
-    let start = Instant::now();
-    let err = run(&repo, op).unwrap_err();
-    let elapsed = start.elapsed();
+    let (done_tx, done_rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let result = run(&repo, op);
+        let _ = done_tx.send((repo, result));
+    });
+    let (repo, result) = recv_within(&done_rx);
 
-    assert_remote_timeout(&err);
-    assert!(elapsed < BOUND * 4, "returned after {elapsed:?}, bound {BOUND:?}");
+    assert_remote_timeout(&result.unwrap_err());
     closed
         .recv_timeout(Duration::from_secs(2))
         .expect("connection still open after the call returned");
@@ -167,6 +182,7 @@ fn unrelated_writer_proceeds_during_blocked_fetch() {
         "fetch finished before the writer ran; the fixture did not stall"
     );
 
+    recv_within(&done_rx);
     let err = fetcher.join().unwrap().unwrap_err();
     assert_remote_timeout(&err);
     assert_eq!(repo.read_file("ddb/local.md").unwrap(), "local");
