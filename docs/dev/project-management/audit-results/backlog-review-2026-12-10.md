@@ -78,11 +78,11 @@ None that block. Decisions taken under the standing authorization are listed bel
 
 ## Gaps
 
-- Hold PRDs 00179, 00182, 00185 carry the same tree defect that parked them. They are not dependencies of this batch and were not edited.
+- Hold PRDs 00179, 00182, 00185 carried the same tree defect that parked them. Fixed in the follow-up pass (see "Follow-up pass").
 - 00181 (index health) and 00180 (server hardening) stay parked; 00193 and 00206 were adjusted for that.
 - The OpenSSL 4 migration had no owner; it is done by commit 2519a0d.
 - Red Tier 2 CI on master has no owner (details in "CI state"). This is a lens G gap (missing enabler): every PRD in the batch assumes that CI runs its e2e scenarios.
-- ddb `AGENTS.md` still says PRDs, plans, worktrees and walkthroughs live in `dev/local/...`.
+- ddb `AGENTS.md` said PRDs, plans, worktrees and walkthroughs live in `dev/local/...`. Fixed in the follow-up pass.
 
 ## End state after this batch
 
@@ -162,7 +162,7 @@ Checks after the last edit:
 - Lens A re-run: every task line has an `Acceptance:` clause (counts above); every frontmatter key is recognized; a sweep for guess markers, stubs and human-in-the-loop phrases finds nothing in the backlog (the same sweep finds the two old markers in the committed 00204 and 00205).
 - 00204 candidate: `git apply --check` against master 798d6b5 applies 9 of 10 files with line offsets; the CHANGELOG hunk fails on context drift. The PRD says so.
 
-Left open (durable list; each also appears in the final report):
+Left open at the end of the apply pass (status after the follow-up pass is in "Follow-up pass"):
 
 - `~/.cargo/bin/ddb` is still the old binary linked to `openssl@3` and does not start. It does not block this repository's loop (the e2e suite uses `target/debug/ddb`), but it blocks jink's tests. Fix: `cargo install --locked --path ddb-cli` from this repository, outside the agent sandbox.
 - Hold PRDs 00179, 00182, 00185: same tree defect, not edited.
@@ -197,3 +197,17 @@ Measured 2026-12-10 with `gh run list` / `gh run view` (runs 48555404299 and 483
   - Linux e2e: 630 passed, 1 failed: `concurrent_writes::concurrent_cold_start_creates_bootstrap_the_index_and_lose_no_commit` (`sql: no such table: _ddb_fts`). Owned by hold PRD `00169b-serialize-cold-start-index-rebuild-v1.md`, which is parked.
   - macOS full suite: `ddb-core/tests/app_contract_error_t6.rs` `maps_internal_core_errors_to_internal_app_errors` expects `INTERNAL_ERROR`/Internal for a sql-engine error; the error table now returns `SQL_ERROR`/InvalidInput. The local per-task gate never runs this file (test-ci runs lib and bin targets only). Unowned; which side is right was not checked.
   - Windows full suite: cancelled at the 6-hour limit. Cause not investigated. Unowned.
+
+## Follow-up pass
+
+Done 2026-12-10, after the maintainer reinstalled `~/.cargo/bin/ddb` (now `ddb 0.2.7`, linked to OpenSSL 4).
+
+- **Advisories.** Every vulnerability and unsound advisory is cleared: the semver-compatible updates above; `tokio` 1.49.0 -> 1.54.1 (`cargo update -p tokio --precise 1.54.1`, which also moved `mio`, `socket2`, `libc` and `tokio-macros`; a plain `-p tokio` kept those locked, so the toolchain pin was not the blocker); `rusqlite` 0.32 -> 0.41 in `ddb-core` and `ddb-server` (`libsqlite3-sys` 0.39.1, SQLite CVE fix). 0.41 is the smallest release with the fix; 0.41 and 0.44 both need Rust 1.89. Two API breaks fixed: `usize` lost `FromSql` (`COUNT(*)` now reads as `i64`, `ddb-core/src/indexer/search/mod.rs`), and `Statement::column_names()` returns an iterator (`ddb-core/src/indexer/mod.rs`). Local `cargo-deny check advisories` (0.20.2): 0 vulnerabilities; 4 `unmaintained` errors remain, none with a safe upgrade: `chrono` (RUSTSEC-2026-0543; direct, and through `pgwire` and `postgres-types`), `unsafe-libyaml` (RUSTSEC-2024-0449, through the direct dependency `serde_yaml`), `basic-toml` (RUSTSEC-2026-0374, through `uniffi`), `pin-utils` (RUSTSEC-2026-0441, through `hyper`). Three yanked-crate warnings (`chacha20`, `pin-project-lite`, `spin`). How the deny policy treats `unmaintained` is a maintainer decision; until then the CI "Dependency policy" step stays red.
+- **Stale test.** `ddb-core/tests/app_contract_error_t6.rs` was wrong, not the code: commit 56fe027 (2026-10-17) mapped `SqlEngine` to `SQL_ERROR`/InvalidInput/422 on purpose, and the unit tests pin it (`ddb-core/src/app_contract/error/tests.rs:60`). The case moved to its own test that pins the table row.
+- **Windows hang.** Root cause: with the `https` feature, `libgit2-sys` builds libgit2 with WinHTTP on Windows; WinHTTP hardcodes infinite timeouts and ignores `GIT_OPT_SET_SERVER_TIMEOUT`. So the four `git_ops::remote_timeout_tests::*_stalled_*` tests hang, and `ddb sync` against a stalled HTTP(S) remote still hangs on Windows. The stall tests now fail at their bound instead of hanging (Windows nightly stays red, but finishes and reports). Product gap filed as hold stub 00246; the Unreleased CHANGELOG entry names it.
+- **Cold-start race (00169b).** Its Solution already shipped with 00169. The race persists; hypothesis and the un-park condition are recorded at the top of 00169b. Kept in hold.
+- **Hold trees.** 00179, 00182, 00185: trees now name the 00183 split directories, docs, tests and CHANGELOG; the scratch tree check parses every entry (only files the PRD creates are new). Line numbers inside 00179 and 00182 still predate the split; each says so.
+- **jink 00033 gaps.** `title_template` in schema apply: hold stub 00244 (confirmed by code reading). Quoted string default round-trip: hold stub 00245 (suspected, needs a probe). `unique_together` evolution: already hold 00184.
+- **Pre-commit hook not enabled.** `AGENTS.md` Setup says `git config core.hooksPath dev/hooks`, but `dev/hooks/pre-commit` runs `cargo fmt --check`, and 110 files on master are not rustfmt-clean (`cargo fmt --all -- --check -l`, all older than this pass). Enabling the hook would block every commit, the loop's included, so `core.hooksPath` stays at `.git/hooks`. A repo-wide `cargo fmt` shifts the line numbers that the backlog PRDs cite, so it is a maintainer decision (run it before the loop and let catchup re-ground, or after the batch).
+- **Repo hygiene.** Branch `fast-track/ft-8b` deleted (was d7867d2, merged); `AGENTS.md` and `agent_docs/showboat-walkthroughs.md` now name `docs/dev/project-management/...`. `dev/bin/safe-showboat-verify` still creates its throwaway worktree under the globally ignored `dev/local/worktrees/`; it works and was not changed.
+- **Not done here.** wip 00186 review (needs a fresh session; the loop resumes it). 00204 FT-8b (fast-track or loop). 00206 split (after 00180).

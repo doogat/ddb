@@ -95,6 +95,14 @@ ddb-client/                 # NEW workspace crate (add to root Cargo.toml member
     ├── error.rs            # Maps to: Typed error codes (reuses ddb_core::error::codes)
     └── readiness.rs        # Maps to: Readiness (wait_ready)
 Cargo.toml                  # Maps to: add "ddb-client" to members/default-members
+Cargo.lock                  # Maps to: lockfile entry for the new crate
+CHANGELOG.md                # Maps to: Added entry
+docs/src/
+├── SUMMARY.md              # Maps to: link the client page
+├── technical/
+│   └── client.md           # Maps to: NEW client page (construction, auth, error codes, readiness)
+└── guide/
+    └── building-apps.md    # Maps to: cross-reference to the client page
 ```
 
 ### Module: transport (ddb-client/src/transport.rs)
@@ -153,7 +161,7 @@ No dependencies - built first.
 
 **Tasks**:
 - [ ] Add `wait_ready()` backoff over `/health` + the `DdbClient` facade re-exports (depends on: Phase 1) - Acceptance: `wait_ready()` returns once healthy, errors on timeout.
-- [ ] Crate integration tests against the mocked transport (MVP; a spawned ephemeral server via 00188 is an optional later add, not a dependency); add `docs/src/technical/` client page + cross-ref from `docs/src/guide/building-apps.md`; CHANGELOG (depends on: Phase 1) - Acceptance: integration tests green; docs describe construction, auth, error codes, readiness. No CLI/server surface is added, so no smoke/walkthrough is required (library crate) — this is called out so the omission is deliberate, not missed.
+- [ ] Crate integration tests against the mocked transport (MVP; a spawned ephemeral server via 00188 is an optional later add, not a dependency); add the `docs/src/technical/client.md` client page (linked from `docs/src/SUMMARY.md`) + cross-ref from `docs/src/guide/building-apps.md`; CHANGELOG (depends on: Phase 1) - Acceptance: integration tests green; docs describe construction, auth, error codes, readiness. No CLI/server surface is added, so no smoke/walkthrough is required (library crate) — this is called out so the omission is deliberate, not missed.
 
 **Exit Criteria**: workspace-delivered crate with tests + docs; registry publication is outside scope; jink can depend on it.
 

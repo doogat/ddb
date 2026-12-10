@@ -1,6 +1,14 @@
 # Serialize Cold-Start Index Rebuild Across Processes
 
-## Problem
+## Status 2026-12-10 (backlog review follow-up)
+
+The Solution below already shipped with PRD 00169 (2026-08-16): `locked_rebuild` takes `ddb-rebuild.lock` and re-checks before the drop (`ddb-core/src/indexer/rebuild.rs:538`), lock ordering is documented (`ddb-core/src/git_ops/write_lock.rs:13`), and the e2e runs without warm-up (`tests/e2e/concurrent_writes.rs:126`). The race still fails nightly: linux-e2e run 48354575005 failed `concurrent_cold_start_creates_bootstrap_the_index_and_lose_no_commit` with `sql: no such table: _ddb_fts`.
+
+Hypothesis (code reading, not reproduced): after a waiter gets the lock, a peer's commit can make the index stale again. `locked_rebuild` then runs the full destructive `rebuild` (`ddb-core/src/indexer/rebuild.rs:543-546`), although a stored HEAD now exists and `incremental_reindex` would do. Writers do not hold the rebuild lock, so a peer writing to `_ddb_fts` during that drop fails. A likely fix: after the lock, full-rebuild only when the index is corrupt or has no stored HEAD; otherwise reindex incrementally.
+
+Un-park only after a rewrite around this finding, with a new five-digit number (`00169b` does not match the `NNNNN-` selection pattern).
+
+## Problem (original, 2026-07)
 
 Concurrent writers on a cold repo (no stored HEAD in `_ddb_meta`) each take the destructive full-rebuild path in `rebuild_if_stale` (`ddb-core/src/indexer/rebuild.rs:442-450`): `drop_all_tables()` then recreate FTS. Nothing serializes this across processes, so concurrent cold starts stomp on each other's FTS bootstrap and fail with `sql: no such table: _ddb_fts` / `_ddb_boost`. Found while writing the PRD 00162 concurrent-write e2e (8 concurrent `ddb create` on a cold repo). The 00162 git write lock serializes git commits, not the SQLite rebuild, so it does not cover this. Not data loss — the index is a derived cache, rebuildable from git — but an availability gap: concurrent cold starts can error. The 00162 e2e currently works around it by warming the index with one sequential create before going concurrent; that workaround masks the gap.
 

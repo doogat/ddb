@@ -4,7 +4,7 @@ Executable feature demos built with [showboat](https://github.com/simonw/showboa
 
 ## Location and naming
 
-`dev/local/walkthroughs/{5-digit}-{slug}.md` — e.g. `00001-crud-basics.md`
+`docs/dev/project-management/walkthroughs/{5-digit}-{slug}.md` — e.g. `00001-crud-basics.md`
 
 ## Installation
 
@@ -44,11 +44,11 @@ Each `showboat exec` runs in its own shell. Variables, background jobs, and work
 
 ```text
 WD=/tmp/ddb-demo-feature
-showboat init dev/local/walkthroughs/00001-feature.md "Feature Name"
-showboat note dev/local/walkthroughs/00001-feature.md "Initialize a repo."
-showboat exec --workdir $WD dev/local/walkthroughs/00001-feature.md bash "mkdir -p $WD && ddb init"
-showboat exec --workdir $WD dev/local/walkthroughs/00001-feature.md bash "ddb create --title 'Test'"
-showboat exec dev/local/walkthroughs/00001-feature.md bash "rm -rf $WD"
+showboat init docs/dev/project-management/walkthroughs/00001-feature.md "Feature Name"
+showboat note docs/dev/project-management/walkthroughs/00001-feature.md "Initialize a repo."
+showboat exec --workdir $WD docs/dev/project-management/walkthroughs/00001-feature.md bash "mkdir -p $WD && ddb init"
+showboat exec --workdir $WD docs/dev/project-management/walkthroughs/00001-feature.md bash "ddb create --title 'Test'"
+showboat exec docs/dev/project-management/walkthroughs/00001-feature.md bash "rm -rf $WD"
 ```
 
 **Server walkthrough** — use PID file pattern since background jobs don't persist across exec calls:
@@ -61,7 +61,7 @@ showboat exec ... bash "kill \$(cat /tmp/ddb-serve.pid) && rm /tmp/ddb-serve.pid
 
 ## Maintenance
 
-Walkthroughs are local working documents (`dev/local/` is gitignored). They can be regenerated anytime. When CLI output changes cause `showboat verify` to fail, regenerate using `showboat extract` to get the original commands, then re-execute.
+Walkthroughs are tracked in git under `docs/dev/project-management/walkthroughs/`. They can be regenerated anytime. When CLI output changes cause `showboat verify` to fail, regenerate using `showboat extract` to get the original commands, then re-execute.
 
 ## Verifying walkthroughs safely
 

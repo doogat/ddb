@@ -61,7 +61,7 @@ Follow SOLID and Clean Architecture principles as adapted for Rust. These are ma
 Full rationale, evidence, and current-gap tracking in `docs/src/technical/invariants.md`. These are non-negotiable; a change that breaks one is wrong even if tests pass.
 
 - **Every git write holds the repo write lock — merges, sync, and bundle import included.** All commit/delete/rename/merge/checkout-moving paths must run inside the repo-scoped advisory write lock and build trees from fresh state. Never use the cached `repo.index()` for a write; never add a new write path that skips the lock. (Lock shipped for the 8 CRUD paths: 00162, done. Delete-path `fresh_index()` and the merge/sync lock + fresh merge staging shipped 2026-07-16 as 00163. Bundle import's merge leg now runs through the same write-locked merge engine (`merge_remote` + `apply_merge_result` + the new write-locked `delete_remote_ref`): 00168, done. Its unbundle/fetch object-preparation leg (`unbundle_git_objects`) still runs unlocked before the merge — known gap, does not move `HEAD` or the working tree.)
-- **Merges preserve BOTH sides' changes — deletions included.** The conflicted-merge tree must be a true three-way merge classified against the merge base. A two-way ours→theirs diff cannot express this: today it resurrects theirs' deletions AND silently reverts ours' non-conflicting edits, and the naive fix (staging `Delta::Deleted` gated by the conflict set) deletes ours-created files — proven empirically 2026-07-16 (`dev/local/designs/00200-make-merge-tree-three-way-v1-evidence.md`). Never patch individual delta arms; classify against the merge base. (Tracked: 00200 make-merge-tree-three-way, runs immediately after 00163.)
+- **Merges preserve BOTH sides' changes — deletions included.** The conflicted-merge tree must be a true three-way merge classified against the merge base. A two-way ours→theirs diff cannot express this: today it resurrects theirs' deletions AND silently reverts ours' non-conflicting edits, and the naive fix (staging `Delta::Deleted` gated by the conflict set) deletes ours-created files — proven empirically 2026-07-16 (`docs/dev/project-management/designs/00200-make-merge-tree-three-way-v1-evidence.md`). Never patch individual delta arms; classify against the merge base. (Tracked: 00200 make-merge-tree-three-way, runs immediately after 00163.)
 - **IDs are minted through one repo-aware path.** No mint path may use `exists = |_| false` or allocate future-dated timestamps. All minting checks actual repo/index existence. The ~1/sec/process ceiling is a known, tracked limitation (00170) — do not "fix" it ad hoc. (Tracked: 00164 unify-id-minting, 00170 id-throughput-ceiling-decision.)
 - **Conflict resolution is a pure function of its inputs.** Set stable Automerge actor IDs (derived from blob OIDs / node UUIDs); never rely on default random actor IDs. If a decision claims HLC ordering, the feeding commits must carry an HLC trailer. (Tracked: 00165 deterministic-crdt-resolution, 00166 make-hlc-load-bearing.)
 - **One bad file never fails the batch.** Read/list/index paths degrade per-item into structured warnings (as the full rebuild already does); only an explicit `--strict` mode hard-fails. (Tracked: 00169 poison-file-reindex-resilience.)
@@ -85,9 +85,9 @@ git config core.hooksPath dev/hooks
 - DoogatId: 14-digit timestamp string (YYYYMMDDHHmmss)
 - Doogats stored at `ddb/{id}.md`, typedefs at `ddb/_typedef/{id}.md`
 - Data dir: `.ddb/`, node file: `.git/ddb-node`, git signature: `ddb`
-- Plan documents go in `dev/local/plans/` (gitignored), NOT in `docs/`
-- Product Requirement Documents (PRDs) go in `dev/local/prds/` (gitignored), NOT in `docs/`
-- Git worktrees go in `dev/local/worktrees/` (gitignored), nowhere else
+- Plan documents go in `docs/dev/project-management/plans/` (tracked); remove a plan once it is executed
+- Product Requirement Documents (PRDs) go in `docs/dev/project-management/prds/{backlog,wip,hold,done}/` (tracked)
+- Git worktrees go in `~/git/src/worktrees/ddb/{name}`, nowhere else
 - Releases: use `dev/bin/release` only. Never `gh release create` manually - CI creates the GitHub release with binary artifacts on tag push
 - Never close GitHub issues (`gh issue close`) — the maintainer closes them; report open issues as observations instead
 - Push `master` at the end of each PRD (after the PRD's commits land). This overrides the global autopilot "don't push" default and applies to this repository only — nightly CI (`full-validation.yml`) needs the new commits on `origin/master` to exercise the heavy Tier 2 battery against the latest work.
@@ -125,13 +125,13 @@ These are authoring obligations, not local execution gates:
 - **Smoke/integration scenario authoring** — if the PRD adds a CLI command or user-facing behavior, add a `smoke_` scenario under `tests/e2e/`. If it adds a server endpoint, sync behavior, CRDT logic, or a multi-step workflow, add an `integration_` scenario there. Register new modules in `tests/e2e/main.rs`. Execution of these Rust e2e scenarios is delegated to CI (Tier 2). Upstream jink-feedback repros for the SQL regression suite live at `dev/local/specs/jink-feedback/ddb-repros/` (gitignored and machine-local — absent on fresh checkouts; skip this channel when the directory is missing); if present, run `bash dev/local/specs/jink-feedback/ddb-repros/run-all.sh` for an independent verification channel when investigating.
 - **E2E test authoring** — new user-facing behavior still requires its e2e test written under `tests/e2e/`. The test is authored as part of the PRD; execution happens in CI.
 - **Docs** — update relevant files in `docs/src/` to reflect any behavioral or API changes.
-- **Walkthrough** — if the PRD adds a CLI command, server endpoint, or user-facing behavior, create an executable showboat walkthrough in `dev/local/walkthroughs/` (see Showboat Walkthroughs below).
+- **Walkthrough** — if the PRD adds a CLI command, server endpoint, or user-facing behavior, create an executable showboat walkthrough in `docs/dev/project-management/walkthroughs/` (see Showboat Walkthroughs below).
 - **Architecture doc** — if the PRD changes module boundaries, data flow, or key types, update `docs/src/technical/walkthrough.md`.
 - **Push `master`** — after the PRD's commits land, push `master` so nightly Tier 2 CI exercises the new work. This overrides the global autopilot "don't push" default for this repo only (see Conventions above for the full rule).
 
 ## Showboat Walkthroughs
 
-Executable feature demos (proof of work) at `dev/local/walkthroughs/{5-digit}-{slug}.md`, built with [showboat](https://github.com/simonw/showboat). Full guide (CLI reference, execution model, CLI/server patterns, regeneration, wrapper regression test): `agent_docs/showboat-walkthroughs.md`. Two safety rules always apply:
+Executable feature demos (proof of work) at `docs/dev/project-management/walkthroughs/{5-digit}-{slug}.md`, built with [showboat](https://github.com/simonw/showboat). Full guide (CLI reference, execution model, CLI/server patterns, regeneration, wrapper regression test): `agent_docs/showboat-walkthroughs.md`. Two safety rules always apply:
 
 - Never edit walkthrough files directly (no `Edit`, `Write`, `sed`) — all content flows through the showboat CLI (`init`/`note`/`exec`/`pop`/`extract`).
 - Never run `showboat verify` from the project root — it re-executes blocks in the caller's cwd and writes real commits to master. Use `dev/bin/safe-showboat-verify <walkthrough>`.

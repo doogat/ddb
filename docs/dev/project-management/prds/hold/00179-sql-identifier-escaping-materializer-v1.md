@@ -80,31 +80,38 @@ Downstream apps (jink) that sync content from multiple, not-fully-trusted source
 
 ```
 ddb-core/src/sql_engine/
-├── dml.rs               # Maps to: remaining derived-SQL identifier sinks
-├── builders.rs          # Maps to: synced typedef validation
-└── helpers.rs           # Maps to: Shared quote_ident util (promoted from schema_diff/plan.rs)
+├── dml/                 # Maps to: remaining derived-SQL identifier sinks
+├── builders/            # Maps to: synced typedef validation
+└── helpers/             # Maps to: Shared quote_ident util (promoted from schema_diff/plan.rs)
 ddb-core/src/schema_diff/
 ├── desired.rs           # Maps to: consolidated validator with typedef grammar
 └── plan.rs              # Maps to: reuse the shared quote_ident (drop the private copy)
 ddb-core/src/indexer/
 ├── filter.rs            # Maps to: replace escape_sql_ident and its callers
-├── search.rs            # Maps to: shared identifier quoting at search sinks
-└── materialize.rs       # Maps to: Escape identifiers in the materializer
+├── search/              # Maps to: shared identifier quoting at search sinks
+└── materialize/         # Maps to: Escape identifiers in the materializer
 ddb-core/src/service/
 ├── delete.rs            # Maps to: Escape the delete DELETE-FROM identifier
 ├── create.rs            # Maps to: Validate type name + field keys on create
 └── batch.rs             # Maps to: Validate type name + field keys on create (batch path)
 ddb-server/src/
 ├── relation_filter.rs   # Maps to: shared quoting at relation sinks
-└── filter.rs            # Maps to: Escape where-compiler column identifiers
+└── filter/              # Maps to: Escape where-compiler column identifiers
+tests/e2e/               # Maps to: regression coverage (odd type name e2e)
+docs/src/technical/
+├── indexer.md           # Maps to: docs for escaping
+└── errors.md            # Maps to: docs for write-boundary validation
+CHANGELOG.md             # Maps to: Fixed entry
 ```
 
-### Module: sql_engine (ddb-core/src/sql_engine/helpers.rs)
+Paths updated 2026-12-10: PRD 00183 split `dml.rs`, `builders.rs`, `helpers.rs`, `materialize.rs`, `search.rs` and `ddb-server/src/filter.rs` into directories. Line numbers in this PRD predate that split; re-verify at execution.
+
+### Module: sql_engine (ddb-core/src/sql_engine/helpers/)
 - **Maps to capability**: Safe identifier quoting in derived-SQL paths
 - **Responsibility**: own the one canonical `quote_ident` used by every derived-SQL path.
 - **Exports**: `quote_ident(name: &str) -> String`
 
-### Module: indexer/materialize (ddb-core/src/indexer/materialize.rs)
+### Module: indexer/materialize (ddb-core/src/indexer/materialize/)
 - **Maps to capability**: Safe identifier quoting in derived-SQL paths
 - **Responsibility**: emit table/junction/index DDL with escaped identifiers.
 - **Exports**: `junction_table_ddl`, `build_column_definitions`, and the `Index` materialize methods (now escaping).
@@ -114,7 +121,7 @@ ddb-server/src/
 - **Responsibility**: escape the delete identifier; validate type/field-key charset on create.
 - **Exports**: `execute_delete_plan` (escaped); create/batch write path (validated).
 
-### Module: remaining SQL producers and validation callers (ddb-core/src/schema_diff/plan.rs, desired.rs; indexer/filter.rs, search.rs; sql_engine/dml.rs, builders.rs; service/batch.rs; ddb-server/src/filter.rs, relation_filter.rs)
+### Module: remaining SQL producers and validation callers (ddb-core/src/schema_diff/plan.rs, desired.rs; indexer/filter.rs, search/; sql_engine/dml/, builders/; service/batch.rs; ddb-server/src/filter/, relation_filter.rs)
 - **Maps to capability**: Safe identifier quoting in derived-SQL paths; Write-boundary identifier validation
 - **Responsibility**: consume one quoting helper and explicit shared validation modes across every inventoried sink, including synced typedefs.
 - **Exports**: existing query/schema/write APIs; obsolete helper copies removed.

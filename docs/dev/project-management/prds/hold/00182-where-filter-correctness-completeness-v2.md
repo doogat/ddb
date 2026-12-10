@@ -70,17 +70,19 @@ Downstream apps (jink) building structured GraphQL filters over relations; they 
 
 ```
 ddb-server/src/
-├── relation_filter.rs   # Maps to: Null-safe quantifier semantics
-│                         #   build_forward_relation (:58) / build_reverse_relation (:236); every form at :174
-├── filter.rs            # Maps to: Null-safe quantifier semantics (build_conditions_into :671); stale self-ref comment fix (:815-819); Escape LIKE wildcards (:1076-1083)
+├── relation_filter.rs   # Maps to: Null-safe quantifier semantics (build_forward_relation, build_reverse_relation, every form)
+└── filter/              # Maps to: Null-safe quantifier semantics; stale self-ref comment fix; Escape LIKE wildcards
 ddb-core/src/indexer/
-└── materialize.rs       # Maps to: Reverse-membership performance (junction_table_ddl :92, called at :143)
+└── materialize/         # Maps to: Reverse-membership performance (junction_table_ddl)
 ddb-core/src/sql_engine/
-└── ddl.rs               # Maps to: Reverse-membership performance (second junction_table_ddl call site, :398)
-tests/e2e/
-tests/e2e/
-└── typed_where_filter.rs # Maps to: Quantifier test coverage (sole scenario home; shell harness removed by 00171)
+└── ddl/                 # Maps to: Reverse-membership performance (second junction_table_ddl call site)
+tests/e2e/               # Maps to: Quantifier test coverage (typed_where_filter.rs; shell harness removed by 00171)
+docs/src/technical/
+└── server.md            # Maps to: docs for null-skip and every+NULL
+CHANGELOG.md             # Maps to: Fixed and Changed entries
 ```
+
+Paths updated 2026-12-10: PRD 00183 split `ddb-server/src/filter.rs`, `ddb-core/src/indexer/materialize.rs` and `ddb-core/src/sql_engine/ddl.rs` into directories. Line numbers elsewhere in this PRD predate that split; re-verify at execution.
 
 ### Module: relation_filter (ddb-server/src/relation_filter.rs)
 - **Maps to capability**: Null-safe quantifier semantics
@@ -88,13 +90,13 @@ tests/e2e/
 - **Exports**:
   - `build_forward_relation(...)` / `build_reverse_relation(...)` - null-skip; `every` in the COALESCE-guarded form
 
-### Module: materialize (ddb-core/src/indexer/materialize.rs)
+### Module: materialize (ddb-core/src/indexer/materialize/)
 - **Maps to capability**: Reverse-membership performance
 - **Responsibility**: `junction_table_ddl` emits the ref-id index; both call sites (`materialize.rs:143`, `sql_engine/ddl.rs:398`) inherit it.
 - **Exports**:
   - `junction_table_ddl` - now includes the ref-id index
 
-### Module: filter, DDL, and conformance callers (ddb-server/src/filter.rs; ddb-core/src/sql_engine/ddl.rs; tests/e2e/typed_where_filter.rs)
+### Module: filter, DDL, and conformance callers (ddb-server/src/filter/; ddb-core/src/sql_engine/ddl/; tests/e2e/typed_where_filter.rs)
 - **Maps to capability**: Null-safe quantifier semantics; Reverse-membership performance; Quantifier test coverage
 - **Responsibility**: escape literal LIKE values, apply null semantics, emit reverse indexes through both creation paths, and pin all quantifier cases.
 - **Exports**: existing filter/DDL APIs and typed-where regression fixtures.
