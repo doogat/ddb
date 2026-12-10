@@ -1,6 +1,11 @@
 # cargo-deny configuration — https://embarkstudios.github.io/cargo-deny/
 
 [advisories]
+ignore = [
+    # chrono is unmaintained (no known vulnerability, no safe upgrade). ddb uses it
+    # directly; PRD 00247 migrates to jiff and deletes this entry. Decided 2026-12-10.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; migration to jiff tracked in PRD 00247" },
+]
 
 [licenses]
 allow = [
