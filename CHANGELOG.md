@@ -57,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **build**: ddb builds and runs against OpenSSL 4. `openssl-sys` moves from 0.9.111, which refused OpenSSL 4 and looked only for Homebrew's `openssl@3`, to 0.9.118.
 - **parser**: a frontmatter field whose value contains `:`, `[`, `]`, `{`, `}` or `#` now round-trips instead of accumulating quotes. The writer quoted the value twice (once via `serde_yaml`, then again), so a field set to `a: b` was stored as `"'a: b'"` and read back as the literal `'a: b'`. Affects every write path that stores such a value — CLI `--field`, GraphQL/REST create and update, and the FFI structured methods. (PRD 00177)
 - **rest**: `GET /rest/doogats?q=...` now applies its `type` and `tag` filters instead of dropping them silently and returning unfiltered hits. (PRD 00176)
 - **server**: GraphQL resolvers no longer expose a structured error's raw context after the policy redacted its message. An `Internal`-category code (`SCHEMA_APPLY_PARTIAL`, or any unregistered code) returned `"internal error"` while still shipping the discarded detail in `extensions`; it now exposes the code alone, matching REST. For errors that are not redacted, `extensions` now also carries the policy's `field` hint, which this path never emitted. (PRD 00173)
