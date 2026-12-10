@@ -171,7 +171,7 @@ Left open (durable list; each also appears in the final report):
 - ddb `AGENTS.md`: still names `dev/local/...` for PRDs, plans, worktrees and walkthroughs.
 - Hold stubs: 00216 is superseded by 00205; 00222 and 00224 overlap the push options that 00191 adds.
 - Branch `fast-track/ft-8b`: merged leftover; safe to delete with `git branch -d`.
-- Red Tier 2 CI (see "CI state"): 15 dependency advisories (12 clear with a semver-compatible update), one stale integration test, one cold-start race (hold 00169b), one Windows hang. No backlog PRD owns them; they need a PRD of their own, at a number below 00175, or a direct fix before the loop starts.
+- Red Tier 2 CI (see "CI state"): 15 dependency advisories (12 clear with a semver-compatible update), one stale integration test, one cold-start race (hold 00169b), one Windows hang. No backlog PRD owns them. A new PRD takes the next free number and runs after the whole backlog, so fix them directly before the loop starts.
 
 ## Environment fix
 
