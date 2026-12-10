@@ -81,10 +81,6 @@ fn maps_internal_core_errors_to_internal_app_errors() {
         ),
         (DoogatError::Toml("bad toml".into()), "toml: bad toml"),
         (
-            DoogatError::SqlEngine("unsupported operation".into()),
-            "sql engine: unsupported operation",
-        ),
-        (
             DoogatError::Sync("peer unreachable".into()),
             "sync: peer unreachable",
         ),
@@ -113,6 +109,18 @@ fn maps_internal_core_errors_to_internal_app_errors() {
         "INTERNAL_ERROR",
         AppErrorCategory::Internal,
         "io: access denied",
+    );
+}
+
+/// A SQL engine error is the caller's bad input, not an internal fault
+/// (the `SQL_ERROR` row of the error policy table).
+#[test]
+fn maps_sql_engine_errors_to_invalid_input_sql_error() {
+    assert_app_error(
+        DoogatError::SqlEngine("unsupported operation".into()),
+        "SQL_ERROR",
+        AppErrorCategory::InvalidInput,
+        "sql engine: unsupported operation",
     );
 }
 
