@@ -10,15 +10,19 @@ Depends on: 00191
 
 (`design: skip`: CI wiring on the minimal template; no implementation design to review.)
 
-Source: `dev/local/audit-results/2026-07-13-goal-gap-analysis.md` (gap G3).
+Source: `docs/dev/project-management/audit-results/2026-07-13-goal-gap-analysis.md` (gap G3).
 
 ## Problem
 
-No GitHub workflow references uniffi, swift, kotlin, xcframework, or android: the Swift/Kotlin bindings are never generated in CI, the XCFramework/.aar builds run only via local scripts (`dev/bin/build-xcframework`, `dev/bin/build-android`), and the bindings-level test projects that already exist (`tests/swift` — SwiftPM; `tests/kotlin` — Gradle) are never executed. Releases ship only desktop artifacts (the `ddb` binary plus `libddb_core.{so,dylib}` per target, `release.yml:121-127`); no mobile artifact is ever built. The mobile surface — the distribution moat that 00191 turns into a full git replica — can rot silently between local builds. Sequencing note: numerically this runs after 00191 (the numeric-order contract has no free slot below it, and 00191 validates local binding generation; this PRD owns platform builds on CI runners); this PRD locks in the continuous protection from then on.
+No GitHub workflow references uniffi, swift, kotlin, xcframework, or android: the Swift/Kotlin bindings are never generated in CI, the XCFramework/.aar builds run only via local scripts (`dev/bin/build-xcframework`, `dev/bin/build-android`), and the bindings-level test projects that already exist (`tests/swift` — SwiftPM; `tests/kotlin` — Gradle) are never executed. Releases ship only desktop artifacts (the `ddb` binary plus `libddb_core.{so,dylib}` per target, `.github/workflows/release.yml:120-128`); no mobile artifact is ever built. The mobile surface — the distribution moat that 00191 turns into a full git replica — can rot silently between local builds. Sequencing note: numerically this runs after 00191 (the numeric-order contract has no free slot below it, and 00191 validates local binding generation; this PRD owns platform builds on CI runners); this PRD locks in the continuous protection from then on.
 
 ## Solution
 
-One CI leg (a job set in `full-validation.yml`, so it runs nightly and on `workflow_dispatch`, not per-push — the toolchains are heavy) that: generates Swift and Kotlin bindings via `ddb-uniffi-bindgen`; builds the XCFramework on a macOS runner and the Android .aar on a Linux runner (pinned NDK + cargo-ndk) using the existing `dev/bin` scripts; runs the `tests/swift` and `tests/kotlin` suites against the freshly generated bindings; uploads both artifacts as short-retention CI artifacts for inspection. Publishing (SwiftPM/CocoaPods/Maven, release attachment) stays out of scope — building is what catches rot.
+One CI leg (a job set in `full-validation.yml`; the toolchains are heavy, so it does not run per-push) that: generates Swift and Kotlin bindings via `ddb-uniffi-bindgen`; builds the XCFramework on a macOS runner and the Android .aar on a Linux runner (pinned NDK + cargo-ndk) using the existing `dev/bin` scripts; runs the `tests/swift` and `tests/kotlin` suites against the freshly generated bindings; uploads both artifacts as short-retention CI artifacts for inspection. Publishing (SwiftPM/CocoaPods/Maven, release attachment) stays out of scope — building is what catches rot.
+
+Trigger facts (grounded 2026-12-10): `full-validation.yml` has no schedule of its own. It is a reusable workflow with a manual dispatch trigger (`.github/workflows/full-validation.yml:3-5`). The nightly schedule calls it (`.github/workflows/nightly.yml:39-42`) and the release workflow calls it (`.github/workflows/release.yml:62-65`). So the new jobs run nightly, on manual dispatch, and in the release pre-check.
+
+Script fact (grounded 2026-12-10): line 48 of dev/bin/build-android passes the macOS library name (libddb_core.dylib) to the binding generator. On the Linux runner the host library is libddb_core.so. Make the script pick the host library name; keep the local macOS behavior.
 
 ## Requirements
 
@@ -26,7 +30,7 @@ One CI leg (a job set in `full-validation.yml`, so it runs nightly and on `workf
 - Bindings generation step for both languages; a generation error fails the job.
 - XCFramework build on macOS runner and .aar build on Linux runner via the existing `dev/bin` scripts (scripts adapted only if CI paths require it; behavior parity with local runs).
 - Premise: `tests/swift` and `tests/kotlin` are runnable binding-level suites (both carry READMEs and build manifests). Re-check at execution; if either turns out to be scaffolding, reduce that leg to generate+build plus a minimal load-the-library smoke assertion, and report the reduction.
-- Jobs wired into `full-validation.yml` (nightly + manual dispatch); failures surface like the other Tier 2 legs.
+- Jobs wired into `full-validation.yml` (reached by the nightly schedule, manual dispatch and the release pre-check); failures surface like the other Tier 2 legs.
 - Artifacts uploaded with short retention; explicitly NOT attached to releases.
 
 ### Nice to have
@@ -35,7 +39,7 @@ One CI leg (a job set in `full-validation.yml`, so it runs nightly and on `workf
 ## Implementation
 
 ### Module: bindings-ci workflow
-- **Location**: `.github/workflows/full-validation.yml` (new jobs) + minimal `dev/bin` script adjustments if needed
+- **Location**: `.github/workflows/full-validation.yml` (new jobs), `dev/bin/build-android` (host library name), `dev/bin/build-xcframework` (only if CI paths require it), `docs/src/technical/ffi.md`
 - **Responsibility**: generate bindings, build platform artifacts, run bindings-level suites, upload artifacts
 - **Exports**: n/a (CI configuration)
 
@@ -49,7 +53,7 @@ One CI leg (a job set in `full-validation.yml`, so it runs nightly and on `workf
 - [ ] Pin toolchains (Xcode version on macOS runner; NDK + cargo-ndk on Linux) - Acceptance: versions recorded in the workflow, not floating.
 
 ### Phase 1: Core
-- [ ] XCFramework + .aar build jobs via `dev/bin/build-xcframework` / `dev/bin/build-android` (depends on: Phase 0) - Acceptance: both artifacts produced and uploaded with short retention; the new jobs are added to `mark-validated.needs` (`full-validation.yml:128-133`) so a red bindings leg blocks the validated stamp. These CI builds are the ONLY verification of the platform artifacts: 00191 verifies bindgen locally and defers the xcframework/.aar builds here (decided 2026-09-05 — this host has no Xcode/NDK/cargo-ndk/kotlinc).
+- [ ] XCFramework + .aar build jobs via `dev/bin/build-xcframework` / `dev/bin/build-android` (depends on: Phase 0) - Acceptance: both artifacts produced and uploaded with short retention; the new jobs are added to `mark-validated.needs` (`.github/workflows/full-validation.yml:98-104`) so a red bindings leg blocks the validated stamp. These CI builds are the ONLY verification of the platform artifacts: 00191 verifies bindgen locally and defers the xcframework/.aar builds here (decided 2026-09-05 — this host has no Xcode/NDK/cargo-ndk/kotlinc).
 - [ ] Run `tests/swift` and `tests/kotlin` suites against generated bindings (depends on: Phase 0) - Acceptance: suites execute and pass in CI, or the premise-reduction path is taken and reported.
 - [ ] Docs note in `docs/src/technical/ffi.md` (depends on: Phase 1 builds) - Acceptance: states that CI guards binding generation and platform builds nightly.
 
@@ -57,6 +61,7 @@ One CI leg (a job set in `full-validation.yml`, so it runs nightly and on `workf
 
 **Validation:** per-task local gates are `cargo build`, `cargo clippy --workspace --all-targets`, and `cargo test-ci`, including colocated unit regressions. Author required e2e/integration/conformance scenarios and executable walkthroughs; their heavy execution belongs to Tier 2 CI, not the per-task gate. Retain only CLAUDE.md's conditional e2e run for Claude-routed tasks deleting/replacing code paths. Walkthrough creation uses showboat; any verification uses `dev/bin/safe-showboat-verify`, never the project root. This backlog assumes 00171 has completed the shell-to-Rust harness migration.
 
+- Headless acceptance for the unattended loop (it cannot wait for a GitHub runner): the workflow file parses as YAML, each new job name is in the needs list of mark-validated, and the local binding generation command (`cargo run -p ddb-uniffi-bindgen --bin uniffi-bindgen -- generate`) succeeds for Swift and Kotlin. Where a task says "in CI", the first CI run after the push is the platform proof; the loop records that this run is pending and does not block on it.
 - Nightly CI fails when binding generation, the XCFramework build, or the .aar build breaks.
 - The existing Swift/Kotlin test suites run in CI (or the documented smoke fallback per the premise re-check).
 - No publishing side effects: release artifacts unchanged.

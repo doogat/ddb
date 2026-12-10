@@ -6,18 +6,28 @@ model_tier_rationale: cross-cutting shape change - one SqlResult wire shape acro
 
 # Derive transport renders from core result types
 
-**Priority:** P2 (leverage; kills the field-drop drift class) · **Roadmap:** appended 2026-07-16 · **Depends on:** 00172 (closure actor), 00176 (one core result shape for search — this PRD generalizes the rule).
+**Priority:** P2 (leverage; kills the field-drop drift class) · **Roadmap:** appended 2026-07-16 · **Depends on:** 00172 (closure actor, done), 00176 (one core result shape for search, done — this PRD generalizes the rule), 00193 (the FFI conformance driver and the verb-disposition registry that the Phase 2 fixture feeds; runs earlier in this backlog), 00186 (capability registry, on master).
 
-Source: `dev/local/audit-results/evolution-assessment-2026-07-16.md` F9 + lens-4 marginal-cost analysis.
+Source: `docs/dev/project-management/audit-results/evolution-assessment-2026-07-16.md` F9 + lens-4 marginal-cost analysis.
+
+- New symbols: `to_gql_value`, `canonical_sql_results`, `cross_driver_sql_result`, `integration_sql_result_shape`
 
 ## Overview
 
 ### Problem Statement
 
-Transports hand-roll result rendering, so the same core type ships different field sets with contradictory semantics:
+Transports hand-roll result rendering, so the same core type ships different field sets with contradictory semantics (line refs re-grounded 2026-12-10):
 
-- `SqlResult` (`sql_engine/mod.rs:36-46`) has 4 renderers: PgWire alone uses `column_types` (`pgwire.rs:127-128`); GraphQL drops it (`base_types.rs:273`); FFI drops it AND fabricates `affected_rows = rows.len()` for SELECT (`ffi/records.rs:262-263`; field declared `:255`) where GraphQL returns `affected: null` (`base_types.rs:298`) — same result, contradictory semantics; CLI drops column headers entirely (`ddb-cli/src/commands/query.rs:29-32`).
-- Within ONE transport: `SchemaApplyReport` is field-listed twice in GraphQL alone (type builder `schema/mutations/types.rs:157-170` + value serializer `schema/mutations/operations.rs:526-551`) even though the core type derives `serde::Serialize` (`schema_diff/plan.rs:237`) and REST serializes it directly (`rest.rs:89-93`).
+- `SqlResult` (`ddb-core/src/sql_engine/mod.rs:36-46`) has 4 renderers.
+- PgWire alone uses `column_types` (`ddb-server/src/pgwire.rs:119-123`).
+- GraphQL drops it: the Rows arm of `sql_result_to_value` ignores it (`ddb-server/src/schema/base_types/to_gql.rs:298-301`).
+- GraphQL returns a null affected value for a SELECT (`ddb-server/src/schema/base_types/to_gql.rs:326`).
+- FFI drops the column types AND fabricates `affected_rows` from the row count for a SELECT (`ddb-core/src/ffi/records.rs:277-278`; the field is declared at line 270). Same result, contradictory semantics.
+- CLI drops column headers entirely (`ddb-cli/src/commands/query.rs:30-34`).
+- Within ONE transport, `SchemaApplyReport` is field-listed twice in GraphQL alone. The type builder is at `ddb-server/src/schema/mutations/types.rs:157-170`.
+- The value serializer is `schema_apply_report_to_value` (`ddb-server/src/schema/mutations/operations.rs:510-535`).
+- The core type already derives `serde::Serialize` (`ddb-core/src/schema_diff/plan.rs:265-266`).
+- REST serializes `SchemaApplyReport` directly (`ddb-server/src/rest.rs:90-94`).
 
 Any new field on a core result type = 4-6 hand edits, and forgetting one is silent — the exact class coherence invariant I8 names.
 
@@ -37,16 +47,22 @@ Platform maintainers; typed clients (mobile FFI cannot type SQL rows today); dow
 ### Capability: serde→GraphQL render bridge
 
 #### Feature: Generic value bridge
-- **Description**: one helper converting any `serde::Serialize` core value into an `async_graphql::Value` for dynamic-schema output objects.
-- **Inputs**: a `Serialize` core result (`SchemaApplyReport` derives it today, `plan.rs:237`; `SyncReport` and `CompactionReport` derive only `Debug, Clone` — `types/doogat.rs:216,:315`, grounded 2026-09-05 — so this PRD adds `serde::Serialize` to both before their renders adopt the bridge).
-- **Outputs**: the `async_graphql::Value` tree the resolver returns.
+- **Description**: one helper converting any `serde::Serialize` core value into an `async_graphql::Value` (unverified library claim) for dynamic-schema output objects.
+- **Inputs**: a `Serialize` core result. `SchemaApplyReport` derives it today. Four core types derive only Debug and Clone (re-grounded 2026-12-10), so this PRD adds the derive to all four before their renders adopt the bridge:
+  - `SyncReport` (`ddb-core/src/types/doogat.rs:217-218`)
+  - `CompactionReport` (`ddb-core/src/types/doogat.rs:338-339`)
+  - `SingletonConflictResolution` (`ddb-core/src/types/doogat.rs:261-262`), nested in the sync report
+  - `CollisionLoserKeptVerbatim` (`ddb-core/src/types/doogat.rs:242-243`), nested in the sync report
+- **Field-count note**: the core sync report has eight fields (`ddb-core/src/types/doogat.rs:218-237`). The GraphQL sync result type declares seven until 00204 declares the eighth. The bridge may carry the undeclared member in the value; a served response cannot select an undeclared field, so response equality holds.
+- **Enum note**: the sync direction is rendered through its as_str text today. The bridge output for that field must equal that text.
+- **Outputs**: the `async_graphql::Value` tree (unverified library claim) the resolver returns.
 - **Behavior**: serialize the canonical core value, then apply declared schema-aware field/scalar adaptation at the GraphQL boundary. Preserve dry_run → dryRun and existing decimal-string encoding for compaction u64 fields; do not globally rename core serde fields or change REST JSON. Serialization/adaptation failures return structured errors, never panic. Compare actual served responses with existing fixtures.
 
 #### Feature: Report-render adoption
 - **Description**: report-style GraphQL value serializers adopt the bridge, deleting the hand-listed twins.
 - **Inputs**: the bridge; the existing type builders (field DECLARATIONS stay — the bridge kills value-serializer duplication, not the dynamic type registration).
 - **Outputs**: byte-equivalent GraphQL responses with the hand-rolled serializers deleted.
-- **Behavior**: adopt for `SchemaApplyReport` first (`operations.rs:526-551`), then `SyncReport`/`CompactionReport` renders; each adoption pinned by a response-equality test.
+- **Behavior**: adopt for `SchemaApplyReport` first (`ddb-server/src/schema/mutations/operations.rs:510-535`), then `SyncReport`/`CompactionReport` renders; each adoption pinned by a response-equality test.
 
 ### Capability: Canonical SqlResult wire shape
 
@@ -68,20 +84,37 @@ Platform maintainers; typed clients (mobile FFI cannot type SQL rows today); dow
 
 ```text
 ddb-server/src/schema/
-├── render.rs (new)          # Maps to: Generic value bridge
-├── mutations/operations.rs  # Maps to: Report-render adoption (twin serializers deleted; :526-551 plus the SyncReport/CompactionReport renders at :349/:353/:436/:443)
-└── base_types.rs            # Maps to: Per-transport adoption (SqlResult GraphQL render)
-ddb-core/src/sql_engine/
-└── mod.rs                   # Maps to: One core SQL wire shape
-ddb-core/src/ffi/
-└── records.rs               # Maps to: Per-transport adoption (FFI SqlResult record)
-ddb-cli/src/commands/
-└── query.rs                 # Maps to: Per-transport adoption (CLI headers)
-ddb-server/src/
-└── pgwire.rs                # Maps to: Per-transport adoption (verify no change needed)
+├── render.rs                # NEW. Maps to: Generic value bridge
+├── mod.rs                   # Maps to: registers the render module
+└── type_defs.rs             # Maps to: Per-transport adoption (GraphQL SQL result type gains the column types field)
+ddb-server/src/schema/mutations/
+├── operations.rs            # Maps to: Report-render adoption (twin value serializers deleted)
+└── types.rs                 # Maps to: field declarations stay
+ddb-server/src/schema/base_types/
+├── to_gql.rs                # Maps to: Per-transport adoption (SqlResult GraphQL render)
+└── tests.rs                 # Maps to: render tests
+ddb-server/src/pgwire.rs     # Maps to: Per-transport adoption (verify no change needed)
+ddb-server/src/capabilities.rs             # Maps to: canonical_sql_results flag
+ddb-server/tests/graphql_capabilities.rs   # Maps to: pinned flag order
+ddb-core/src/sql_engine/mod.rs             # Maps to: One core SQL wire shape
+ddb-core/src/types/doogat.rs               # Maps to: Serialize derives on the core reports
+ddb-core/src/ffi/records.rs                # Maps to: Per-transport adoption (FFI SqlResult record)
+ddb-core/src/ffi/tests/
+└── records_tests.rs         # Maps to: FFI record tests
+tests/swift/Sources/DoogatDB/ddb_core.swift  # Maps to: regenerated binding
+ddb-cli/src/commands/query.rs              # Maps to: Per-transport adoption (CLI headers)
+tests/e2e/conformance/       # Maps to: SQL-result conformance fixture (new file cross_driver_sql_result.rs, registered in mod.rs; drivers gain a SQL step)
+tests/e2e/main.rs            # Maps to: registers the new scenario module
+tests/e2e/health_capabilities.rs           # Maps to: pinned flag order
+tests/e2e/integration_sql_result_shape.rs  # NEW: e2e case for the SQL result shape
+docs/src/technical/
+├── sql-engine.md
+├── ffi.md                   # Maps to: compatibility review record
+└── server.md
+CHANGELOG.md
 ```
 
-### Module: render (ddb-server/src/schema/render.rs, new)
+### Module: render (ddb-server/src/schema/render.rs)
 - **Maps to capability**: serde→GraphQL render bridge
 - **Responsibility**: shared fallible serde-to-GqlValue conversion plus explicit schema-aware name/scalar adaptation; no duplicate business-policy or core result definitions.
 - **Exports**: a fallible to_gql_value helper with declared GraphQL schema adaptation; its private signature is settled in design.
@@ -91,12 +124,12 @@ ddb-server/src/
 - **Responsibility**: own the canonical serialized shape of `SqlResult`.
 - **Exports**: the wire struct/serde impl (`columns: Vec<String>`, `rows: Vec<Vec<String>>`, `column_types: Option<Vec<String>>`, `affected: Option<u64>`, `message: Option<String>`).
 
-### Module: adapters (ffi/records.rs, ddb-cli/commands/query.rs, schema/base_types.rs)
+### Module: adapters (ddb-core/src/ffi/records.rs, ddb-cli/src/commands/query.rs, ddb-server/src/schema/base_types/to_gql.rs, ddb-server/src/schema/type_defs.rs)
 - **Maps to capability**: Canonical SqlResult wire shape
 - **Responsibility**: mechanical mapping from the wire shape; declared presentation adaptations only.
 - **Exports**: existing surfaces, field-complete.
 
-### Module: core reports and GraphQL registration (ddb-core/src/types/doogat.rs; ddb-server/src/schema/mutations/operations.rs, mutations/types.rs, pgwire.rs)
+### Module: core reports and GraphQL registration (ddb-core/src/types/doogat.rs; ddb-server/src/schema/mutations/operations.rs, ddb-server/src/schema/mutations/types.rs, ddb-server/src/pgwire.rs)
 - **Maps to capability**: serde→GraphQL render bridge; Canonical SqlResult wire shape
 - **Responsibility**: derive core serialization, retain dynamic field declarations, declare existing GraphQL name/scalar adaptations, and preserve SQL protocol presentation.
 - **Exports**: Serialize core reports and complete existing transport outputs.
@@ -126,7 +159,7 @@ Depends on 00172 (resolvers on the closure actor) + 00176 (the one-shape precede
 **Goal**: the two primitives exist.
 
 **Tasks**:
-- [ ] Implement a fallible serde-to-GqlValue bridge with declared schema-aware name/scalar adaptation and report response fixtures (depends on: 00172) - Acceptance: actual GraphQL SchemaApplyReport responses preserve dryRun naming and compaction u64 values remain decimal strings where the served schema requires them; REST serde output stays unchanged, all fields survive, and conversion failures are structured.
+- [ ] Implement a fallible serde-to-GqlValue bridge with declared schema-aware name/scalar adaptation and report response fixtures (depends on: 00172) - Acceptance: actual GraphQL SchemaApplyReport responses preserve dryRun naming and compaction u64 values remain decimal strings where the served schema requires them; REST serde output stays unchanged, every field that the GraphQL type declares is present in the value, and conversion failures are structured.
 - [ ] Define the canonical SQL result in core with columns, rows, optional column_types, affected: Option<u64>, and message: Option<String> (no deps) - Acceptance: tests pin Rows → original data/types with no affected/message, Affected(n) → Some(n) with empty data/no message, and Ok(text) → Some(text) with empty data/no affected; no DDL message is lost.
 
 **Exit Criteria**: bridge + wire shape unit-tested; nothing adopted yet.
@@ -135,7 +168,7 @@ Depends on 00172 (resolvers on the closure actor) + 00176 (the one-shape precede
 **Goal**: adoptions land.
 
 **Tasks**:
-- [ ] Adopt the bridge for `SchemaApplyReport` (delete `mutations/operations.rs:526-551`), then add `serde::Serialize` to core `SyncReport`/`CompactionReport` and adopt it for their renders (`operations.rs:349/:353/:436/:443`) (depends on: Phase 0) - Acceptance: GraphQL responses byte-equivalent (response-equality tests); twin serializers deleted.
+- [ ] Adopt the bridge for `SchemaApplyReport` (delete `schema_apply_report_to_value`, `ddb-server/src/schema/mutations/operations.rs:510-535`), then add the Serialize derive to the core sync and compaction reports and their two nested entry types, and adopt the bridge for the hand-built values inside `build_sync_field` and `build_compact_field` in the same file (depends on: Phase 0) - Acceptance: GraphQL responses byte-equivalent for every declared field (response-equality tests); twin serializers deleted.
 - [ ] Adopt the canonical result on GraphQL, CLI, FFI, and PgWire; preserve transport names through declared mappings (core affected → FFI affected_rows), add missing column types/CLI headers, regenerate bindings, and migrate callers (depends on: Phase 0) - Acceptance: SELECT, DML, and DDL cases retain types/count/message on each interface; FFI affected_rows is None for SELECT and Some(n) for DML; generated bindings compile their Rust surface and regenerate cleanly.
 
 **Exit Criteria**: no hand-rolled field subset remains for the covered types.
@@ -144,8 +177,8 @@ Depends on 00172 (resolvers on the closure actor) + 00176 (the one-shape precede
 **Goal**: pinned, reviewed, documented.
 
 **Tasks**:
-- [ ] Add a cross-transport SQL-result conformance fixture (same query → same field set on GraphQL/CLI/FFI, `column_types` present; feeds 00193's registry) and an e2e case in the Rust e2e harness (`tests/e2e/`; the shell harness was removed by 00171) (depends on: Phase 1) - Acceptance: fixture green on the available drivers.
-- [ ] Run the compatibility/deprecation review AGENTS.md requires for the FFI `affected_rows` semantic change + CLI header addition; update `docs/src/technical/sql-engine.md` + `ffi.md` + `server.md`; CHANGELOG entries (depends on: Phase 1) - Acceptance: compat review recorded; docs match; CHANGELOG present. Include the `canonical_sql_results` registry addition and update exact-set plus health/GraphQL agreement fixtures; Acceptance also requires the flag to match compiled availability and the implemented workflow.
+- [ ] Add a cross-transport SQL-result conformance fixture in `tests/e2e/conformance/cross_driver_sql_result.rs` (same query → same field set on GraphQL/CLI/FFI, `column_types` present; feeds 00193's registry) and an e2e case in `tests/e2e/integration_sql_result_shape.rs` (depends on: Phase 1) - Acceptance: the fixture compiles under the Tier 1 lint gate and covers the GraphQL, CLI and FFI drivers; its execution belongs to Tier 2 CI. link-ok: this task creates both files.
+- [ ] Run the compatibility/deprecation review AGENTS.md requires for the FFI `affected_rows` semantic change + CLI header addition; update `docs/src/technical/sql-engine.md`, `docs/src/technical/ffi.md` and `docs/src/technical/server.md`; CHANGELOG entries (depends on: Phase 1) - Acceptance: the compatibility review is recorded as a Compatibility subsection in `docs/src/technical/ffi.md` plus a CHANGELOG Changed entry; docs match; CHANGELOG present. Include the `canonical_sql_results` registry addition (appended, see Capability registry) and update the three pinned-order tests; Acceptance also requires the flag to match compiled availability and the implemented workflow.
 
 **Exit Criteria**: Tier 1 green; conformance fixture + compat review + docs landed.
 
@@ -164,7 +197,7 @@ Depends on 00172 (resolvers on the closure actor) + 00176 (the one-shape precede
 - **Dynamic GraphQL type builders still hand-declare fields**: the bridge kills value-serializer duplication, not type registration — stated honestly in docs so nobody expects full derivation.
 - **Response-equality is the oracle**: any intentional difference (field ordering) must be normalized in the test, not waved through.
 
-**Capability registry (depends on 00186):** add `canonical_sql_results` to the existing sorted registry only with this implemented surface; document the applicable interface/workflow and compile-time availability. Internal refactors and tests are not separate flags.
+**Capability registry (from 00186, on master):** append canonical_sql_results to the FLAGS list in `ddb-server/src/capabilities.rs:3-11`. The list is in stable insertion order, not sorted, and three tests pin the exact order: `ddb-server/src/capabilities.rs:27-43`, `tests/e2e/health_capabilities.rs:4-13`, `ddb-server/tests/graphql_capabilities.rs:54-57`. Extend all three. Publish the flag only with this implemented surface; document the applicable interface/workflow and compile-time availability. Internal refactors and tests are not separate flags.
 
 ## Transport Impact
 

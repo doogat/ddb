@@ -8,21 +8,23 @@ model_tier_rationale: concurrency - OID re-check under the write lock across fiv
 
 **Priority:** P1 (correctness, silent lost-update) · **Roadmap:** appended 2026-07-16 (runs after the tracked backlog; class severity is bounded — admin-frequency operations, seconds-wide window) · **Depends on:** 00162 (write lock, done).
 
-Source: `dev/local/audit-results/evolution-assessment-2026-07-16.md` F8 (lens 2).
+Source: `docs/dev/project-management/audit-results/evolution-assessment-2026-07-16.md` F8 (lens 2).
+
+- New symbols: `commit_batch_guarded`, `commit_files_guarded`, `GuardedCommitResult`, `CONCURRENT_EDIT_SKIPPED`
 
 ## Overview
 
 ### Problem Statement
 
-Five batch operations read the whole corpus OUTSIDE the write lock, compute rewrites for seconds, then commit full replacement contents under the lock — silently overwriting any concurrent write that landed in between (line refs at `8fe51c9`):
+Five batch operations read the whole corpus OUTSIDE the write lock, compute rewrites for seconds, then commit full replacement contents under the lock — silently overwriting any concurrent write that landed in between (line refs re-grounded 2026-12-10):
 
-- `consistency::fix_all` (`consistency/mod.rs:550-613`; reads at `:551,:565`, commits via `commit_batch` at `:611`)
-- `consistency::migrate_all` (`consistency/migrations.rs:87-169`; commits at `:169`)
-- `consistency::zone_migrate_all` (`consistency/zone_migrate.rs:12-96`; commits at `:96`)
-- `consistency::singleton_sweep` (`consistency/singleton_sweep.rs:26`; commits via `commit_batch` at `:143`; called from `sync_manager/mod.rs:398` — same shape, added 2026-09-05 backlog review)
-- rename backlink rewrite (`git_ops/rename.rs:68-107`, `rewrite_backlinks`; commits via `commit_files` at `:100-104`, NOT `commit_batch`)
+- `consistency::fix_all` (`ddb-core/src/consistency/mod.rs:550-613`; reads at `:551,:565`, commits via `commit_batch` at `:611`)
+- `consistency::migrate_all` (`ddb-core/src/consistency/migrations.rs:87-169`; commits at `:169`, and a SECOND commit path follows at lines 170-179: guard both)
+- `consistency::zone_migrate_all` (`ddb-core/src/consistency/zone_migrate.rs:12-96`; commits at `:96`)
+- `consistency::singleton_sweep` (`ddb-core/src/consistency/singleton_sweep.rs:26`; commits via `commit_batch` at `:143`; called from `ddb-core/src/sync_manager/mod.rs:420` — same shape, added 2026-09-05 backlog review)
+- rename backlink rewrite (`ddb-core/src/git_ops/rename.rs:68-108`, `rewrite_backlinks`; commits via `commit_files`, NOT `commit_batch`)
 
-The 00162 lock serializes tree construction only, not the read-compute-commit span. A doogat edited by another process during the compute phase is reverted to the pre-edit content with no error. (The sync collision-loser variant of this class is TRACKED separately in 00167.) `docs/src/technical/git-ops.md:80` currently over-claims that the lock means concurrent writers "cannot lose commits"; this PRD corrects that sentence.
+The 00162 lock serializes tree construction only, not the read-compute-commit span. A doogat edited by another process during the compute phase is reverted to the pre-edit content with no error. (The sync collision-loser variant of this class is TRACKED separately in 00167.) `docs/src/technical/git-ops.md:83` currently over-claims that the lock means concurrent writers "cannot lose commits"; this PRD corrects that sentence.
 
 ### Target Users
 
@@ -56,18 +58,41 @@ Anyone running `ddb fix` / migrations / renames while a server or second process
 
 ```text
 ddb-core/src/git_ops/
-├── mod.rs                 # Maps to: Guarded commit helper (commit_batch_guarded + commit_files_guarded; commit_batch at :483, commit_files at :361)
-└── rename.rs              # Maps to: Call-site adoption (backlink rewrite, via commit_files_guarded)
+├── repo_core.rs           # Maps to: Guarded commit helper (commit_batch_guarded + commit_files_guarded, beside commit_batch and commit_files)
+├── rename.rs              # Maps to: Call-site adoption (backlink rewrite, via commit_files_guarded)
+├── trait_impls.rs         # Maps to: trait wiring for the guarded variants
+└── tests.rs               # Maps to: guard unit tests
+ddb-core/src/traits.rs     # Maps to: trait method declarations, if the guarded variants join the git trait
 ddb-core/src/consistency/
 ├── mod.rs                 # Maps to: Call-site adoption (fix_all)
-├── migrations.rs          # Maps to: Call-site adoption (migrate_all)
+├── migrations.rs          # Maps to: Call-site adoption (migrate_all, both commit paths)
 ├── zone_migrate.rs        # Maps to: Call-site adoption (zone_migrate_all)
-└── singleton_sweep.rs     # Maps to: Call-site adoption (singleton_sweep)
+├── singleton_sweep.rs     # Maps to: Call-site adoption (singleton_sweep) + SingletonSweepReport warnings
+└── tests.rs               # Maps to: per-operation regression tests
+ddb-core/src/sync_manager/
+└── mod.rs                 # Maps to: singleton sweep caller carries the warnings
+ddb-core/src/app_contract/
+├── output.rs              # Maps to: CONCURRENT_EDIT_SKIPPED warning code
+└── mod.rs                 # Maps to: exports
+ddb-core/src/types/
+├── schema.rs              # Maps to: FixReport gains warnings
+└── doogat.rs              # Maps to: RenameReport gains warnings
+ddb-core/tests/property_tests.rs   # Maps to: existing property tests stay green
+ddb-cli/src/commands/
+├── maintenance.rs         # Maps to: fix / migrate render the warnings
+└── crud.rs                # Maps to: rename renders the warnings
+tests/e2e/
+├── main.rs
+├── fix.rs                 # Maps to: ddb fix under a concurrent create
+└── integration_ffi_warning_parity.rs  # Maps to: warning-parity fixtures
 docs/src/technical/
-└── git-ops.md             # Maps to: the guarantee documented; the :80 over-claim corrected
+├── git-ops.md             # Maps to: the guarantee documented; the over-claim corrected
+├── app-contract.md        # Maps to: warning vocabulary
+└── invariants.md          # Maps to: lost-update invariant
+CHANGELOG.md
 ```
 
-### Module: git_ops (ddb-core/src/git_ops/mod.rs)
+### Module: git_ops (ddb-core/src/git_ops/repo_core.rs)
 - **Maps to capability**: OID-guarded batch commit
 - **Responsibility**: own the guarded commit variants; keep the plain `commit_batch`/`commit_files` untouched for callers with no read phase.
 - **Exports**: commit_batch_guarded(units, message) and commit_files_guarded(units, message) -> Result<GuardedCommitResult>; the result has optional commit, applied units, and structured skipped-unit details. Private unit representation is settled in design.
@@ -75,7 +100,7 @@ docs/src/technical/
 ### Module: consistency + rename (ddb-core/src/consistency/, git_ops/rename.rs)
 - **Maps to capability**: OID-guarded batch commit
 - **Responsibility**: capture read-time OIDs; adopt the guard; surface drops as `CONCURRENT_EDIT_SKIPPED` warnings.
-- **Exports**: existing operation signatures unchanged; reports/outputs gain the warning entries.
+- **Exports**: the operation function signatures stay. Three report types gain a warnings list, because none has one today (grounded 2026-12-10): `FixReport` (`ddb-core/src/types/schema.rs:313-317`), `RenameReport` (`ddb-core/src/types/doogat.rs:417-420`) and `SingletonSweepReport` (`ddb-core/src/consistency/singleton_sweep.rs:12-16`). The two migration operations surface the same warnings through their existing return value; the design pins that shape.
 
 ### Module: warning contract and guarantee documentation (ddb-core/src/app_contract/output.rs; docs/src/technical/git-ops.md)
 - **Maps to capability**: OID-guarded batch commit
@@ -118,7 +143,7 @@ No dependencies - built first (00162's lock already shipped).
 **Goal**: contract documented.
 
 **Tasks**:
-- [ ] Register the `CONCURRENT_EDIT_SKIPPED` warning code beside REINDEX_SKIPPED_FILES in app_contract/output.rs (the warning vocabulary; 00173's table classifies errors); document the guarantee in `docs/src/technical/git-ops.md` and correct its over-claim at `:80` ("cannot lose commits" holds for tree construction only, not for the read-compute-commit span); CHANGELOG `Fixed` entry; author an e2e scenario in the Rust e2e harness (`tests/e2e/`) running `ddb fix` under a concurrent create (the shell harness is removed by 00171) (depends on: Phase 1) - Acceptance: docs match; CHANGELOG present; e2e authored for Tier 2 CI.
+- [ ] Register the `CONCURRENT_EDIT_SKIPPED` warning code beside REINDEX_SKIPPED_FILES in app_contract/output.rs (the warning vocabulary; 00173's table classifies errors); document the guarantee in `docs/src/technical/git-ops.md` and correct its over-claim at line 83 ("cannot lose commits" holds for tree construction only, not for the read-compute-commit span); CHANGELOG `Fixed` entry; author an e2e scenario in the Rust e2e harness (`tests/e2e/fix.rs`) running `ddb fix` under a concurrent create (the shell harness is removed by 00171) (depends on: Phase 1) - Acceptance: docs match; CHANGELOG present; e2e authored for Tier 2 CI.
 
 **Exit Criteria**: Tier 1 green; docs + e2e landed.
 
@@ -135,8 +160,8 @@ No dependencies - built first (00162's lock already shipped).
 
 - **`commit_batch`/`commit_files` callers outside the five sites**: the guard must stay opt-in so no other behavior changes. Mitigation: the Phase 1 caller audit; the plain variants untouched.
 - **Warning-code home**: CONCURRENT_EDIT_SKIPPED belongs in app_contract/output.rs beside existing warning codes; do not treat a skipped unit as an error-table entry.
-- **Line refs move before execution**: 00183 splits `git_ops/mod.rs` first (`catchup: force` is set). Mitigation: re-ground the five sites at execution; the function names are stable.
+- **Line refs move before execution**: 00183 is done; `commit_batch` now lives at `ddb-core/src/git_ops/repo_core.rs:413` and `commit_files` at `ddb-core/src/git_ops/repo_core.rs:291` (`catchup: force` is set). Mitigation: re-ground the five sites at execution; the function names are stable.
 
 ## Transport Impact
 
-The new structured warning is a public warning-contract addition: update developer guidance, CHANGELOG, and warning-parity fixtures through the compatibility checklist; the new warning surfaces through the existing per-transport warning channels (CLI stderr, GraphQL `extensions.warnings`, REST `warnings`, FFI records — whichever exist at execution time). PgWire/NoSQL HTTP: no fix/migrate/rename surface — Intentionally absent. Cross-interface conformance plan: the class is transport-neutral core behavior; the five regression tests + the e2e scenario pin it; the warning shape rides the already-tracked warning-parity work.
+The new structured warning is a public warning-contract addition: update developer guidance, CHANGELOG, and warning-parity fixtures through the compatibility checklist; the reports of these five operations have no warnings field today, so the warning travels on the new warnings list of the three report types, and each transport that already renders one of those reports renders the list (the CLI for fix, migrate and rename; the sync report path for the singleton sweep; any other renderer found at execution). No new transport surface is added. PgWire/NoSQL HTTP: no fix/migrate/rename surface — Intentionally absent. Cross-interface conformance plan: the class is transport-neutral core behavior; the five regression tests + the e2e scenario pin it; the warning shape rides the already-tracked warning-parity work.

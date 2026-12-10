@@ -1,0 +1,390 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index da16f9a..88919f7 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
+ - **ffi**: `RebuildReport` gained a `warnings` field carrying one `RebuildWarningRecord { code, message }` per file the reindex skipped, so Swift/Kotlin consumers of `reindex()` see the full per-file list instead of a silently partial index. Codes are the stable `MALFORMED_YAML`, `UNREADABLE_FILE`, `CROSS_ZONE_DUPLICATE`, and `MISSING_REQUIRED` strings. (PRD 00169)
+ - **parser**: frontmatter larger than 256 KiB is now rejected at the parse boundary and skipped like any other malformed file, instead of being handed to the YAML parser. (PRD 00169)
+ - **cli**: `ddb reindex --strict` fails on the first unreadable or malformed file instead of skipping it. (PRD 00169)
++- **sync**: `ddb sync`, `ddb bundle import` and the GraphQL `sync` mutation list collision losers kept verbatim (PRD 00204).
+ 
+ ### Changed
+ 
+diff --git a/ddb-cli/src/commands/sync.rs b/ddb-cli/src/commands/sync.rs
+index c2a2795..4e84e0e 100644
+--- a/ddb-cli/src/commands/sync.rs
++++ b/ddb-cli/src/commands/sync.rs
+@@ -1,4 +1,5 @@
+ use ddb_core::service::DoogatService;
++use ddb_core::types::SyncReport;
+ 
+ use crate::{BundleAction, NodeAction};
+ 
+@@ -39,6 +40,20 @@ pub(crate) fn sync(
+             )?;
+         }
+     }
++    print_kept_verbatim(&report)
++}
++
++fn print_kept_verbatim(report: &SyncReport) -> ddb_core::error::Result<()> {
++    if report.collision_losers_kept_verbatim.is_empty() {
++        return Ok(());
++    }
++    outln!(
++        "  collision losers kept verbatim: {}",
++        report.collision_losers_kept_verbatim.len()
++    )?;
++    for kept in &report.collision_losers_kept_verbatim {
++        outln!("    {} -> {}", kept.old_path, kept.new_path)?;
++    }
+     Ok(())
+ }
+ 
+@@ -104,6 +119,7 @@ pub(crate) fn bundle(repo: &std::path::Path, action: BundleAction) -> ddb_core::
+                 "imported: conflicts resolved: {}",
+                 report.conflicts_resolved
+             )?;
++            print_kept_verbatim(&report)?;
+         }
+     }
+     Ok(())
+diff --git a/ddb-server/src/schema/mod.rs b/ddb-server/src/schema/mod.rs
+index 6ff67ce..9acf7ed 100644
+--- a/ddb-server/src/schema/mod.rs
++++ b/ddb-server/src/schema/mod.rs
+@@ -63,6 +63,7 @@ pub fn build_schema(
+         .register(s.change_event_type)
+         .register(m.sync_result_type)
+         .register(m.singleton_conflict_type)
++        .register(m.collision_loser_kept_verbatim_type)
+         .register(m.compact_result_type)
+         .register(m.git_maintenance_result_type)
+         .register(m.upsert_result_type)
+@@ -211,6 +212,32 @@ mod tests {
+         );
+     }
+ 
++    #[tokio::test]
++    async fn sync_result_exposes_collision_losers_kept_verbatim() {
++        let tmp = tempfile::tempdir().unwrap();
++        let (actor, pool) = test_actor_and_pool(tmp.path());
++
++        let schema = build_schema(actor, pool, vec![], None).expect("schema should build");
++        let sdl = schema.sdl();
++
++        assert!(
++            sdl.contains("collisionLosersKeptVerbatim: [CollisionLoserKeptVerbatim!]!"),
++            "SyncResult must expose collisionLosersKeptVerbatim, got:\n{sdl}"
++        );
++        let res = schema
++            .execute(r#"{ __type(name: "CollisionLoserKeptVerbatim") { fields { name type { kind ofType { name } } } } }"#)
++            .await;
++        let data = res.data.into_json().unwrap();
++        let fields = data["__type"]["fields"].as_array().unwrap();
++        let mut names: Vec<&str> = fields.iter().map(|f| f["name"].as_str().unwrap()).collect();
++        names.sort_unstable();
++        assert_eq!(names, ["newPath", "oldId", "oldPath"]);
++        for f in fields {
++            assert_eq!(f["type"]["kind"], "NON_NULL");
++            assert_eq!(f["type"]["ofType"]["name"], "String");
++        }
++    }
++
+     #[tokio::test]
+     async fn doogat_object_includes_typed_accessor_per_typedef_prd_00129() {
+         // PRD 00129 §4 (Option B): every registered typedef gets a
+diff --git a/ddb-server/src/schema/mutations/mod.rs b/ddb-server/src/schema/mutations/mod.rs
+index 38a15de..232904d 100644
+--- a/ddb-server/src/schema/mutations/mod.rs
++++ b/ddb-server/src/schema/mutations/mod.rs
+@@ -12,6 +12,8 @@ pub(crate) struct MutationOutput {
+     pub sync_result_type: Object,
+     /// PRD 00139 cycle-3 #4: nested type held by SyncResult.singletonConflicts.
+     pub singleton_conflict_type: Object,
++    /// Nested type held by SyncResult.collisionLosersKeptVerbatim.
++    pub collision_loser_kept_verbatim_type: Object,
+     pub compact_result_type: Object,
+     pub git_maintenance_result_type: Object,
+     pub upsert_result_type: Object,
+@@ -52,6 +54,7 @@ pub(crate) fn build_mutation_fields(type_schemas: &[TableSchema]) -> MutationOut
+         mutation,
+         sync_result_type: types::build_sync_result_type(),
+         singleton_conflict_type: types::build_singleton_conflict_type(),
++        collision_loser_kept_verbatim_type: types::build_collision_loser_kept_verbatim_type(),
+         compact_result_type: types::build_compact_result_type(),
+         git_maintenance_result_type: types::build_git_maintenance_result_type(),
+         upsert_result_type: types::build_upsert_result_type(),
+diff --git a/ddb-server/src/schema/mutations/operations.rs b/ddb-server/src/schema/mutations/operations.rs
+index 25fec9e..49994ca 100644
+--- a/ddb-server/src/schema/mutations/operations.rs
++++ b/ddb-server/src/schema/mutations/operations.rs
+@@ -400,6 +400,27 @@ pub(super) fn build_sync_field() -> Field {
+                 Name::new("singletonConflicts"),
+                 GqlValue::List(singleton_conflicts),
+             );
++            let kept_verbatim: Vec<GqlValue> = report
++                .collision_losers_kept_verbatim
++                .iter()
++                .map(|kept| {
++                    let mut detail = IndexMap::new();
++                    detail.insert(Name::new("oldId"), GqlValue::from(kept.old_id.as_str()));
++                    detail.insert(
++                        Name::new("oldPath"),
++                        GqlValue::from(kept.old_path.as_str()),
++                    );
++                    detail.insert(
++                        Name::new("newPath"),
++                        GqlValue::from(kept.new_path.as_str()),
++                    );
++                    GqlValue::Object(detail)
++                })
++                .collect();
++            obj.insert(
++                Name::new("collisionLosersKeptVerbatim"),
++                GqlValue::List(kept_verbatim),
++            );
+             Ok(Some(FieldValue::owned_any(GqlValue::Object(obj))))
+         })
+     })
+diff --git a/ddb-server/src/schema/mutations/types.rs b/ddb-server/src/schema/mutations/types.rs
+index 590c2d7..8a4b6ae 100644
+--- a/ddb-server/src/schema/mutations/types.rs
++++ b/ddb-server/src/schema/mutations/types.rs
+@@ -36,6 +36,18 @@ pub(super) fn build_singleton_conflict_type() -> Object {
+         ))
+ }
+ 
++// -- CollisionLoserKeptVerbatim output type (PRD 00204) --
++pub(super) fn build_collision_loser_kept_verbatim_type() -> Object {
++    Object::new("CollisionLoserKeptVerbatim")
++        .description(
++            "A collision loser with no frontmatter block: its bytes landed \
++             unchanged at `newPath`; `oldPath` now holds the winner.",
++        )
++        .field(simple_field("oldId", TypeRef::named_nn(TypeRef::STRING)))
++        .field(simple_field("oldPath", TypeRef::named_nn(TypeRef::STRING)))
++        .field(simple_field("newPath", TypeRef::named_nn(TypeRef::STRING)))
++}
++
+ // -- SyncResult output type --
+ pub(super) fn build_sync_result_type() -> Object {
+     Object::new("SyncResult")
+@@ -66,6 +78,10 @@ pub(super) fn build_sync_result_type() -> Object {
+             "singletonConflicts",
+             TypeRef::List(Box::new(TypeRef::named_nn("SingletonConflictResolution"))),
+         ))
++        .field(simple_field(
++            "collisionLosersKeptVerbatim",
++            TypeRef::named_nn_list_nn("CollisionLoserKeptVerbatim"),
++        ))
+ }
+ 
+ // -- CompactResult output type --
+diff --git a/docs/src/technical/invariants.md b/docs/src/technical/invariants.md
+index d6ea49d..feea394 100644
+--- a/docs/src/technical/invariants.md
++++ b/docs/src/technical/invariants.md
+@@ -13,6 +13,8 @@ All commit/delete/rename paths must run inside one repo-scoped, cross-process ad
+ 
+ **Current state**: the cross-process advisory lock SHIPPED 2026-07 as **00162** (cross-process-write-lock): `ddb-core/src/git_ops/write_lock.rs`, the eight CRUD/rename write functions wrapped in `with_write_lock`. **00163** (git-tree-construction-correctness) then closed two more legs: (a) `delete_file`/`delete_files` now build from `fresh_index()` instead of the stale cached index; (b) the merge/sync write path — `git_ops/merge.rs` `commit_merge`, `merge_remote`'s normal-merge commit + forced checkout (`perform_normal_merge`), and the fast-forward `set_target` + forced checkout — now runs inside `with_write_lock` (`git commit-graph write` relocated outside the locked section). As of **00200** the conflicted-merge path builds its tree from libgit2's `merge_commits` result, not a hand-staged `fresh_index()` (see I2 and `git-ops.md` § "Write serialization"); the normal 3-way merge commits from libgit2's merge-result index and the fast-forward path stages no tree. **00168** (bundle-import-conflict-recovery) closed the merge leg: `merge_bundle_and_resolve` no longer shells out to a CLI `git merge` — it calls `GitRepo::merge_remote` + `SyncManager::apply_merge_result`, the same write-locked libgit2 merge engine `sync()` uses — and `import_bundle` deletes its fetched refs via the new write-locked `GitRepo::delete_remote_ref`, only after a successful merge commit (since FT-7a: only its own `refs/remotes/bundle/<payload-id>/` namespace, and only after node registration and the final index rebuild also succeed). Every git write that commits, merges, moves a ref, or moves the checkout now holds the repo write lock. One gap remains: bundle import's object-preparation leg (`unbundle_git_objects` in `ddb-core/src/bundle/mod.rs`, running `git bundle unbundle` and `git fetch --no-prune ... refs/heads/*:refs/remotes/bundle/<payload-id>/*`) still runs as an unlocked subprocess, before the locked merge. That leg only populates the object store and the side `refs/remotes/bundle/<payload-id>/` namespace; it never moves `HEAD` or the working tree, which is why the design has accepted it so far. FT-7a's separate bundle-import lease (`ddb-bundle-import.lock`) serializes cooperating importers of this version only; it is not the write lock, and sync, CRUD and older binaries do not take it, so this gap is narrowed for import-vs-import, not closed.
+ 
++PRD 00204 refines the collision-loser fold inside the locked `commit_merge`: a loser with no frontmatter block is kept verbatim at its derived path (reported in `SyncReport.collision_losers_kept_verbatim`) instead of aborting the merge, while every other rewrite failure still aborts the whole batch before the single `create_commit`.
++
+ **Rule for new code**: any new write path goes through `with_write_lock`. If you find yourself calling `repo.index()` in a write, stop — use `fresh_index()`.
+ 
+ ### I2 — Merges preserve the other side's deletions · HOLDS (00200)
+diff --git a/docs/src/technical/server.md b/docs/src/technical/server.md
+index 74daf44..9527492 100644
+--- a/docs/src/technical/server.md
++++ b/docs/src/technical/server.md
+@@ -295,8 +295,14 @@ type SyncResult {
+   conflictsResolved: Int!
+   resurrected: Int!
+   collisionsReassigned: Int!
++  singletonConflictsResolved: Int!
++  singletonConflicts: [SingletonConflictResolution!]
++  collisionLosersKeptVerbatim: [CollisionLoserKeptVerbatim!]!
+ }
+ 
++type SingletonConflictResolution { table: String!, winner: String!, losers: [String!] }
++type CollisionLoserKeptVerbatim { oldId: String!, oldPath: String!, newPath: String! }
++
+ type CompactResult {
+   filesRemoved: Int!
+   crdtDocsCompacted: Int!
+@@ -320,7 +326,7 @@ Both `createDoogat` and `createMany` accept an optional `onConflict` argument. W
+ 
+ PRD 00130 / issue #12: `createMany(onConflict: IGNORE)` returns the surviving row's ID (and full payload) at the array index of every skipped duplicate — both for cross-batch conflicts (an existing row in the index) and for intra-batch conflicts (two inputs in the same batch carrying the same unique tuple). Earlier the bulk path returned the rejected/rolled-back ID for intra-batch duplicates, leaving callers with an ID that did not exist anywhere.
+ 
+-`sync` defaults to `remote: "origin"`, `branch: "master"` (override via arguments for repos using a different default branch). Returns an error if no remote is configured.
++`sync` defaults to `remote: "origin"`, `branch: "master"` (override via arguments for repos using a different default branch). Returns an error if no remote is configured. `collisionLosersKeptVerbatim` lists each add-add collision loser that had no frontmatter and was therefore kept verbatim (its bytes unchanged) at `newPath`; it mirrors the core `SyncReport` vector field for field and is `[]` when none (PRD 00204).
+ `compact` defaults to `force: false`. When no node is registered, returns a no-op report (zeros).
+ 
+ ### Response warnings (PRD 00154)
+diff --git a/docs/src/technical/sync.md b/docs/src/technical/sync.md
+index 1fce8a9..d8090c6 100644
+--- a/docs/src/technical/sync.md
++++ b/docs/src/technical/sync.md
+@@ -112,15 +112,17 @@ When two devices independently create a doogat with the same ID (same-second cre
+ `git_ops::merge::commit_merge` takes a `losers: &[CollisionLoser]` parameter and folds the winner, the loser(s), and their link rewrites into the SAME in-memory merge index before the single `write_tree_to` + `create_commit` call. There is no longer an intermediate state where the winner is committed and the loser is not — that state never exists on disk, because there is only one `create_commit` call for the whole operation.
+ 
+ 1. `id_minting::derive_content_id` derives the loser's new ID deterministically from `(old_id, losing_blob_oid)` — a SHA-256-seeded candidate sequence, content-addressed rather than wall-clock-minted, so two nodes resolving the identical collision independently compute the identical new ID with no coordination. Existence is checked against the in-memory `merge_index` being built (the exact tree about to be committed), not a separately-queried oracle.
+-2. `parser::rewrite_id_field` updates the loser's frontmatter `id` field to the new ID.
++2. If the loser has a frontmatter block (`parser::has_frontmatter`), `parser::rewrite_id_field` updates its frontmatter `id` field to the new ID. If it has none, the loser is **kept verbatim**: its ORIGINAL blob (raw bytes) lands unchanged at the derived path, since there is no `id` field to leave stale.
+ 3. The new path is computed via `doogat_path(new_id, type_name, folder)`, respecting folder-typed storage (e.g., `ddb/contact/{new_id}.md`).
+ 4. `scan_and_rewrite_links_in_index` walks the in-memory index (not a committed HEAD tree — there is no intermediate HEAD anymore) for `.md` files referencing the old ID, rewriting both the bare-ID and path forms via `rewrite_links()`, skipping any file where the winner's own tree version already carries the old ID — that is ours' tree when ours won and theirs' tree when theirs won, keyed on `CollisionLoser.theirs_won`. Keying the skip on theirs' tree unconditionally (the pre-00166 shape, when theirs always won) corrupts the winning side's own backlinks as soon as ours wins.
+ 5. The loser's new blob and every rewritten file are overlaid onto `merge_index` alongside the winner, then committed together in ONE `create_commit` call. `report.collisions_reassigned` is read from `collision_losers.len()` once `commit_merge` returns `Ok`, not from a second commit's return value.
+ 6. `tracing::warn!` still emits with old/new IDs and paths.
+ 
+-**Atomic-abort contract**: if a loser cannot be rewritten (e.g. `rewrite_id_field` finds no frontmatter block), `fold_losers_into_index` aborts before `commit_merge`'s single `create_commit` call — the whole conflict-resolution commit fails and nothing lands, not the winner and not any other loser already folded in the same batch.
++**Two-branch rule**: a loser with no frontmatter block is kept verbatim (step 2) and the merge commits. Any other rewrite failure (a well-formed `---` block whose YAML is invalid) still aborts: `fold_losers_into_index` fails before `commit_merge`'s single `create_commit` call, so the whole conflict-resolution commit fails and nothing lands, not the winner and not any other loser already folded in the same batch. Later losers' link rewrites skip verbatim-kept paths. Known residual: a body with two `---` lines (e.g. horizontal rules) still takes the rewrite branch, because `has_frontmatter` follows `find_frontmatter`; that is tracked as its own follow-up.
+ 
+-**Reporting**: `SyncReport.collisions_reassigned` counts reassigned doogats. The CLI displays this when > 0.
++**Recovery for a kept-verbatim file**: `ddb sync` (and `ddb bundle import`) print `  collision losers kept verbatim: N` followed by one `    {old_path} -> {new_path}` line per file. `old_path` now holds the winner; the loser's bytes sit at `new_path`. That file is unindexable (the indexer skips it with a malformed-file warning, and `ddb reindex --strict` fails) until you add a frontmatter block to it and commit. The GraphQL `sync` mutation returns the same records as `collisionLosersKeptVerbatim`.
++
++**Reporting**: `SyncReport.collisions_reassigned` counts reassigned doogats, kept-verbatim ones included. The CLI displays this when > 0. `SyncReport.collision_losers_kept_verbatim` lists the verbatim ones.
+ 
+ ### Three-Step Merge Cascade
+ 
+diff --git a/tests/e2e/collision.rs b/tests/e2e/collision.rs
+index 74822d2..cfd15d3 100644
+--- a/tests/e2e/collision.rs
++++ b/tests/e2e/collision.rs
+@@ -1,4 +1,4 @@
+-use crate::common::{DdbTestRepo, MultiNodeSetup};
++use crate::common::{DdbTestRepo, MultiNodeSetup, ServerGuard, TwoNodeSetup};
+ use predicates::prelude::*;
+ 
+ /// Helper: directly commit a doogat file to a node's repo (bypasses `ddb create`
+@@ -47,6 +47,130 @@ fn read_doogat_raw(node: &std::path::Path, filename: &str) -> String {
+     std::fs::read_to_string(path).unwrap()
+ }
+ 
++/// Commit arbitrary bytes at `ddb/{id}.md` with raw git (no HLC trailer).
++fn commit_raw(node: &std::path::Path, id: &str, content: &str) {
++    let path = format!("ddb/{id}.md");
++    let full_path = node.join(&path);
++    std::fs::create_dir_all(full_path.parent().unwrap()).unwrap();
++    std::fs::write(&full_path, content).unwrap();
++    std::process::Command::new("git")
++        .current_dir(node)
++        .args(["add", &path])
++        .output()
++        .unwrap();
++    std::process::Command::new("git")
++        .current_dir(node)
++        .args(["commit", "-m", &format!("test: add raw doogat {id}")])
++        .output()
++        .unwrap();
++}
++
++const VERBATIM_ID: &str = "20260101120000";
++// Without an HLC trailer the greater content string wins (`lww_pick` content-key
++// fallback). `#` (0x23) sorts below the winner's leading `-` (0x2D), so this loses.
++const VERBATIM_LOSER: &str = "# No frontmatter here\n\nHand-authored note.\n";
++
++fn verbatim_winner() -> String {
++    format!("---\nid: {VERBATIM_ID}\ntitle: Winner\ndate: 2026-01-01\n---\nWinner body\n")
++}
++
++// ── Test: frontmatter-less loser converges in one sync ──────────────
++
++#[test]
++fn add_add_collision_with_frontmatterless_loser_converges_in_one_sync() {
++    let setup = MultiNodeSetup::new(2);
++
++    commit_raw(&setup.nodes[0], VERBATIM_ID, &verbatim_winner());
++    MultiNodeSetup::push(&setup.nodes[0]);
++    commit_raw(&setup.nodes[1], VERBATIM_ID, VERBATIM_LOSER);
++
++    let out = DdbTestRepo::ddb_at(&setup.nodes[1])
++        .arg("sync")
++        .assert()
++        .success()
++        .stdout(predicate::str::contains(
++            "collision losers kept verbatim: 1",
++        ))
++        .get_output()
++        .stdout
++        .clone();
++    let stdout = String::from_utf8(out).unwrap();
++    let line = stdout
++        .lines()
++        .find(|l| l.starts_with("    ") && l.contains(" -> "))
++        .unwrap_or_else(|| panic!("no verbatim record line in: {stdout}"));
++    let (old_path, new_path) = line.trim().split_once(" -> ").unwrap();
++    assert_eq!(old_path, format!("ddb/{VERBATIM_ID}.md"));
++
++    assert_eq!(list_doogats(&setup.nodes[1]).len(), 2);
++    assert_eq!(
++        std::fs::read_to_string(setup.nodes[1].join(new_path)).unwrap(),
++        VERBATIM_LOSER,
++        "frontmatter-less bytes must land unchanged"
++    );
++    assert_eq!(
++        read_doogat_raw(&setup.nodes[1], &format!("{VERBATIM_ID}.md")),
++        verbatim_winner()
++    );
++
++    DdbTestRepo::ddb_at(&setup.nodes[1])
++        .arg("sync")
++        .assert()
++        .success()
++        .stdout(predicate::str::contains("kept verbatim").not())
++        .stdout(predicate::str::contains("collisions reassigned").not());
++}
++
++// ── Test: GraphQL reports the same record as the CLI ────────────────
++
++#[test]
++fn graphql_sync_reports_the_same_kept_verbatim_record_as_the_cli() {
++    // CLI pair: capture the printed `{old_path} -> {new_path}` line.
++    let cli = MultiNodeSetup::new(2);
++    commit_raw(&cli.nodes[0], VERBATIM_ID, &verbatim_winner());
++    MultiNodeSetup::push(&cli.nodes[0]);
++    commit_raw(&cli.nodes[1], VERBATIM_ID, VERBATIM_LOSER);
++    let out = DdbTestRepo::ddb_at(&cli.nodes[1])
++        .arg("sync")
++        .assert()
++        .success()
++        .get_output()
++        .stdout
++        .clone();
++    let stdout = String::from_utf8(out).unwrap();
++    let line = stdout
++        .lines()
++        .find(|l| l.starts_with("    ") && l.contains(" -> "))
++        .unwrap_or_else(|| panic!("no verbatim record line in: {stdout}"));
++    let (cli_old, cli_new) = line.trim().split_once(" -> ").unwrap();
++
++    // GraphQL pair: identical bytes, so the identical derived path.
++    let gql = TwoNodeSetup::new();
++    let pushed = std::process::Command::new("git")
++        .current_dir(gql.node1.path())
++        .args(["push", "-u", "origin", "master"])
++        .status()
++        .unwrap();
++    assert!(pushed.success(), "initial push failed");
++    let node2 = gql.clone_node2();
++    commit_raw(&node2, VERBATIM_ID, &verbatim_winner());
++    MultiNodeSetup::push(&node2);
++    commit_raw(gql.node1.path(), VERBATIM_ID, VERBATIM_LOSER);
++
++    let server = ServerGuard::start(&gql.node1);
++    let result = server.graphql(
++        r#"mutation { sync { collisionsReassigned collisionLosersKeptVerbatim { oldId oldPath newPath } } }"#,
++    );
++    assert!(result.get("errors").is_none(), "sync failed: {result}");
++    let records = result["data"]["sync"]["collisionLosersKeptVerbatim"]
++        .as_array()
++        .unwrap();
++    assert_eq!(records.len(), 1, "expected one record: {result}");
++    assert_eq!(records[0]["oldId"], VERBATIM_ID);
++    assert_eq!(records[0]["oldPath"], cli_old);
++    assert_eq!(records[0]["newPath"], cli_new);
++}
++
+ // ── Test: add-add collision — both doogats survive ──────────────────
+ 
+ #[test]

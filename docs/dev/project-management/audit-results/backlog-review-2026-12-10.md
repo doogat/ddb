@@ -1,0 +1,173 @@
+# Backlog review - ddb - 2026-12-10
+
+Verdict: **NO-GO (1 Blocking open: build environment).** Every PRD-level Blocking finding is closed by the apply pass: all 16 PRDs that remain in `backlog/` are READY (see "Apply pass result"). The verdict becomes GO when the build environment is repaired; no PRD edit is pending.
+
+Scope: `docs/dev/project-management/prds/backlog/` (16 PRDs: 00187-00199, 00204-00206). Context: wip 00186 (build 5/5, never reviewed, loop idle since 2026-10-21); hold has 10 PRDs plus triage stubs 00207-00243; previous review `backlog-review-2026-09-05.md` (its settled decisions are not re-opened here). Law read: `create-prd` SKILL and templates, `ground_prd.py`, autopilot 0.10.0 `cli/policy.py` (plan-expansion gate), `plan-tasks`.
+
+## Map
+
+| # | PRD | template | lines | subsystems | depends on | verdict |
+|---|-----|----------|-------|------------|------------|---------|
+| 00175 | route-read-delete-through-contract (was in hold) | standard | 150 | service, FFI, server, CLI, conformance | 00172 (done) | RESHAPE: un-park, then FIX |
+| 00187 | idempotent-upsert-return-existing | standard | 181 | service create, 4 transports | 00175, 00186 | FIX |
+| 00188 | ephemeral-serve-test-mode | standard | 178 | server lib, CLI serve | 00186 | FIX |
+| 00189 | rust-typedef-codegen | standard | 181 | CLI codegen, server naming | 00186 | FIX |
+| 00190 | close-read-freshness-hole | standard | 199 | actor, read pool, reload | none open | FIX |
+| 00191 | ffi-git-sync-mobile-replica | standard | 187 | FFI, git remote, contract | none open | FIX |
+| 00192 | nosql-http-full-crud-parity | standard | 173 | NoSQL HTTP, conformance | 00175, 00187, 00190 | FIX |
+| 00193 | pgwire-ffi-conformance-legs | standard | 184 | e2e conformance, docs | 00175, 00191, 00192 | FIX |
+| 00194 | ffi-bindings-ci | minimal | 66 | CI workflows, build scripts | 00191 | FIX |
+| 00195 | guard-batch-rmw-lost-updates | standard | 142 | git_ops, consistency | none open | FIX |
+| 00196 | route-sql-dml-through-write-pipeline | standard | 139 | sql_engine, service | 00175 | FIX |
+| 00197 | derive-transport-renders-from-core-types | standard | 177 | server schema, FFI records | 00193 | FIX |
+| 00198 | verify-zone-default-null-write | standard | 129 | conformance, sql_engine | 00175, 00192, 00193 | FIX |
+| 00199 | prune-dead-abstractions-and-hygiene | minimal | 84 | git_ops, indexer, traits | none | FIX |
+| 00204 | sync-collision-loser-without-frontmatter | standard | 217 | CLI sync, GraphQL sync, docs | none | RESHAPE: trim to the unbuilt part |
+| 00205 | index-eviction-by-indexed-identity | standard | 183 | indexer | none | FIX |
+| 00206 | per-connection-transaction-sessions | standard | 185 | all six transports | 00180 (hold) + 6 backlog PRDs | HOLD |
+
+Hygiene: filenames valid, sequence numbers unique across backlog, wip, hold, done, discovery. `check_links.py`: 0 findings under `prds/backlog/` or `prds/wip/`.
+
+## Findings
+
+### Blocking
+
+- [ENVIRONMENT, all PRDs] B-executability: Homebrew replaced `openssl@3` with `openssl@4` (`/opt/homebrew/opt/` holds only `openssl` and `openssl@4`). Every existing binary linked against it aborts at launch with `dyld: Library not loaded: /opt/homebrew/opt/openssl@3/lib/libssl.3.dylib`: `target/debug/ddb`, `target/debug/deps/ddb_core-41ae2628091aab79`, and the installed `~/.cargo/bin/ddb`. The cached `openssl-sys` 0.9.111 build output under `target/debug/build/openssl-sys-*/output` still points at the removed directory. -> fails as: stall (the Tier 1 gate `cargo test-ci` cannot run a test binary; a relink has no library to link). Fix: maintainer action outside the sandbox, see the final report. NOT fixed by this review. Not verified: whether `openssl-sys` 0.9.111 builds against OpenSSL 4.
+- [00187-00199, 00204-00206] C/E: every standard-template tree fails the autopilot plan-expansion gate (`policy.py` `module_drift`: more than 1 module holds a planned file that the Repository Structure tree does not cover). Trees omit `CHANGELOG.md`, docs, tests and most touched modules; six trees also hold entries the parser reads as garbage (glob in 00192, `(or write_plan.rs)` and brace lists in 00196, 00206, `render.rs (new)` in 00197, prose in 00198, two paths on one line in 00204). Evidence: this exact rule parked 00175, 00177, 00179, 00180, 00181, 00182, 00185 (`autopilot/deferred/202607161128-deferred.json`). -> fails as: stall (PRD parked in `hold/` after planning). Fix: rewrite each tree so every touched module is a leaf directory or an exactly listed file. `plan_expansion: allow` is not used (it would switch the gate off).
+- [all 16 + wip 00186] D-grounding (mechanical): `ground_prd.py` reports 144 `missing` and 122 `unresolved` rows in backlog. Three causes: short paths that do not resolve from the repo root (`rest.rs:403`); line numbers moved by the 00183 module split and later commits; new symbols with no `New symbols:` line, and backticked commit SHAs. -> fails as: wrong-TDD lock-in, or stall on a dangling citation. Fix: full repo-relative paths with current lines, a `New symbols:` line per PRD, `link-ok:` on cross-repo and SHA lines.
+- [00187, 00188, 00189, 00190, 00191, 00192, 00197] D: "existing sorted registry" is false. `ddb-server/src/capabilities.rs:3-11` `FLAGS` is in stable insertion order and three tests pin the exact order (`capabilities.rs:27-43`, `tests/e2e/health_capabilities.rs:4-13`, `ddb-server/tests/graphql_capabilities.rs:54-57,185`). -> fails as: wrong-TDD lock-in (a test written for sorted order contradicts the pinned-order tests). Fix: "append the flag to `FLAGS` and extend the three pinned-order tests".
+- [00187, 00192, 00193, 00196, 00198] D: each needs output of 00175, which sat in `hold/` (routed `read`/`delete` service verbs, REST DELETE 200 envelope, `tests/e2e/conformance/driver_rest.rs`). 00175 was parked by the tree defect alone, before any code. -> fails as: stall. Fix: un-park 00175 with a corrected tree and citations; it sorts first.
+- [00191] E: task line "Register all five remote/sync commands for 00193's disposition completeness check" points at a higher-numbered PRD; the registry does not exist when 00191 runs. -> fails as: order break. Fix: delete the sentence; 00193 already lists the five commands in its own acceptance.
+- [00193] D: acceptance names `IndexHealthCommand (00181)`; 00181 is in `hold/` and the struct does not exist. -> fails as: wrong-TDD lock-in (a test for a struct that cannot exist). Fix: the registry covers every command struct present in `ddb-core/src/app_contract/commands.rs` at execution; `IndexHealthCommand` joins when 00181 ships.
+- [00191, 00197] C/D: `SyncReport` has eight fields, not seven (`collision_losers_kept_verbatim`, `ddb-core/src/types/doogat.rs:236`, since d7867d2). "Lossless" and "seven fields" contradict each other. -> fails as: wrong-TDD lock-in. Fix: pin eight fields; in 00197 the GraphQL `SyncResult` gains the eighth field through 00204, which runs later, so the byte-equivalence claim excludes it until then.
+- [00189] D: "from the actual served input types" / `Create{Type}Input` does not exist; the server has one generic `CreateDoogatInput` with untyped `fields: JSON` (`ddb-server/src/schema/type_defs.rs:428-472`). "Sort by typedef id" has no source (`TableSchema` has no id). -> fails as: wrong-TDD lock-in. Fix: generate from `TableSchema` columns, sort by type name.
+- [00190] C: `READ_FRESHNESS_TIMEOUT` "retryable detail" has no column in the one error table (`ddb-core/src/app_contract/error.rs:64-193`: code, category, http_status, display_prefix). -> fails as: rework thrash. Fix: the retryable marker goes in `AppError.details` (`error.rs:46`).
+- [00195] C: "existing operation signatures unchanged; reports gain the warning entries" cannot both hold: `FixReport`, `RenameReport`, `SingletonSweepReport` have no warnings field, and `migrate_all` has a second commit path (`consistency/migrations.rs:170-179`). -> fails as: rework thrash. Fix: name the three report types as changed; cover the second commit path.
+- [00196] D: SQL INSERT/UPDATE never call `materialize_single`, and DELETE planning is already shared (`ddb-core/src/cascade_delete.rs:19`). `write_helpers.rs (or write_plan.rs)` leaves the file open. -> fails as: wrong-TDD lock-in. Fix: correct the premise, pin `write_helpers.rs`.
+- [00198] B: Phase 0 needs "the released binary from GitHub releases" (network download in an unattended session), and "all six drivers supplied by 00193" is false (00193 adds PgWire and FFI only). -> fails as: unattended hang. Fix: use a released binary only when one is already on PATH and starts; else record that column as NOT RUN; drivers are "those present at execution".
+- [00199] D: the `updated_at` task names `resolve_last_date` as the source, but that function takes `updated_at` as input; only `revision_date` (`ddb-core/src/git_ops/read.rs:214`) is reusable. -> fails as: wrong-TDD lock-in. Fix: correct the source.
+- [00204] D: Phases 0-1 and part of Phase 2 are already on master (d7867d2, c1bc49f). Seven of ten task lines describe shipped code. -> fails as: rework thrash (tests for behavior that already passes; planner re-plans done work). Fix: trim the PRD to the unbuilt part (CLI render, GraphQL field, e2e, docs). Correction found in the apply pass: both walkthroughs are already recorded on master with the output that the PRD implements, so no re-record is needed.
+- [00205] C: "`?`" yields `DoogatError::Sql`, but the stated output is `Err(DoogatError::Index(..))` naming id and stage. The `./` normalization is marked `(guess)`. -> fails as: wrong-TDD lock-in. Fix: explicit `map_err` to `DoogatError::Index`; exact path match, no normalization.
+- [00206] D/F: its own prerequisite list names 00180, which is in `hold/`; task 1 says "if a required capability is absent, stop this PRD". It also spans six transports plus core in 8 task lines; the planner ceiling is 15 tasks. -> fails as: stall. Fix: HOLD until 00180 ships; split before un-parking.
+
+### Non-blocking
+
+- [all] `dev/local/...` paths are stale since the 2026-11-01 migration; replaced by `docs/dev/project-management/...`.
+- [00188, 00193, 00204, 00205, 00175] E-cross-invalidation: each cites lines in files that lower-numbered PRDs of this batch change. Add `catchup: force`.
+- [00187] "CLI/FFI have no conflict arg" is half false: FFI already has `on_conflict` (`ddb-core/src/ffi/driver.rs:79`). "Ignore returns minimal" is false at the service layer.
+- [00188] "Depends on: none" contradicts its own reference to 00186.
+- [00192] "REBUILT from scratch", "mirror serves only the three GET routes", "`AppCommand`" are false; corrected.
+- [00194] `full-validation.yml` is not scheduled itself (nightly comes from `nightly.yml`, release from `release.yml`); `dev/bin/build-android:48` hardcodes a macOS library name.
+- [00205] hold stub 00216 covers the same finding; 00205 now says it supersedes it.
+- [00193] the claim that `integration_singleton_parity.rs` is "still being wired" is stale (`tests/e2e/main.rs:49`).
+- [wip 00186] 8 `missing` checker rows and a stray duplicate `catchup: force` body line. Report only: `wip/` is not edited.
+- Module blocks: added tree entries (tests, docs, CHANGELOG) carry `# Maps to:` comments but no new `Module:` blocks. Accepted; the lane classifier reads the tree.
+- [00175, 00187, 00190, 00191, 00192, 00197, 00204, 00205] F-sizing: these eight are now 204 to 234 lines, over the ~200 line guide. The growth is the complete tree (30 to 45 lines each, required by the plan-expansion gate) and the re-grounded citation lists. Not split: each is still one subsystem slice, and the added lines remove planner guesses. Cost: a larger PRD slice in every task's context estimate.
+- [00204] A built candidate exists. Fast-track item FT-8b implemented this exact scope on 2026-10-03, passed every gate, and was never reviewed or committed (`reviews/FT-8b-build.md`). Its patch, card and review handoff sat only in the gitignored `docs/dev/tmp` (the patch already in the dated trash). The PRD now names the patch as the reference implementation.
+- [repo] Local branch `fast-track/ft-8b` points at d7867d2, an ancestor of master, with no unique commit. It is a leftover of the FT-8b build. Not deleted by this review.
+
+### Questions
+
+None that block. Decisions taken under the standing authorization are listed below.
+
+## Reshapes
+
+- 00175: `mv` hold -> backlog (five backlog PRDs need it; parked only by the tree gate; reviewed design doc exists, `designs/00175-route-read-delete-through-contract-v1-design.md`).
+- 00204: trimmed in place to the unbuilt Phase 2.
+- 00206: `mv` backlog -> hold. Reason: prerequisite 00180 is parked, and the PRD stops itself at task 1; one PRD for six transports plus core will exceed the 15-task planner ceiling. Un-park after 00180 ships and after a split (suggested seams: core contract and snapshot; guarded commit; server transports; embedded transports and conformance).
+
+## Gaps
+
+- Hold PRDs 00179, 00182, 00185 carry the same tree defect that parked them. They are not dependencies of this batch and were not edited.
+- 00181 (index health) and 00180 (server hardening) stay parked; 00193 and 00206 were adjusted for that.
+- No PRD owns the OpenSSL 4 migration (`openssl-sys` 0.9.111).
+- ddb `AGENTS.md` still says PRDs, plans, worktrees and walkthroughs live in `dev/local/...`.
+
+## End state after this batch
+
+Read and delete flow through the app contract on every transport, NoSQL HTTP has full CRUD, all six transports run the conformance workflows with a disposition registry, SQL DML uses the service write pipeline, transport renders derive from core types, and the last deferred-ledger HIGHs (00204, 00205) close. Still open after the batch: transaction sessions (00206), server hardening (00180), index health surface (00181), the three parked PRDs above, and the triage stubs.
+
+## Frontmatter tuning
+
+| PRD | suggestion | why |
+|-----|------------|-----|
+| 00175, 00188, 00193, 00204, 00205 | `catchup: force` | cite lines in files that earlier PRDs of the batch change |
+
+## Decisions applied
+
+Taken without a walkthrough under the maintainer's standing authorization (reversible PRD text edits and `mv`). One line each:
+
+1. Rewrite every tree in the 00205 leaf-directory style. Reason: the only fix that keeps the gate on.
+2. Un-park 00175. Reason: five dependents; alternatives were to hold the five dependents or to make them absorb its scope.
+3. HOLD 00206. Reason: its own stop rule fires on the parked 00180.
+4. Trim 00204 to unbuilt work. Reason: shipped task lines cause rework.
+5. Move the registry registration duty from 00191 to 00193. Reason: order break.
+6. 00198: no network download; released binary only if already on PATH.
+7. Pin open contract choices from code evidence (00189 codegen source and sort key, 00190 retryable marker, 00196 file, 00205 error variant and exact path match).
+8. `catchup: force` on the five PRDs in the tuning table.
+9. 00187: the GraphQL `existed` flag is an additive nullable Boolean on the Doogat object, set only in the two create mutation payloads. Reason: the smallest additive shape; the PRD left the placement open.
+10. 00192: the thinness note goes to `audit-results/00192-nosql-adapter-thinness.md`, and the loop creates no GitHub issue. Reason: an issue is an external commitment.
+11. 00193: the disposition registry covers the command structs present at execution; `IndexHealthCommand` is conditional on 00181.
+12. 00194: headless acceptance for CI-only tasks (YAML parses, job names are in the `mark-validated` needs list, local binding generation succeeds). The first CI run is the platform proof and stays pending. The bindgen command was verified against `docs/src/technical/ffi.md:335-340`.
+13. 00197: the FFI compatibility review is recorded as a Compatibility subsection in `docs/src/technical/ffi.md` plus a CHANGELOG Changed entry.
+14. 00198: the findings go to `audit-results/00198-zone-default-null-findings.md`; the verdict is bounded to HEAD when no released binary starts.
+15. 00199: when a file has no commit yet, `updated_at` keeps the index time; no dependency outside the local cargo registry cache (fs4).
+16. 00204: rewritten around the FT-8b candidate. Contracts copied from its card: CLI lines `  collision losers kept verbatim: N` and `    {old_path} -> {new_path}` through one helper for `ddb sync` and `ddb bundle import`; GraphQL `collisionLosersKeptVerbatim: [CollisionLoserKeptVerbatim!]!` (non-null list, per the card). Added one test that the card did not have: `bundle_import_prints_kept_verbatim_losers` (the build record named this gap). `default_model` lowered to sonnet and `design: skip` set, as on the card.
+17. 00204 evidence rescue: copied three files from the gitignored temp tree into `reviews/FT-8b-logs/`: `FT-8b-build-candidate.patch` (SHA-256 `e166bc93402c4a5a38d8272f374fc4e22b4f2d98aa45a5d9e1b6d4ad1056e227`, equal to the build record), `FT-8b-card.d7867d2.md`, `FT-8b-fresh-review-handoff-20261003.md`. Reason: the PRD cites them and a temp purge would delete them. The originals were left in place.
+18. 00205: exact path match in the stem fallback; each of the three swallow sites maps to `DoogatError::Index` with id and stage; "no row" and "no type table" stay no-ops; the move task is split in two; the PRD states that it supersedes hold stub 00216.
+
+## Gate honesty
+
+- Lenses A-H ran. Lens D ran as one read-only subagent per PRD (17 for ddb); their load-bearing claims were spot-checked with `rg`.
+- The 00206 grounding subagent reported after the first draft: it confirmed five unbuilt prerequisites. The HOLD decision stands.
+- No build or test was run in this review. The environment finding rests on four launch attempts and the Homebrew directory listing.
+- The FT-8b candidate patch was read and dry-run with `git apply --check` only. It was not applied, built or tested here.
+- Not verified: the blanket conversion that 00197 assumes in `async-graphql` (marked as an unverified library claim in the PRD); whether `openssl-sys` 0.9.111 builds against OpenSSL 4.
+- The plugin gate itself did not run. The tree check used a scratch script that imports the gate code from the installed autopilot 0.10.0 plugin.
+
+## Apply pass result
+
+Applied 2026-12-10. Edits are text only; no code changed.
+
+Reshapes: 00175 `git mv` hold -> backlog. 00206 `git mv` backlog -> hold. 00204 rewritten in place.
+
+Edited: all 16 backlog PRDs (00175, 00187-00199, 00204, 00205). Not edited: wip 00186, every hold PRD, every done PRD, both walkthroughs.
+
+| PRD | lines after | tasks | tree check | verdict |
+|-----|-------------|-------|------------|---------|
+| 00175 | 230 | 5 | covered; 3 new files | READY |
+| 00187 | 234 | 5 | covered; 2 new files | READY |
+| 00188 | 198 | 4 | covered; 2 new files | READY |
+| 00189 | 199 | 5 | covered; 1 new dir, 4 new files | READY |
+| 00190 | 220 | 7 | covered; 5 new files | READY |
+| 00191 | 221 | 8 | covered; 1 new file | READY |
+| 00192 | 204 | 6 | covered; 6 new files | READY |
+| 00193 | 189 | 7 | covered; 5 new files | READY |
+| 00194 | 71 | 5 | no tree (minimal template; drift rule skipped) | READY |
+| 00195 | 167 | 4 | covered; 0 new files | READY |
+| 00196 | 169 | 5 | covered; 1 new file | READY |
+| 00197 | 210 | 6 | covered; 2 new files | READY |
+| 00198 | 153 | 3 | covered; 1 new file | READY |
+| 00199 | 114 | 8 | no tree (minimal template; drift rule skipped) | READY |
+| 00204 | 209 | 7 | covered; 0 new files | READY |
+| 00205 | 213 | 9 | covered; 3 new files | READY |
+
+Checks after the last edit:
+
+- `ground_prd.py` on `prds/backlog`: exit 0; 923 rows; 763 ok, 153 declared-new, 7 waived; 0 missing, 0 unresolved, 0 unverified. Before the apply pass: 144 missing, 122 unresolved.
+- `ground_prd.py` on `prds/wip`: 00186 keeps 8 missing and 1 unverified rows. Report only; `wip/` is not edited.
+- `check_links.py`: 321 findings in the whole repo; 5 under `prds/backlog/`, 0 under `prds/wip/`. All 5 are forward references to a file that the citing PRD creates (00192 thinness note twice, 00196 inventory, 00198 findings report, 00199 walkthrough). By the skill rule these are not findings.
+- Tree check (plugin `policy.py` code): every planned path of the 14 standard-template PRDs is covered by its tree; the only uncovered rows are files that the PRD creates.
+- Lens A re-run: every task line has an `Acceptance:` clause (counts above); every frontmatter key is recognized; a sweep for guess markers, stubs and human-in-the-loop phrases finds nothing in the backlog (the same sweep finds the two old markers in the committed 00204 and 00205).
+- 00204 candidate: `git apply --check` against master 798d6b5 applies 9 of 10 files with line offsets; the CHANGELOG hunk fails on context drift. The PRD says so.
+
+Left open (durable list; each also appears in the final report):
+
+- Build environment (Blocking, maintainer action).
+- Hold PRDs 00179, 00182, 00185: same tree defect, not edited.
+- 00206: split, then un-park after 00180 ships.
+- wip 00186: never reviewed; 8 missing checker rows; a stray duplicate `catchup: force` body line.
+- ddb `AGENTS.md`: still names `dev/local/...` for PRDs, plans, worktrees and walkthroughs.
+- Hold stubs: 00216 is superseded by 00205; 00222 and 00224 overlap the push options that 00191 adds.
+- Branch `fast-track/ft-8b`: merged leftover; safe to delete with `git branch -d`.
+- No PRD owns the OpenSSL 4 migration.

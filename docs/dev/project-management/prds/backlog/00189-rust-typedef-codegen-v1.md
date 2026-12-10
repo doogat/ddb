@@ -6,7 +6,9 @@ model_tier_rationale: invented algorithm - type mapping and deterministic render
 
 # Rust type codegen from typedefs
 
-**Priority:** P3 · **Roadmap:** Phase 3 (downstream enablement) · **Depends on:** 00186 (offline SDL export / typedef introspection) — sequence AFTER it
+**Priority:** P3 · **Roadmap:** Phase 3 (downstream enablement) · **Depends on:** 00186 (offline SDL export / typedef introspection; its code is on master, the PRD file waits in wip for its review) — sequence AFTER it
+
+- New symbols: `SchemaAction::Codegen`, `render_rust`, `rust_typedef_codegen`, `schema_codegen`
 
 ## Overview
 
@@ -15,9 +17,9 @@ Downstream Rust apps hand-mirror every ddb typedef as structs plus selection-set
 
 Evidence (jink):
 
-- `jink: src/graphql/types.rs:64-414` hand-mirrors the 7 ddb typedefs as ~15 `SimpleObject`/`InputObject` structs — `Link` (line 66), `Category` (160), `CategoryMembership` (286), `Quote` (318), `SavedSearch` (360), `PinnedResult` (378), `AppConfig`/jink-config (402), plus input structs.
-- `LINK_FIELDS`-style selection-set consts live per mutation module: `LINK_FIELDS` (`jink: src/graphql/mutations/link.rs`), `SAVED_SEARCH_FIELDS` (`jink: src/graphql/mutations/saved_search.rs`), `QUOTE_FIELDS` (`jink: src/graphql/mutations/quote.rs`).
-- Accessor-name guesswork: `jink: src/graphql/mutations/saved_search.rs:35-36` — "The typed nested accessor on createDoogat for `saved-search` is the camelCase form `savedSearch` (probed against ddb 0.2.5+dev)." A hand-probed name that codegen should emit deterministically.
+- `jink: src/graphql/types.rs:64-414` hand-mirrors the 7 ddb typedefs as ~15 `SimpleObject`/`InputObject` structs — `Link` (line 66), `Category` (160), `CategoryMembership` (286), `Quote` (318), `SavedSearch` (360), `PinnedResult` (378), `AppConfig`/jink-config (402), plus input structs. (link-ok: cross-repo citation, jink)
+- `LINK_FIELDS`-style selection-set consts live per mutation module: `LINK_FIELDS` (`jink: src/graphql/mutations/link.rs`), `SAVED_SEARCH_FIELDS` (`jink: src/graphql/mutations/saved_search.rs`), `QUOTE_FIELDS` (`jink: src/graphql/mutations/quote.rs`). (link-ok: cross-repo citation, jink)
+- Accessor-name guesswork: `jink: src/graphql/mutations/saved_search.rs:35-36` — "The typed nested accessor on createDoogat for `saved-search` is the camelCase form `savedSearch` (probed against ddb 0.2.5+dev)." A hand-probed name that codegen should emit deterministically. (link-ok: cross-repo citation, jink)
 
 ### Target Users
 Downstream Rust apps (jink) that model ddb typedefs in Rust and want generated, schema-accurate structs + selection sets + accessor names committed to their repo.
@@ -33,7 +35,7 @@ Downstream Rust apps (jink) that model ddb typedefs in Rust and want generated, 
 ### Capability: Rust typedef codegen
 #### Feature: Struct generation
 - **Description**: a Rust struct per typedef.
-- **Inputs**: the installed typedefs (`DoogatService::list_type_schemas()`, service/utility.rs:41 — the same `TableSchema` source 00186's SDL uses).
+- **Inputs**: the installed typedefs (`DoogatService::list_type_schemas()`, ddb-core/src/service/utility.rs:49 — the same `TableSchema` source 00186's SDL uses).
 - **Outputs**: a struct with one field per column, typed and nullability-correct.
 - **Behavior**: generate read types from the served GraphQL field shape/nullability, using TableSchema plus the shared schema builder/naming rules. ColumnDef.required governs write requirements, not read nullability: currently even required typed scalar columns may be nullable in GraphQL. Expand REFERENCES object/list/raw-ID fields exactly as served.
 
@@ -47,20 +49,20 @@ Downstream Rust apps (jink) that model ddb typedefs in Rust and want generated, 
 - **Description**: the camelCase accessor name for each type.
 - **Inputs**: the typedef name (including hyphenated names like `saved-search`, `category-membership`).
 - **Outputs**: the exact accessor identifier the server exposes (e.g. `savedSearch`).
-- **Behavior**: REUSE the server's naming (`sanitize_type_name`/`sanitize_field_name`/`pluralize_preserving_case` — defined in `ddb-server/src/schema/base_types.rs:951/:980/:933` at `d77ad58`, re-exported via `schema/mod.rs`; all three are `pub(crate)` AND the `schema/mod.rs:9-12` re-export is itself `pub(crate)`, so this PRD widens visibility at both sites — a `pub` re-export or small naming facade) so a generated name equals the served name — no reimplementation, no probing.
+- **Behavior**: REUSE the server's naming: `sanitize_type_name` (`ddb-server/src/schema/base_types/naming.rs:51`), `sanitize_field_name` (`ddb-server/src/schema/base_types/naming.rs:80`) and `pluralize_preserving_case` (`ddb-server/src/schema/base_types/naming.rs:33`). All three are crate-private, and so are the two re-export sites (`ddb-server/src/schema/base_types/mod.rs:14-17`, `ddb-server/src/schema/mod.rs:10-12`). This PRD widens visibility at all three sites (a `pub` re-export or a small naming facade) so a generated name equals the served name — no reimplementation, no probing.
 
 #### Feature: Deterministic output
 - **Description**: stable, diff-free regeneration.
 - **Inputs**: the typedef set.
 - **Outputs**: identical bytes across runs on an unchanged schema.
-- **Behavior**: sort by typedef id and declared column order; no `HashMap`-iteration-order leakage.
+- **Behavior**: sort by type name (the table name of each `TableSchema`; the schema has no id field and the listing has no fixed order) and keep the declared column order; no `HashMap`-iteration-order leakage.
 
 ### Capability: Input and shape coverage
 #### Feature: Input-struct generation
 - **Description**: emit create/update input structs, not just read structs.
 - **Inputs**: the typedef's writable columns.
-- **Outputs**: a `Create{Type}Input` struct (mirroring jink's hand-written `CreateLinkInput`, `jink: src/graphql/types.rs:147`).
-- **Behavior**: generate separate create/update input mappings from the actual served input types, preserving required-create versus omitted-update versus explicit-null/unset behavior. Do not reuse read-wire Option mapping as the write contract.
+- **Outputs**: a `Create{Type}Input` struct (mirroring jink's hand-written `CreateLinkInput`, `jink: src/graphql/types.rs:147`). (link-ok: cross-repo citation, jink)
+- **Behavior**: generate separate create/update input structs from the writable `TableSchema` columns. The server has no per-type input types: it serves one generic `CreateDoogatInput` and one generic `UpdateDoogatInput` with an untyped JSON fields member (`ddb-server/src/schema/type_defs.rs:428-472`), so each generated struct serializes into that fields member. Preserve required-create versus omitted-update versus explicit-null/unset behavior. Do not reuse read-wire Option mapping as the write contract.
 
 #### Feature: Zone-aware field typing
 - **Description**: a column's zone informs its Rust type.
@@ -79,12 +81,28 @@ Downstream Rust apps (jink) that model ddb typedefs in Rust and want generated, 
 ### Repository Structure
 
 ```
-ddb-cli/src/
-├── main.rs                 # Maps to: SchemaAction::Codegen { lang, out }
-├── commands/schema.rs      # Maps to: schema() handles Codegen → emit Rust
-└── codegen/rust.rs         # NEW: TableSchema → Rust rendering
-ddb-server/src/schema/mod.rs # reuse sanitize_*/pluralize naming (single source) + 00186 offline path
-ddb-core/                   # TableSchema (list_type_schemas) is the codegen input
+ddb-cli/src/main.rs                 # Maps to: SchemaAction::Codegen with lang and out
+ddb-cli/src/commands/
+└── schema.rs                       # Maps to: schema() handles Codegen, emits Rust
+ddb-cli/src/codegen/
+├── mod.rs                          # NEW: module root
+└── rust.rs                         # NEW: TableSchema to Rust rendering
+ddb-server/src/capabilities.rs      # Maps to: rust_typedef_codegen flag
+ddb-server/src/schema/mod.rs        # Maps to: public re-export of the naming helpers
+ddb-server/src/schema/base_types/
+├── mod.rs                          # Maps to: re-export of the naming helpers
+└── naming.rs                       # Maps to: the single naming source
+ddb-server/tests/graphql_capabilities.rs  # Maps to: pinned flag order
+ddb-core/src/types/schema.rs        # Maps to: TableSchema, the codegen input
+tests/e2e/
+├── main.rs                         # Maps to: registers the new scenario module
+├── health_capabilities.rs          # Maps to: pinned flag order
+└── schema_codegen.rs               # NEW: CLI codegen e2e
+docs/src/guide/building-apps.md     # Maps to: codegen section
+docs/src/technical/server.md        # Maps to: schema docs
+docs/dev/project-management/walkthroughs/
+└── 00189-rust-typedef-codegen.md   # NEW: showboat walkthrough
+CHANGELOG.md
 ```
 
 ### Module: codegen::rust (ddb-cli/src/codegen/rust.rs)
@@ -97,7 +115,7 @@ ddb-core/                   # TableSchema (list_type_schemas) is the codegen inp
 - **Responsibility**: `ddb schema codegen --lang rust [--out]` wires `list_type_schemas()` into the renderer.
 - **Exports**: `SchemaAction::Codegen` handling
 
-### Module: server naming (ddb-server/src/schema/base_types.rs, re-exported via schema/mod.rs)
+### Module: server naming (ddb-server/src/schema/base_types/naming.rs, re-exported via base_types/mod.rs and schema/mod.rs)
 - **Maps to capability**: Rust typedef codegen
 - **Responsibility**: the single naming source; widen `sanitize_*`/`pluralize_preserving_case` from `pub(crate)` to a `pub` surface so codegen and the served schema cannot diverge.
 - **Exports**: shared naming helpers (made `pub` for the ddb-cli consumer)
@@ -149,7 +167,7 @@ Depends on 00186 (offline typedef/SDL introspection).
 **Tasks**:
 - [ ] Compile generated output, execute its generated selection against the real schema, and deserialize the actual response into generated read types (depends on: Phase 1) - Acceptance: fixtures include a required scalar with served nullable shape and REFERENCES object/list/raw-ID expansion; the selection validates and its response deserializes, create/update input requirements are checked independently, shared names match, and repeated generation is byte-stable.
 - [ ] Author an e2e test under `tests/e2e/` that runs `ddb schema codegen --lang rust` against a fixture typedef repo and asserts the emitted Rust matches the served schema (new user-facing CLI behavior requires an e2e per the DoD; compile/stability tests alone do not exercise the CLI binary) (depends on: Phase 1) - Acceptance: e2e authored and green.
-- [ ] Add a walkthrough (new CLI command) + docs (`docs/src/guide/building-apps.md` codegen section, schema docs) + CHANGELOG; the CLI scenario obligation is covered by the Phase-2 e2e task above (the shell harness was removed by 00171 — no smoke leg exists) (depends on: Phase 1) - Acceptance: walkthrough authored for safe CI verification; docs describe the command + type-mapping table. Include the `rust_typedef_codegen` registry addition and update exact-set plus health/GraphQL agreement fixtures; Acceptance also requires the flag to match compiled availability and the implemented workflow.
+- [ ] Add a walkthrough (new CLI command) + docs (`docs/src/guide/building-apps.md` codegen section, schema docs) + CHANGELOG; the CLI scenario obligation is covered by the Phase-2 e2e task above (the shell harness was removed by 00171 — no smoke leg exists) (depends on: Phase 1) - Acceptance: walkthrough authored for safe CI verification; docs describe the command + type-mapping table. Include the `rust_typedef_codegen` registry addition (appended, see Capability registry) and update the three pinned-order tests; Acceptance also requires the flag to match compiled availability and the implemented workflow.
 
 **Exit Criteria**: compile + match + stability tests + e2e + scenarios + docs landed.
 
@@ -164,13 +182,13 @@ Depends on 00186 (offline typedef/SDL introspection).
 
 ## Risks
 
-- **Naming drift vs the served schema**: the #1 risk — this is exactly the bug jink's "probed" comment reflects. Mitigation: reuse the server's `sanitize_*`/`pluralize_preserving_case` (schema/mod.rs:9-12) as the single naming source; a test asserts generated names equal the served SDL names (00186).
+- **Naming drift vs the served schema**: the #1 risk — this is exactly the bug jink's "probed" comment reflects. Mitigation: reuse the server's `sanitize_*`/`pluralize_preserving_case` (ddb-server/src/schema/base_types/naming.rs:33) as the single naming source; a test asserts generated names equal the served SDL names (00186).
 - **Type-mapping completeness**: publish distinct read-wire and write-input tables for ENUM/SET/REFERENCES/body-zone columns. Match actual served JSON and selection structure; do not replace a structured response with String merely to make generated code compile.
 - **Language scope**: `--lang rust` only. Mitigation: scope to Rust; the SDL export (00186) already unblocks TypeScript via graphql-codegen, so TS is out of scope here.
-- **Determinism**: `HashMap` iteration or column reordering would churn diffs. Mitigation: sort by typedef id + declared column order; a stability test pins it.
+- **Determinism**: `HashMap` iteration or column reordering would churn diffs. Mitigation: sort by type name + declared column order; a stability test pins it.
 - **Sequencing on 00186**: codegen reads the same offline typedef introspection SDL export uses. Mitigation: land after 00186 and reuse its schema path.
 
-**Capability registry (depends on 00186):** add `rust_typedef_codegen` to the existing sorted registry only with this implemented surface; document the applicable interface/workflow and compile-time availability. Internal refactors and tests are not separate flags.
+**Capability registry (from 00186, on master):** append rust_typedef_codegen to the FLAGS list in `ddb-server/src/capabilities.rs:3-11`. The list is in stable insertion order, not sorted, and three tests pin the exact order: `ddb-server/src/capabilities.rs:27-43`, `tests/e2e/health_capabilities.rs:4-13`, `ddb-server/tests/graphql_capabilities.rs:54-57`. Extend all three. Publish the flag only with this implemented surface; document the applicable interface/workflow and compile-time availability. Internal refactors and tests are not separate flags.
 
 ## Transport Impact
 

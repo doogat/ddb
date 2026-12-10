@@ -1,217 +1,209 @@
 ---
-default_model: opus
-model_tier_rationale: changes the write-locked merge commit path (P0 data-safety blast radius), invents a new core result type plus a public GraphQL field, and breaks the GitMerge trait signature across core, CLI and server.
-design: run
+catchup: force
+design: skip
+default_model: sonnet
+model_tier_rationale: renderers, tests and docs only; the core fold is on master and a gate-passing candidate patch for this scope exists. catchup forced because earlier PRDs in this backlog touch the same sync render.
 ---
 
-# Unwedge sync when a collision loser has no frontmatter
+# Unwedge sync when a collision loser has no frontmatter (render and document the fold)
 
-**Priority:** P1 · **Roadmap:** deferred-ledger tail (assessment 2026-09-06) · **Depends on:** none
+**Priority:** P1 · **Roadmap:** deferred-ledger tail (assessment 2026-09-06) · **Depends on:** none. Order notes: 00191 and 00197 run earlier in this backlog and touch the same surfaces; see "Order notes" below.
+
+(`design: skip`: the reviewed card and the candidate patch below pin every contract; a design doc adds only ceremony.)
+
+- New symbols: `print_kept_verbatim`, `collisionLosersKeptVerbatim`, `oldId`, `oldPath`, `newPath`, `build_collision_loser_kept_verbatim_type`, `collision_loser_kept_verbatim_type`, `sync_result_exposes_collision_losers_kept_verbatim`, `add_add_collision_with_frontmatterless_loser_converges_in_one_sync`, `graphql_sync_reports_the_same_kept_verbatim_record_as_the_cli`, `bundle_import_prints_kept_verbatim_losers`, `commit_raw`
 
 ## Overview
 
 ### Problem Statement
 
-An add-add collision whose LOSING content carries no YAML frontmatter wedges sync permanently. `fold_one_loser` calls `parser::rewrite_id_field` (`ddb-core/src/git_ops/merge.rs:192`), which parses the loser through `find_frontmatter` and fails with `Parse("no frontmatter opening ---")` (`ddb-core/src/parser/mod.rs:180-184`, `:728`). The error propagates with `?` and aborts `commit_merge` before its single `create_commit`, so nothing lands — not the winner, not any earlier loser. The next sync recomputes the identical merge and fails identically: no `--skip`, no `--force`, no documented recovery. Before PRD 00167 the winner commit landed and sync converged (lossily); today it never converges. Provenance: `dev/local/audit-results/refactor-assessment-2026-09-06.md` (unowned deferred tail, "00167 frontmatter-less collision-loser sync wedge (no recovery path)") and `dev/local/autopilot/deferred/202607161128-deferred.json` (00167 cycle 2, topic `malformed-loser-wedges-sync`, HIGH, deferred at the rework cap with no PRD home).
+An add-add collision whose losing content has no YAML frontmatter used to wedge sync forever. The core fix is on master: the loser is kept verbatim (its bytes land unchanged at the id path derived from its content, in the same merge commit as the winner) and the core sync report lists it.
 
-The abort itself was the correct 00167 ruling for the general case: skipping a loser DELETES its content, because a loser only survives by being reassigned. But this specific case has a third option that is neither abort nor data loss, and it is coherent precisely because the failing content has no frontmatter `id` to leave stale: fold the loser at its derived content-id path with its bytes unchanged.
+What is still missing is every user-visible surface. The event is in the core report, but no transport shows it, no interface-level test pins it, and the docs still state the old rule.
 
-**Decision (maintainer, 2026-09-06, settled — do not re-open):** implement the byte-unchanged fold. It applies when, and only when, the losing content has no parseable frontmatter block; a parse failure for any other reason (well-formed delimiters, unparseable YAML inside) still aborts the whole merge exactly as it does today.
+**Decision (maintainer, 2026-09-06, settled — do not re-open):** the byte-unchanged fold applies when, and only when, the losing content has no parseable frontmatter block. Any other rewrite failure still aborts the whole merge.
+
+### Already on master (do not rebuild)
+
+- Phases 0 and 1 of the original PRD landed as commit d7867d2 (fast-track item FT-8a; review record `docs/dev/project-management/reviews/FT-8a-fast-track-review.md`).
+- The core field exists: `collision_losers_kept_verbatim` (`ddb-core/src/types/doogat.rs:236`).
+- The record type exists: `CollisionLoserKeptVerbatim` (`ddb-core/src/types/doogat.rs:242-247`), with the members old_id, old_path and new_path.
+- CHANGELOG already holds the Fixed and Changed entries for the core fold. The Fixed entry ends with a note that CLI and GraphQL rendering follows later.
+- Walkthroughs are already recorded and already show the output that this PRD implements: `docs/dev/project-management/walkthroughs/00204-sync-collision-loser-kept-verbatim.md` and `docs/dev/project-management/walkthroughs/00203-bundle-import-ref-namespace.md`. Do not edit them.
+
+### Candidate patch (reference implementation)
+
+This scope was built once on 2026-10-03 as fast-track item FT-8b. All gates passed, but the patch was never reviewed or committed.
+
+- Patch: `docs/dev/project-management/reviews/FT-8b-logs/FT-8b-build-candidate.patch` (10 files, +223/-5, built against commit d7867d2).
+- Binding card: `docs/dev/project-management/reviews/FT-8b-logs/FT-8b-card.d7867d2.md`.
+- Build record: `docs/dev/project-management/reviews/FT-8b-build.md`.
+- State on 2026-12-10: a dry run of git apply against master applies every file with line offsets, except the CHANGELOG hunk (context drift; write that entry by hand).
+
+Use the patch as the starting point. The contracts below are copied from it and are binding; where master has moved, the contracts win over the patch text.
+
+### Order notes (re-check at execution)
+
+- 00197 runs earlier. If its serde bridge is on master, the sync value comes from the bridge: then declare the GraphQL field and type and add only the declared name adaptation, and drop the hand-built value hunk of the patch.
+- 00191 runs earlier. If its FFI sync record is on master, it already mirrors the eight core fields, this one included. Verify that; add nothing to FFI here.
 
 ### Target Users
 
-Operators syncing two or more ddb devices where a `ddb/{id}.md` was hand-authored (outside ddb's own write paths, which always emit frontmatter) on two devices under the same id. Their sync is currently dead with no operator recourse. Also downstream apps (jink) whose sync call never succeeds again once this state is reached.
+Operators syncing two or more ddb devices where a `ddb/{id}.md` was hand-authored on two devices under the same id; downstream apps (jink) that call sync and must see what happened.
 
 ### Success Metrics
 
-- A two-device add-add collision with a frontmatter-less loser converges in ONE sync round (today: never).
-- Zero bytes lost: the loser's file content is byte-identical before and after the merge.
-- The event is machine-readable, not log-only: it appears on `SyncReport` and on every transport that renders `SyncReport`.
-- No behavior change for losers WITH frontmatter (id-rewritten as today) or for other parse failures (still abort atomically).
+- `ddb sync` and `ddb bundle import` print the kept-verbatim lines exactly as specified below.
+- The GraphQL sync mutation returns the same records.
+- Three named tests exist and pass (two e2e, one schema test), plus one bundle-import render test.
+- The docs state the two-branch rule and the operator recovery steps.
 
 ## Functional Decomposition
 
-### Capability: Frontmatter-less loser fold
-
-Decide per loser whether its content can carry a rewritten id, and fold it into the merge tree either way.
-
-#### Feature: Classify loser content by frontmatter presence
-- **Description**: One pure predicate decides whether a loser's bytes contain a usable frontmatter block.
-- **Inputs**: `&str` loser content.
-- **Outputs**: `bool`.
-- **Behavior**: `parser::has_frontmatter(content)` is true iff `find_frontmatter` locates BOTH the opening and the closing `---` line (`ddb-core/src/parser/mod.rs:180-192`). Missing opening, missing closing, or empty content are all false. Nothing else is inspected — a well-formed block whose YAML is invalid is TRUE here, so it still reaches `rewrite_id_field` and still aborts.
-
-#### Feature: Fold a frontmatter-less loser byte-unchanged
-- **Description**: When the predicate is false, the loser lands at its derived path with its original bytes instead of aborting the merge.
-- **Inputs**: `CollisionLoser`, the in-memory merge index, the winner commit, the taken-id set.
-- **Outputs**: an index entry at the derived path; one kept-verbatim record.
-- **Behavior**: `id_minting::derive_content_id(old_id, losing_blob_oid, exists)` (`ddb-core/src/id_minting.rs:71`) still supplies the new id and `doogat_path` the new path, so both devices derive the same destination. `rewrite_id_field` is skipped, the original bytes are blobbed, and inbound-link rewriting still runs unchanged. Everything stays inside the existing `with_write_lock` and the single `create_commit`.
-
 ### Capability: Report the verbatim fold
 
-Make the event visible to operators and downstream apps, not only to `tracing`.
+#### Feature: CLI render for sync and bundle import
+- **Description**: one helper prints the kept-verbatim records of a sync report.
+- **Inputs**: the core `SyncReport`.
+- **Outputs**: nothing when the list is empty. Otherwise the line `  collision losers kept verbatim: N` (two leading spaces, N is the list length), then one line `    {old_path} -> {new_path}` per record (four leading spaces).
+- **Behavior**: the helper `print_kept_verbatim` is called at the end of the sync command and after the summary line of bundle import. The old id is not printed. No existing line changes.
 
-#### Feature: Merge outcome carries kept-verbatim records
-- **Description**: `commit_merge` returns the commit hash plus what it kept verbatim.
-- **Inputs**: the losers batch.
-- **Outputs**: `MergeCommitOutcome { commit: CommitHash, losers_kept_verbatim: Vec<CollisionLoserKeptVerbatim> }`.
-- **Behavior**: replaces the bare `Result<CommitHash>` on the inherent method, the `GitMerge` trait (`ddb-core/src/traits.rs:408-415`) and the delegating impl (`ddb-core/src/git_ops/mod.rs:714-723`). Records are emitted only after `create_commit` succeeds, so an aborted merge reports nothing.
+#### Feature: GraphQL sync result field
+- **Description**: the sync mutation result lists the same records.
+- **Inputs**: the same core `SyncReport`.
+- **Outputs**: a new object type named `CollisionLoserKeptVerbatim` with three members, each of type String!: `oldId`, `oldPath`, `newPath`. A new field on `SyncResult`: `collisionLosersKeptVerbatim` of type `[CollisionLoserKeptVerbatim!]!`. The value is an empty list when there are no records.
+- **Behavior**: the field mirrors the core vector member for member. The new type is built beside the other mutation output types, carried on the mutation output struct as `collision_loser_kept_verbatim_type`, and registered in the schema builder. Purely additive.
 
-#### Feature: SyncReport field and transport renders
-- **Description**: the records reach the CLI and GraphQL sync surfaces.
-- **Inputs**: `MergeCommitOutcome` at `ddb-core/src/sync_manager/mod.rs:372`.
-- **Outputs**: `SyncReport.collision_losers_kept_verbatim: Vec<CollisionLoserKeptVerbatim>`.
-- **Behavior**: the new field lands in the core type first (`ddb-core/src/types/doogat.rs:218-232`), initialized empty at the report's single construction site (`ddb-core/src/sync_manager/mod.rs:283-291`). These losers are still counted by `collisions_reassigned` — they ARE reassigned — and additionally listed here. CLI and GraphQL each render it; no other transport exposes sync (see Transport Impact).
+### Capability: Prove and document the fold
+
+#### Feature: Interface-level tests
+- **Description**: tests that fail without the renders.
+- **Inputs**: two-node fixtures from the e2e harness.
+- **Outputs**: the four named tests in Implementation Phases.
+- **Behavior**: fixture premise (verified in the candidate build): commits made with raw git carry no HLC trailer, so the add-add winner is the side whose full content string is greater (the `lww_pick` content-key fallback). The frontmatter-less side loses only if its bytes sort below the leading `---` of the other side, so start it with `# `. A frontmatter-less file that starts with a letter wins, and then nothing is kept verbatim.
+
+#### Feature: Docs and CHANGELOG
+- **Description**: the public docs describe the two-branch rule and the recovery.
+- **Inputs**: the doc hunks of the candidate patch.
+- **Outputs**: updated `docs/src/technical/sync.md`, `docs/src/technical/invariants.md` (I1), `docs/src/technical/server.md`, and a CHANGELOG Added entry.
+- **Behavior**: the sync doc must say all of this: a loser with no frontmatter block is kept verbatim and the merge commits; any other rewrite failure still aborts the whole batch; the original raw bytes land at the derived path; later losers' link rewrites skip verbatim-kept paths; the file is unindexable (and `ddb reindex --strict` fails) until a frontmatter block is added and committed; a body with two `---` lines still takes the rewrite branch (known residual, see Deferred work).
 
 ## Structural Decomposition
 
 ### Repository Structure
 
 ```
-ddb-core/src/
-├── parser/mod.rs              # Maps to: Classify loser content by frontmatter presence
-├── git_ops/merge.rs           # Maps to: Fold a frontmatter-less loser byte-unchanged
-├── traits.rs, git_ops/mod.rs  # Maps to: Merge outcome carries kept-verbatim records
-├── types/doogat.rs            # Maps to: SyncReport field and transport renders
-└── sync_manager/mod.rs        # Maps to: SyncReport field and transport renders
-ddb-cli/src/commands/sync.rs   # Maps to: SyncReport field and transport renders
-ddb-server/src/schema/mutations/operations.rs  # Maps to: SyncReport field and transport renders
+ddb-cli/src/commands/
+└── sync.rs                    # Maps to: CLI render for sync and bundle import
+ddb-server/src/schema/
+└── mod.rs                     # Maps to: GraphQL sync result field (register the type; schema test)
+ddb-server/src/schema/mutations/
+├── operations.rs              # Maps to: GraphQL sync result field (value)
+├── types.rs                   # Maps to: GraphQL sync result field (type and field declaration)
+└── mod.rs                     # Maps to: GraphQL sync result field (mutation output struct)
+tests/e2e/
+├── collision.rs               # Maps to: Interface-level tests (two scenarios)
+└── integration_bundle_import_ref_namespace.rs  # Maps to: Interface-level tests (bundle import render)
+docs/src/technical/
+├── sync.md                    # Maps to: Docs and CHANGELOG
+├── invariants.md              # Maps to: Docs and CHANGELOG (I1 note)
+└── server.md                  # Maps to: Docs and CHANGELOG (sync result block and note)
+CHANGELOG.md
 ```
 
-### Module: parser
-- **Maps to capability**: Frontmatter-less loser fold
-- **Responsibility**: pure content classification; no git, no id knowledge.
-- **Exports**:
-  - `has_frontmatter(&str) -> bool` - true iff both frontmatter delimiters are present
-
-### Module: git_ops::merge
-- **Maps to capability**: Frontmatter-less loser fold; Report the verbatim fold
-- **Responsibility**: build the merge tree, fold every loser, commit once under the write lock; owns the `GitMerge::commit_merge` declaration in `traits.rs` and its delegating impl in `git_ops/mod.rs`.
-- **Exports**:
-  - `commit_merge(...) -> Result<MergeCommitOutcome>` - the single merge-commit entry point, inherent and via `GitMerge`
-
-### Module: types
+### Module: ddb-cli sync command (ddb-cli/src/commands/sync.rs)
 - **Maps to capability**: Report the verbatim fold
-- **Responsibility**: adapter-neutral shapes shared by every transport.
-- **Exports**:
-  - `CollisionLoserKeptVerbatim { old_id, old_path, new_path }` - one verbatim fold
-  - `MergeCommitOutcome` - commit hash plus the verbatim folds
-  - `SyncReport.collision_losers_kept_verbatim` - per-sync list
+- **Responsibility**: render one core sync report to stdout; holds no policy and re-derives nothing.
+- **Exports**: `print_kept_verbatim` (private helper used by the sync and bundle import commands).
 
-### Module: sync_manager
+### Module: GraphQL mutation outputs (ddb-server/src/schema/mutations/types.rs, ddb-server/src/schema/mutations/operations.rs, ddb-server/src/schema/mutations/mod.rs, ddb-server/src/schema/mod.rs)
 - **Maps to capability**: Report the verbatim fold
-- **Responsibility**: map merge outcomes into the sync report; owns no fold policy.
-- **Exports**:
-  - `SyncManager::sync` - unchanged signature, richer report
+- **Responsibility**: declare and serialize the new field from the same core report.
+- **Exports**: `build_collision_loser_kept_verbatim_type`; the `collisionLosersKeptVerbatim` field.
 
-### Module: ddb-cli::commands::sync
-- **Maps to capability**: Report the verbatim fold
-- **Responsibility**: render one `SyncReport` to stdout; holds no policy and re-derives nothing.
-- **Exports**:
-  - `sync()` - prints the verbatim-fold lines when the vector is non-empty
+### Module: e2e scenarios (tests/e2e/collision.rs, tests/e2e/integration_bundle_import_ref_namespace.rs)
+- **Maps to capability**: Prove and document the fold
+- **Responsibility**: pin the CLI lines, the GraphQL records and the bundle import lines.
+- **Exports**: the named tests; the raw-git helper `commit_raw`.
 
-### Module: ddb-server::schema::mutations::operations
-- **Maps to capability**: Report the verbatim fold
-- **Responsibility**: serialize the same `SyncReport` into the GraphQL sync mutation result.
-- **Exports**:
-  - `collisionLosersKeptVerbatim` - GraphQL list mirroring the core vector field-for-field
+### Module: docs (docs/src/technical/sync.md, docs/src/technical/invariants.md, docs/src/technical/server.md, CHANGELOG.md)
+- **Maps to capability**: Prove and document the fold
+- **Responsibility**: state the two-branch rule, the recovery and the new field.
+- **Exports**: none.
 
 ## Dependency Graph
 
 ### Foundation Layer (Phase 0)
-No dependencies - built first.
+No dependencies - the core report field is on master.
 
-- **parser**: the `has_frontmatter` predicate
-- **types**: `CollisionLoserKeptVerbatim`, `MergeCommitOutcome`, the `SyncReport` field
+- **CLI render** and **GraphQL field**: independent of each other.
 
 ### Core Layer (Phase 1)
-- **git_ops::merge**: Depends on [parser, types]
-- **sync_manager**: Depends on [git_ops::merge, types]
+- **Interface-level tests**: depend on [CLI render, GraphQL field].
 
 ### Integration Layer (Phase 2)
-- **ddb-cli / ddb-server / docs**: Depends on [sync_manager, types]
+- **Docs and CHANGELOG**: depend on [CLI render, GraphQL field].
 
 ## Implementation Phases
 
 ### Phase 0: Foundation
-**Goal**: the predicate and the shapes exist, with nothing depending on them yet.
+**Goal**: both transports render the records.
 
 **Tasks**:
-- [ ] Add `parser::has_frontmatter(&str) -> bool` beside `find_frontmatter`, true iff both delimiters are found (no deps) - Acceptance: `rg -q "fn has_frontmatter_rejects_content_with_no_opening_delimiter" ddb-core/src/parser` exits 0 (a cargo filter matching zero tests exits 0, so presence is asserted separately) and `cargo test -p ddb-core has_frontmatter` passes it plus `has_frontmatter_rejects_unterminated_block` and `has_frontmatter_accepts_well_formed_block`.
-- [ ] Add `CollisionLoserKeptVerbatim` and `MergeCommitOutcome` to `types/doogat.rs`; add `collision_losers_kept_verbatim` to `SyncReport`, initialized empty at `sync_manager/mod.rs:283-291` (no deps) - Acceptance: `cargo build --workspace` succeeds and `rg -q "collision_losers_kept_verbatim" ddb-core/src/types/doogat.rs` exits 0.
+- [ ] Add the CLI helper `print_kept_verbatim` in `ddb-cli/src/commands/sync.rs` and call it from the sync command and from bundle import, with the exact two line formats from "CLI render for sync and bundle import" (no deps) - Acceptance: `rg -q "fn print_kept_verbatim" ddb-cli/src/commands/sync.rs` exits 0, `rg -c "print_kept_verbatim\(" ddb-cli/src/commands/sync.rs` reports 3 (one definition, two calls), and `cargo clippy --workspace --all-targets` is clean.
+- [ ] Add the GraphQL type `CollisionLoserKeptVerbatim` and the `SyncResult` field `collisionLosersKeptVerbatim` of type `[CollisionLoserKeptVerbatim!]!`, register the type in `ddb-server/src/schema/mod.rs`, supply the value (through the 00197 bridge if it is on master, otherwise in the hand-built sync value), and add the schema test `sync_result_exposes_collision_losers_kept_verbatim` to the existing tests module of `ddb-server/src/schema/mod.rs` (no deps) - Acceptance: `cargo test -p ddb-server sync_result_exposes_collision_losers_kept_verbatim` runs 1 test and passes; the test asserts that the SDL contains the field with that exact type and that the object type has exactly the members oldId, oldPath and newPath, each String!.
 
-**Exit Criteria**: workspace builds; the predicate is unit-tested; no merge behavior has changed yet.
+**Exit Criteria**: `cargo build`, `cargo clippy --workspace --all-targets` and `cargo test-ci` pass.
 
 ### Phase 1: Core
-**Goal**: a frontmatter-less loser converges instead of wedging, and every other loser behaves exactly as before.
+**Goal**: the renders are pinned end to end.
 
 **Tasks**:
-- [ ] In `fold_one_loser`, skip `rewrite_id_field` when `!parser::has_frontmatter(&loser.content)`, blob the original bytes at the derived path, and return a kept-verbatim record; thread `MergeCommitOutcome` through `commit_merge`, `traits.rs:408-415`, `git_ops/mod.rs:714-723` and `sync_manager/mod.rs:372`; replace the atomic-abort doc comment at `git_ops/merge.rs:127-134` with the two-branch rule. Premise: that comment still states the unconditional abort; re-check it at execution, rewrite it wherever it now lives, and report the drift if it already reads otherwise (the fold itself is unconditional and always ships) (depends on: Phase 0) - Acceptance: `rg -q "MergeCommitOutcome" ddb-core/src/traits.rs` exits 0, `cargo clippy --workspace --all-targets` is clean, and `cargo test-ci` passes.
-- [ ] Add `git_ops/tests.rs` test `frontmatterless_loser_lands_byte_identical_at_its_derived_path`: the merge commits, HEAD moves, the winner lands, and the loser's bytes at `doogat_path(derive_content_id(old_id, losing_blob_oid))` equal its input bytes exactly. Premise: `git_ops/tests.rs:2672` `commit_merge_commits_nothing_when_one_loser_in_the_batch_cannot_be_rewritten` currently asserts the opposite for this input and must be re-pointed at a YAML-invalid loser; re-check that test name and its frontmatter-less fixture at execution and skip-and-report if it has moved (depends on: Phase 1 fold) - Acceptance: `rg -q "fn frontmatterless_loser_lands_byte_identical_at_its_derived_path" ddb-core/src/git_ops/tests.rs` exits 0 and `cargo test -p ddb-core frontmatterless_loser_lands_byte_identical_at_its_derived_path` passes.
-- [ ] Add the two control tests: `loser_with_frontmatter_is_still_id_rewritten` (bytes equal `rewrite_id_field(content, derived_id)`, not the input) and `loser_with_unparseable_yaml_still_aborts_the_whole_batch` (well-formed `---` delimiters, invalid YAML body: `commit_merge` errs, HEAD does not move, nothing lands) (depends on: Phase 1 fold) - Acceptance: `rg -c "fn loser_with_" ddb-core/src/git_ops/tests.rs` reports 2 and `cargo test -p ddb-core loser_with_` runs both and passes.
-- [ ] Map `MergeCommitOutcome.losers_kept_verbatim` onto `SyncReport` in `create_conflict_commit`/`resolve_merge_conflicts`, keeping these losers counted in `collisions_reassigned`; add `sync_manager/tests.rs` test `sync_report_lists_every_verbatim_folded_collision_loser` (depends on: Phase 1 fold) - Acceptance: `rg -q "fn sync_report_lists_every_verbatim_folded_collision_loser" ddb-core/src/sync_manager/tests.rs` exits 0 and `cargo test -p ddb-core sync_report_lists_every_verbatim_folded_collision_loser` passes.
-- [ ] Re-point the bundle-import expectations that assert this input FAILS the import. Premise: `ddb-core/src/bundle/tests.rs:299` and `:335` build `import_with_unresolvable_collision` from a frontmatter-less loser and expect `Err`; that fixture now converges. Re-check both at execution; if the fixture no longer has that shape, skip and report (depends on: Phase 1 fold) - Acceptance: `cargo test -p ddb-core bundle::tests` passes with the frontmatter-less import asserted to SUCCEED and report one verbatim fold.
+- [ ] Add the e2e scenario `add_add_collision_with_frontmatterless_loser_converges_in_one_sync` to `tests/e2e/collision.rs`: two nodes commit the same `ddb/{id}.md` with raw git, the losing side without frontmatter and starting with `# `; `ddb sync` on the resolving node exits 0 and prints the count line; the record line names the contested path as the old path; both files exist; the bytes at the new path equal the loser's input bytes; a second `ddb sync` prints neither the kept-verbatim line nor the collisions line (depends on: Phase 0) - Acceptance: `rg -q "fn add_add_collision_with_frontmatterless_loser_converges_in_one_sync" tests/e2e/collision.rs` exits 0 and `cargo test -p ddb-e2e add_add_collision_with_frontmatterless_loser` passes after `cargo build -p ddb-cli`.
+- [ ] Add the e2e scenario `graphql_sync_reports_the_same_kept_verbatim_record_as_the_cli` to `tests/e2e/collision.rs`: resolve the collision through `ddb sync` on one node pair and capture the record line; build the identical collision (same bytes, so the same derived path) on a second pair made with `TwoNodeSetup`, start `ServerGuard` on it, run the sync mutation, and assert exactly one record whose oldId is the colliding id and whose oldPath and newPath equal the CLI pair's (depends on: Phase 0) - Acceptance: `rg -q "fn graphql_sync_reports_the_same_kept_verbatim_record_as_the_cli" tests/e2e/collision.rs` exits 0 and `cargo test -p ddb-e2e graphql_sync_reports_the_same_kept_verbatim_record` passes.
+- [ ] Add the e2e scenario `bundle_import_prints_kept_verbatim_losers` to `tests/e2e/integration_bundle_import_ref_namespace.rs` (it already holds the two-node bundle fixture, the raw commit helper and the HLC seeding helper): the exporting node adds the colliding path without frontmatter under the strictly lower HLC, the importing node adds it with frontmatter; `ddb bundle import` exits 0 and prints the same two line formats after its summary line (depends on: Phase 0). This closes the one gap that the candidate build recorded (no test covered the bundle import render) - Acceptance: `rg -q "fn bundle_import_prints_kept_verbatim_losers" tests/e2e/integration_bundle_import_ref_namespace.rs` exits 0 and `cargo test -p ddb-e2e bundle_import_prints_kept_verbatim_losers` passes.
 
-**Exit Criteria**: `cargo test-ci` green; a frontmatter-less loser commits, a YAML-invalid loser still aborts, and the report names the fold.
+**Exit Criteria**: the three scenarios pass locally by name; the full e2e suite stays a Tier 2 CI duty.
 
 ### Phase 2: Integration
-**Goal**: operators and downstream apps can see the fold, and the behavior is documented and demonstrated.
+**Goal**: documented and released.
 
 **Tasks**:
-- [ ] Render the field on both sync transports: a CLI line `  collision losers kept verbatim: N` (guess) printed only when non-empty, then one `    {old_path} -> {new_path}` line each (`ddb-cli/src/commands/sync.rs:18-20` pattern); a GraphQL `collisionLosersKeptVerbatim` (guess) list of `{ oldId, oldPath, newPath }` objects on the sync mutation result (`ddb-server/src/schema/mutations/operations.rs:360-363` pattern) (depends on: Phase 1) - Acceptance: `cargo test-ci` passes and `rg -q "collisionLosersKeptVerbatim" ddb-server/src/schema/mutations/operations.rs` exits 0.
-- [ ] Author e2e scenario `add_add_collision_with_frontmatterless_loser_converges_in_one_sync` in `tests/e2e/collision.rs` (module already registered at `tests/e2e/main.rs:11`): two nodes commit the same `ddb/{id}.md`, one side without any frontmatter; `ddb sync` on the resolving node exits 0, prints the verbatim line, both files survive, and the frontmatter-less bytes are unchanged on disk (depends on: Phase 2 renders) - Acceptance: `rg -q "fn add_add_collision_with_frontmatterless_loser_converges_in_one_sync" tests/e2e/collision.rs` exits 0 and `cargo build --workspace --tests` succeeds; execution is Tier 2 CI.
-- [ ] Update `docs/src/technical/sync.md` (replace the atomic-abort paragraph at `:121` with the two-branch rule plus recovery semantics: what the operator sees, where the file lands, that it stays unindexable until frontmatter is added), note the branch under I1 in `docs/src/technical/invariants.md`, add CHANGELOG `Fixed` (the wedge) and `Changed` (`GitMerge::commit_merge` return type) entries, and record the walkthrough in `dev/local/walkthroughs/` via the showboat CLI (depends on: Phase 2 renders) - Acceptance: `rg -q "kept verbatim" docs/src/technical/sync.md CHANGELOG.md` exits 0 and the walkthrough file exists.
+- [ ] Update `docs/src/technical/sync.md` (step 2 of the atomic loser reassignment list, the atomic-abort paragraph and the reporting paragraph become the two-branch rule, the recovery text and the new report member), add the I1 note to `docs/src/technical/invariants.md`, and update the sync result block and the sync note in `docs/src/technical/server.md` (the block also lacks the two singleton members today; add them with the new field) (depends on: Phase 0) - Acceptance: `rg -q "kept verbatim" docs/src/technical/sync.md` exits 0, `rg -q "collisionLosersKeptVerbatim" docs/src/technical/server.md` exits 0, `rg -q "00204" docs/src/technical/invariants.md` exits 0, and `rg -q "reindex --strict" docs/src/technical/sync.md` exits 0.
+- [ ] Add the CHANGELOG Added entry "**sync**: `ddb sync`, `ddb bundle import` and the GraphQL `sync` mutation list collision losers kept verbatim (PRD 00204)." and remove the trailing note "(CLI and GraphQL rendering follows in a later change.)" from the existing Fixed entry (depends on: Phase 0) - Acceptance: `rg -q "list collision losers kept verbatim" CHANGELOG.md` exits 0 and `rg -q "rendering follows in a later change" CHANGELOG.md` exits 1; push `master`.
 
-**Exit Criteria**: `cargo build`, `cargo clippy --workspace --all-targets`, `cargo test-ci` all clean; docs, CHANGELOG and walkthrough describe the converging behavior.
+**Exit Criteria**: `cargo build`, `cargo clippy --workspace --all-targets`, `cargo test-ci` all clean; docs and CHANGELOG describe the rendered behavior.
 
 ## Test Strategy
 
-**Validation:** per-task local gates are `cargo build`, `cargo clippy --workspace --all-targets`, and `cargo test-ci`, including colocated unit regressions. Author required e2e/integration/conformance scenarios and executable walkthroughs; their heavy execution belongs to Tier 2 CI, not the per-task gate. Retain only CLAUDE.md's conditional e2e run for Claude-routed tasks deleting/replacing code paths. Walkthrough creation uses showboat; any verification uses `dev/bin/safe-showboat-verify`, never the project root.
+**Validation:** per-task local gates are `cargo build`, `cargo clippy --workspace --all-targets`, and `cargo test-ci`, including colocated unit regressions. Author required e2e/integration/conformance scenarios; their heavy execution belongs to Tier 2 CI, not the per-task gate. The three named e2e scenarios are run by name locally (a single filter, not the suite). The two recorded walkthroughs are not edited and not re-recorded here; any verification uses `dev/bin/safe-showboat-verify`, never the project root.
 
 ### Critical Scenarios
-- **Happy path**: add-add collision, loser has no frontmatter → merge commits once; winner keeps the contested id; loser's bytes land byte-identical at `derive_content_id(old_id, losing_blob_oid)`; `SyncReport` lists one verbatim fold; next sync is a no-op.
-- **Happy path (unchanged)**: add-add collision, loser HAS frontmatter → id-rewritten exactly as today, absent from the verbatim list.
-- **Edge case**: two losers in one batch, one frontmatter-less and one normal → both land in the SAME commit; the verbatim list holds only the first.
-- **Edge case**: two devices resolve the same frontmatter-less collision in opposite merge directions → identical destination path on both, because the derivation is unchanged.
-- **Error case**: loser with well-formed `---` delimiters but unparseable YAML → `commit_merge` still errs, HEAD does not move, nothing lands (the 00167 atomicity guarantee survives for every non-frontmatter-less failure).
+- **Happy path**: add-add collision, loser has no frontmatter → one sync round; the CLI prints the count line and one record line; the GraphQL mutation returns one record with the same paths.
+- **Happy path (unchanged)**: add-add collision, loser HAS frontmatter → no kept-verbatim line, empty GraphQL list.
+- **Edge case**: second sync after convergence → no kept-verbatim line and no collisions line.
+- **Edge case**: bundle import that resolves the same collision → the same two line formats after the import summary line.
+- **Error case**: loser with well-formed delimiters but invalid YAML → the merge still aborts; nothing is printed as kept verbatim (pinned by the existing core tests; not changed here).
 
 ## Risks
 
-- **Weakening the 00167 atomic-abort ruling**: the fold is gated on one narrow, structurally-checked predicate, and the YAML-invalid control test pins that every other failure still aborts the whole batch. The predicate is evaluated in exactly one place.
-- **Breaking `GitMerge::commit_merge`**: a public library signature change with one production caller (`sync_manager/mod.rs:372`) plus tests. Mitigated by a CHANGELOG `Changed` entry, matching 00167's own precedent for this method.
-- **A frontmatter-less doogat is unindexable**: it lands in git but the indexer will skip it as malformed and report it through the I5 poison-file warning path. That is strictly better than the wedge, and the docs task states it as the operator's follow-up (add frontmatter, commit).
-- **Not covered here**: the same ledger's `independent-resolution-test-can-false-green` HIGH (`ddb-core/src/sync_manager/tests.rs:1888`) is deliberately out of scope — the ledger calls that fix cheap, but `resolve_collision_with_push_order` returns `Vec<String>` filenames (`ddb-core/src/sync_manager/tests.rs:1800`) and must first surface the losing side's blob OID before the derived path can be pinned, so it is more than a one-assertion change and stays out of this PRD. It remains unowned.
+- **Patch drift**: the candidate was built against d7867d2 and master has moved (the actor plumbing changed, and 00197 may replace the hand-built sync value). Mitigation: the contracts in this PRD are binding; the patch is a starting point; `catchup: force` re-grounds the session.
+- **Public shape inconsistency**: the new list is non-null (`[CollisionLoserKeptVerbatim!]!`) while the neighbouring singleton list is nullable. Accepted per the card; the new field is always a list.
+- **Recorded SDL output**: the offline-SDL walkthrough from PRD 00186 records the full schema text. Adding a field changes that text; if `dev/bin/safe-showboat-verify` later reports a difference there, re-record it through the showboat CLI.
+- **Derived id looks future-dated**: the content-addressed id in the walkthrough (20811107183254) is pre-existing 00167 behavior, not new here.
 
 ## Transport Impact
 
-- **CLI**: CHANGED. `ddb sync` gains the verbatim-fold lines (printed only when non-empty). Covered by the e2e scenario in `tests/e2e/collision.rs`.
-- **GraphQL**: CHANGED. The sync mutation result gains `collisionLosersKeptVerbatim`; purely additive, no existing field changes shape.
-- **REST**: no change. `ddb-server/src/rest.rs` registers only `/doogats`, `/doogats/{id}` and `/schema/apply` — there is no sync endpoint to render.
-- **PgWire**: no change. The wire is SQL-only; sync is not a SQL verb.
-- **FFI**: no change. `DoogatDriver` exposes no `sync` method and `import_bundle` already discards its `SyncReport` (a pre-existing gap tracked in the 00168 deferred ledger, not widened here).
-- **NoSQL HTTP**: no change. `ddb-server/src/nosql_api.rs` serves read-only `GET /{id}`, `GET /` and `GET /{id}/backlinks`.
-- **Cross-interface conformance plan**: sync is a two-transport capability (CLI + GraphQL). Conformance is the shared core assertion — both transports read the SAME `SyncReport.collision_losers_kept_verbatim` vector with no per-transport field subset — plus the e2e CLI scenario above and a GraphQL assertion in the same run that the mutation returns one entry with the identical `oldPath`/`newPath` the CLI printed. No transport re-derives the list.
+- **CLI**: CHANGED. `ddb sync` and `ddb bundle import` gain the kept-verbatim lines (printed only when the list is non-empty).
+- **GraphQL**: CHANGED. The sync mutation result gains `collisionLosersKeptVerbatim`; purely additive.
+- **REST**: no change. There is no sync endpoint.
+- **PgWire**: no change. Sync is not a SQL verb.
+- **FFI**: no change in this PRD. Today the FFI driver has no sync method. After 00191 its sync record mirrors the eight core fields, this one included; verify that at execution and add nothing here.
+- **NoSQL HTTP**: no change. No sync surface.
+- **Cross-interface conformance plan**: sync is rendered by the CLI and GraphQL. Both read the same core vector with no per-transport field subset; the GraphQL e2e scenario asserts that its record equals the record that the CLI printed for an identical collision.
 
-## Deferred work (FT-8a review, 2026-10-02)
+## Deferred work (FT-8a review, 2026-10-02; not in this PRD)
 
-Phases 0-1 landed as d7867d2 (fast-track FT-8a; report
-`dev/local/reviews/FT-8a-fast-track-review.md`). Left open by maintainer
-decision or scope:
-
-- **Horizontal-rule residual wedge (maintainer: pin and defer).**
-  `has_frontmatter` follows `find_frontmatter`, which accepts the first `---`
-  line anywhere. A frontmatter-less body with two `---` lines takes the
-  rewrite branch: it still wedges when the text between them is not a YAML
-  map, and (pre-existing) loses every line before the first `---` when it
-  is. Pinned by `has_frontmatter_counts_paired_horizontal_rules_as_a_block`.
-  A fix must anchor the opening delimiter to the first non-blank line in
-  `split_zones` AND the predicate together, or the parser and the predicate
-  disagree. Needs its own PRD (it changes how every doogat parses).
-- **Oversized test files.** `git_ops/tests.rs` (~4000 lines),
-  `sync_manager/tests.rs`, `bundle/tests.rs`, `ffi/tests.rs` and
-  `parser/tests.rs` are over 800 lines (all were before FT-8a). Split
-  together with the FT-7 deferral.
-- **Phase 2 (FT-8b)** also owns: interface-level success tests (CLI e2e and
-  GraphQL), the walkthrough 00203 re-record, sync.md:121 and invariants I1,
-  and a recovery note that a verbatim-kept file is unindexable (and
-  `reindex --strict` fails) until frontmatter is added.
+- **Horizontal-rule residual wedge (maintainer: pin and defer).** `has_frontmatter` follows `find_frontmatter`, which accepts the first `---` line anywhere. A frontmatter-less body with two `---` lines takes the rewrite branch: it still wedges when the text between them is not a YAML map, and it loses every line before the first `---` when it is. Pinned by the test `has_frontmatter_counts_paired_horizontal_rules_as_a_block`. A fix must anchor the opening delimiter to the first non-blank line in the parser and in the predicate together. It needs its own PRD (it changes how every doogat parses).
+- **Oversized test files.** The test files of git_ops, sync_manager, bundle, ffi and parser are over 800 lines (all were before FT-8a). Split them together with the FT-7 deferral.
+- **False-green independent-resolution test.** The deferred-ledger item about the independent-resolution test in the sync manager tests stays unowned (hold stub 00209).

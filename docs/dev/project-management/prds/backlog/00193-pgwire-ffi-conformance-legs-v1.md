@@ -1,21 +1,24 @@
 ---
 default_model: sonnet
 model_tier_rationale: test-driver and docs slices; the classifier's test_port row lands sonnet anyway
+catchup: force
 ---
 
 # PgWire and FFI Conformance Legs
 
-Depends on: 00192
+Depends on: 00192 (NoSQL leg and the blocking gate), 00175 (REST leg and the record-returning FFI read/delete), 00191 (the five remote/sync command structs). All three run earlier in this backlog.
 
-Source: `dev/local/audit-results/2026-07-13-goal-gap-analysis.md` (gap G1).
+Source: `docs/dev/project-management/audit-results/2026-07-13-goal-gap-analysis.md` (gap G1).
 
-> **Provenance:** the verb-disposition registry was added by the 2026-07-16 assessment (F7) and folded into the body's Features/tasks at the 2026-08-14 backlog review. Grounding note (`d77ad58`): the app contract has no `AppCommand` enum — commands are per-verb structs (`CreateCommand`, `ReadCommand`, `UpdateCommand`, `DeleteCommand`, `ApplySchemaCommand`, `SearchCommand` in `app_contract/commands.rs`), so the registry enumerates the command structs, and the completeness test keys on that list. This is the forcing function the 00161 probe proved missing: schema-apply's parity was bought with 5 review cycles, the same missing-reload bug shipped twice, and the disposition table in `schema-apply.md` emerged from review pressure rather than any mechanical check.
+- New symbols: `PgwireDriver`, `FfiDriver`, `driver_pgwire`, `driver_ffi`, `disposition_registry`
+
+> **Provenance:** the verb-disposition registry was added by the 2026-07-16 assessment (F7) and folded into the body's Features/tasks at the 2026-08-14 backlog review. Grounding note (re-grounded 2026-12-10): the app contract has no `AppCommand` enum — commands are per-verb structs (`CreateCommand`, `ReadCommand`, `UpdateCommand`, `DeleteCommand`, `ApplySchemaCommand`, `SearchCommand` in `app_contract/commands.rs`), so the registry enumerates the command structs, and the completeness test keys on that list. This is the forcing function the 00161 probe proved missing: schema-apply's parity was bought with 5 review cycles, the same missing-reload bug shipped twice, and the disposition table in `schema-apply.md` emerged from review pressure rather than any mechanical check.
 
 ## Overview
 
 ### Problem Statement
 
-The conformance harness (`tests/e2e/conformance/`) runs the golden CRUD and validation workflows through concrete drivers and compares outcomes — but only `CliDriver` and `GraphqlDriver` exist today. REST joins via 00175 and NoSQL HTTP joins with a blocking gate via 00192, which still leaves PgWire and FFI outside the compared workflow forever. PgWire is covered only by scattered hand-written checks (`tests/e2e/pgwire.rs`, `pgwire_singleton.rs`, and the §54.D singleton-parity port `integration_singleton_parity.rs`, which 00171 task 12 is still wiring into `tests/e2e/main.rs` at `8fe51c9`); FFI only by interface-local tests. AGENTS.md's own rule — "Do not call interfaces equivalent unless the same downstream workflow passes conformance tests on each" — means 120% parity stays unfalsifiable for 2 of 6 transports even after the backlog drains. Separately, the promise-level table in `docs/src/technical/transport-policy-inventory.md:22-29` (and its source anchor `docs/src/guide/building-apps.md#choosing-an-interface`) still carries pre-decision tier labels (REST `Specialized`, PgWire qualified "for SQL/reporting", FFI with no promise level) that contradict the settled 2026-07-13 no-specialization decision in `design-decisions.md`.
+The conformance harness (`tests/e2e/conformance/`) runs the golden CRUD and validation workflows through concrete drivers and compares outcomes — but only `CliDriver` and `GraphqlDriver` exist today. REST joins via 00175 and NoSQL HTTP joins with a blocking gate via 00192, which still leaves PgWire and FFI outside the compared workflow forever. PgWire is covered only by scattered hand-written checks (`tests/e2e/pgwire.rs`, `pgwire_singleton.rs`, and the §54.D singleton-parity port `integration_singleton_parity.rs`, which is registered in `tests/e2e/main.rs`); FFI only by interface-local tests. AGENTS.md's own rule — "Do not call interfaces equivalent unless the same downstream workflow passes conformance tests on each" — means 120% parity stays unfalsifiable for 2 of 6 transports even after the backlog drains. Separately, the promise-level table in `docs/src/technical/transport-policy-inventory.md:22-29` (and its source anchor `docs/src/guide/building-apps.md#choosing-an-interface`) still carries pre-decision tier labels (REST `Specialized`, PgWire qualified "for SQL/reporting", FFI with no promise level) that contradict the settled 2026-07-13 no-specialization decision in `design-decisions.md`.
 
 ### Target Users
 
@@ -43,7 +46,7 @@ Drive the golden workflows over the PostgreSQL wire protocol and compare outcome
 - **Description**: Include the PgWire leg in `cross_driver_crud` and `cross_driver_validation` comparisons.
 - **Inputs**: PgwireDriver outcomes plus the existing legs' outcomes.
 - **Outputs**: Pass/fail per workflow step; divergence reports naming the legs.
-- **Behavior**: Deliberate divergences (e.g. PgWire's absent warning channel, per the policy map in `transport-policy-inventory.md:42`) are explicit, documented comparator allowances — never silent skips. Removing an allowance must make the test fail, proving it is load-bearing.
+- **Behavior**: Deliberate divergences (e.g. PgWire's absent warning channel, per the policy map in `docs/src/technical/transport-policy-inventory.md:44`) are explicit, documented comparator allowances — never silent skips. Removing an allowance must make the test fail, proving it is load-bearing.
 
 ### Capability: FFI conformance leg
 Drive the same workflows through the embedded `DoogatDriver` and compare with the server-backed transports.
@@ -83,19 +86,21 @@ Make the public docs state what the no-specialization decision settled.
 ### Repository Structure
 
 ```
-tests/
-└── e2e/conformance/                    # Maps to: all three capabilities (existing at HEAD: mod.rs, args.rs, comparator.rs, fixture.rs, result.rs, setup.rs, step_refs.rs, workflows.rs, driver_cli.rs + driver_cli_test.rs, driver_graphql.rs + driver_graphql_test.rs; tests/Cargo.toml already depends on ddb-core)
-    ├── mod.rs                          # + driver_pgwire, driver_ffi wiring
-    ├── driver_pgwire.rs                # Maps to: PgwireDriver
-    ├── driver_pgwire_test.rs           # driver-level tests (pattern: driver_cli_test.rs)
-    ├── driver_ffi.rs                   # Maps to: FfiDriver
-    ├── driver_ffi_test.rs              # driver-level tests
-    ├── cross_driver_crud.rs            # + PgWire/FFI legs
-    ├── cross_driver_validation.rs      # + PgWire/FFI legs
-    └── disposition_registry.rs         # Maps to: Verb-disposition registry (table + completeness test)
-docs/src/
-├── technical/transport-policy-inventory.md   # Maps to: Docs re-sync; mirrors the disposition registry
-└── guide/building-apps.md                    # Maps to: Docs re-sync
+tests/e2e/conformance/
+├── mod.rs                          # Maps to: driver_pgwire, driver_ffi wiring
+├── driver_pgwire.rs                # NEW. Maps to: PgwireDriver
+├── driver_pgwire_test.rs           # NEW: driver-level tests (pattern: driver_cli_test.rs)
+├── driver_ffi.rs                   # NEW. Maps to: FfiDriver
+├── driver_ffi_test.rs              # NEW: driver-level tests
+├── cross_driver_crud.rs            # Maps to: PgWire/FFI legs
+├── cross_driver_validation.rs      # Maps to: PgWire/FFI legs
+├── comparator.rs                   # Maps to: explicit allowance list
+└── disposition_registry.rs         # NEW. Maps to: Verb-disposition registry (table + completeness test)
+docs/src/technical/
+├── transport-policy-inventory.md   # Maps to: Docs re-sync; mirrors the disposition registry
+└── conformance-harness.md          # Maps to: Docs re-sync (driver rows, deferred bullets resolved)
+docs/src/guide/building-apps.md     # Maps to: Docs re-sync
+CHANGELOG.md
 ```
 
 ### Module: driver_pgwire
@@ -151,7 +156,7 @@ No dependencies - built first.
 **Tasks**:
 - [ ] Wire both drivers into `cross_driver_crud` and `cross_driver_validation` (depends on: Phase 0) - Acceptance: comparisons run all available legs; every deliberate divergence is an explicit allowance entry citing a policy-map row or design decision; no silent skips.
 - [ ] Allowance load-bearing test (depends on: Phase 0) - Acceptance: a test proves that removing an allowance turns the comparison red.
-- [ ] Build the verb-disposition registry: one table mapping each app-contract command struct → disposition per six transports, with a completeness test that fails when any command lacks entries; non-Guaranteed rows cite their policy-map row or design decision (depends on: Phase 0) - Acceptance: the registry covers every command struct in app_contract/commands.rs, explicitly including IndexHealthCommand (00181) and SetRemoteCommand/GetRemoteCommand/SyncCommand/FetchCommand/PushCommand (00191); deleting a row or adding a new command struct without entries fails `cargo test -p ddb-e2e`; the table is mirrored into `transport-policy-inventory.md`.
+- [ ] Build the verb-disposition registry: one table mapping each app-contract command struct → disposition per six transports, with a completeness test that fails when any command lacks entries; non-Guaranteed rows cite their policy-map row or design decision (depends on: Phase 0) - Acceptance: the registry covers every command struct present in ddb-core/src/app_contract/commands.rs at execution, explicitly including the five remote/sync command structs from 00191 (SetRemoteCommand, GetRemoteCommand, SyncCommand, FetchCommand, PushCommand). IndexHealthCommand belongs to 00181, which is parked in hold: it gets its rows when 00181 ships, and the completeness test then forces them. Deleting a row or adding a new command struct without entries fails `cargo test -p ddb-e2e`; the table is mirrored into `transport-policy-inventory.md`.
 
 **Exit Criteria**: `cross_driver_crud` and `cross_driver_validation` run six-legged and green.
 
@@ -159,7 +164,7 @@ No dependencies - built first.
 **Goal**: Docs match the decision; drift blocks.
 
 **Tasks**:
-- [ ] Re-sync promise-level docs, including `docs/src/technical/conformance-harness.md` (module-structure table gains the two driver rows; the "FFI driver — deferred" / "PgWire driver — deferred" bullets at `:130` are resolved) (depends on: Phase 1) - Acceptance: all six interfaces read CRUD `Guaranteed`; PgWire states FT-6's Shared cross-request transaction rejection and autocommit behavior, while embedded FFI retains Exclusive transactions. Re-check at execution whether 00206's isolated sessions have shipped before describing session support; neither this PRD nor 00180 lifts FT-6's guard. `conformance-harness.md` lists both drivers and no longer defers them; premise re-checked per row (already-correct rows are skipped and reported).
+- [ ] Re-sync promise-level docs, including `docs/src/technical/conformance-harness.md` (module-structure table gains the two driver rows; the "FFI driver — deferred" / "PgWire driver — deferred" bullets near line 138 of that file are resolved) (depends on: Phase 1) - Acceptance: all six interfaces read CRUD `Guaranteed`; PgWire states FT-6's Shared cross-request transaction rejection and autocommit behavior, while embedded FFI retains Exclusive transactions. PRD 00206 (transaction sessions) and PRD 00180 are parked in hold: describe the current FT-6 behavior only, and do not describe session support. `conformance-harness.md` lists both drivers and no longer defers them; premise re-checked per row (already-correct rows are skipped and reported).
 - [ ] Confirm blocking behavior (depends on: Phase 1) - Acceptance: an injected PgWire/FFI divergence fails `cargo test -p ddb-e2e` under the 00192 gate; revert the injection.
 
 **Exit Criteria**: Same downstream workflow passes conformance on each of the six transports, per the AGENTS.md equivalence rule.

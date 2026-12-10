@@ -7,9 +7,11 @@ model_tier_rationale: deletions and a gated migration with named regression test
 
 # Prune dead abstractions and close small fail-loud gaps
 
-**Priority:** hygiene · **Roadmap:** appended 2026-07-16 (last) · **Depends on:** none (each requirement independent; if 00183 landed first, re-verify line numbers). (`design: skip`: independent micro-fixes; a design doc adds only ceremony.)
+**Priority:** hygiene · **Roadmap:** appended 2026-07-16 (last) · **Depends on:** none (each requirement independent; 00183 is done and the line refs below were re-grounded 2026-12-10). (`design: skip`: independent micro-fixes; a design doc adds only ceremony.)
 
-Source: `dev/local/audit-results/evolution-assessment-2026-07-16.md` F13, L4-L9 (lenses 1, 2, 6).
+Source: `docs/dev/project-management/audit-results/evolution-assessment-2026-07-16.md` F13, L4-L9 (lenses 1, 2, 6).
+
+- New symbols: `data_key_plural`
 
 ## Problem
 
@@ -23,33 +25,61 @@ One pass of independent, individually-tested fixes: gate the auto-migration on p
 
 ### Must have
 
-- `GitRepo::open` performs the v0→v1 auto-migration ONLY when the repo shows positive ddb evidence (`ddb/` present in HEAD); opening a non-ddb git repo performs no write and no error on read paths. Premise: `.ddb-version` at ddb's source root is auto-migration pollution, not a live marker (it was cleaned in `28a37ea` and auto-recommitted in `e3306a3`) — re-check at execution; after the gate lands, remove the stray file. Regression test: opening a non-ddb repo writes nothing; a genuine v0 ddb repo (has `ddb/` in HEAD, no `.ddb-version`) still migrates.
-- Dead trait `TypedMaterializationPort` (`traits.rs:324-347` + pass-through impl `indexer/ports.rs:328-344`; zero consumers, both methods already on `IndexPort`) deleted; `docs/src/architecture/modules.md:13-14,:74` (lists it) updated.
-- Dead trait `ConflictResolver` + never-constructed `DefaultResolver` (`traits.rs:374-375`, `crdt_resolver.rs:860-870`; sole production caller uses the free function `sync_manager/mod.rs:529`) deleted; modules.md rows (`:74`, `:79`) updated. (Line refs at `8fe51c9`; 00183 splits `crdt_resolver.rs` and `git_ops/mod.rs` first — re-ground at execution.)
-- `set_auto_maintenance` stops silently replacing a corrupt config: `load_config().unwrap_or_default()` (`service/ops.rs:63`) propagates the TOML parse error instead. Unit test with malformed TOML.
-- `SearchResult.updated_at` DECIDED (2026-09-05 backlog review): derive it from the git commit time of the file's last change, resolved at index time. Today it is `Utc::now()` stamped at index time (`indexer/mod.rs:300,:307`, read back at `indexer/search.rs:454`); the commit-time cascade already exists in `indexer/graph.rs:938-952` (`resolve_last_date`). A unit test pins that an externally committed edit sets `updated_at` to that commit's time; document the semantic and the reindex cost (one revwalk per file) in `docs/src/technical/indexer.md` + `docs/src/guide/building-apps.md`; CHANGELOG `Changed` (public field semantic on every hit-serving transport).
+- `GitRepo::open` (`ddb-core/src/git_ops/repo_core.rs:67-136`, with its version check and migration helpers) performs the v0→v1 auto-migration ONLY when the repo shows positive ddb evidence (`ddb/` present in HEAD); opening a non-ddb git repo performs no write and no error on read paths. Premise: `.ddb-version` at ddb's source root is auto-migration pollution, not a live marker (it was cleaned in commit 28a37ea and auto-recommitted in e3306a3; it is tracked at the source root on 2026-12-10) — re-check at execution; after the gate lands, remove the stray file. Regression test: opening a non-ddb repo writes nothing; a genuine v0 ddb repo (has `ddb/` in HEAD, no `.ddb-version`) still migrates.
+- Dead trait `TypedMaterializationPort` deleted (zero consumers, both methods already on `IndexPort`):
+  - trait: `ddb-core/src/traits.rs:336-355`
+  - pass-through impl: `ddb-core/src/indexer/ports.rs:328-344`
+  - docs that list it, to update: `docs/src/architecture/modules.md:13-14,74`
+- Dead trait `ConflictResolver` and never-constructed `DefaultResolver` deleted:
+  - trait: `ddb-core/src/traits.rs:397-404`
+  - struct and impl: `ddb-core/src/crdt_resolver/mod.rs:23-34`
+  - docs rows to update: `docs/src/architecture/modules.md:13,74,79`
+  - The sole production caller uses the free function `resolve_conflicts` (`ddb-core/src/sync_manager/mod.rs:551`).
+- `set_auto_maintenance` stops silently replacing a corrupt config (`ddb-core/src/service/ops.rs:62-63`): the default-on-error config load there propagates the TOML parse error instead. Unit test with malformed TOML.
+- `SearchResult.updated_at` DECIDED (2026-09-05 backlog review): derive it from the git commit time of the file's last change, resolved at index time. A unit test pins that an externally committed edit sets the value to that commit's time; document the semantic and the reindex cost (one revwalk per file) in `docs/src/technical/indexer.md` + `docs/src/guide/building-apps.md`; CHANGELOG `Changed` (public field semantic on every hit-serving transport). Current state (re-grounded 2026-12-10):
+  - The index stamps the current time at index time (`ddb-core/src/indexer/mod.rs:287`).
+  - It stores that value in the `updated_at` column (`ddb-core/src/indexer/mod.rs:292`).
+  - Search reads it back (`ddb-core/src/indexer/search/mod.rs:457`).
+  - The reusable building block is `revision_date` (`ddb-core/src/git_ops/read.rs:214`).
+  - `resolve_last_date` (`ddb-core/src/indexer/graph/staleness.rs:24-39`) is NOT reusable for this: it is private to the graph module and takes the stored value as its last fallback.
+  - The same stored value also feeds the materialized type tables (`ddb-core/src/indexer/materialize/rows.rs:126-135`).
+  - The same stored value is read by `lookup_updated_at` (`ddb-core/src/indexer/resolve.rs:21`).
+  - `docs/src/technical/data-model.md:186` documents the field as the last-indexed timestamp. Update that text.
+  - Fallback (decided 2026-12-10): when the file has no commit yet, keep the index time.
 
 ### Nice to have
 
-- Micro-dedupe: keep one `capitalize` per crate or move to core (`ddb-server/src/schema/base_types.rs:903` vs `capitalize_first` at `consistency/mod.rs:354`); rename `pluralize` → `data_key_plural` with a contract comment (its "boxs" English is load-bearing for stored data keys — do NOT fix the English; `pluralize_preserving_case` stays the display pluralizer). (Grounding 2026-08-14: the previously-listed "CLI duplicate `date:`-defaulting at `main.rs:683`" does not exist — that line is a log-filename date; `date:` defaulting lives only in core at `service/create.rs:237` / `batch.rs:345` — item dropped. Note `pluralize`/`capitalize` live in ddb-server, `capitalize_first` in ddb-core.)
-- Document the gitfile-layout lock limitation (`write_lock::acquire` is layout-agnostic since `f9c1e26`, but its sole caller `git_ops/mod.rs:315` passes `<repo>/.git` as the lock dir and `create_dir_all` fails on a gitfile `.git`; worktree/submodule checkouts fail loud on every write) in `docs/src/technical/git-ops.md` known-limitations; while touching the file, check whether `fs2` → `fs4` (maintained fork) is a drop-in and switch only if it is.
+- Micro-dedupe: keep one `capitalize` per crate or move to core (`ddb-server/src/schema/base_types/naming.rs:3` vs `capitalize_first` at `ddb-core/src/consistency/mod.rs:354`); rename `pluralize` → `data_key_plural` with a contract comment (its "boxs" English is load-bearing for stored data keys — do NOT fix the English; `pluralize_preserving_case` stays the display pluralizer). Note `pluralize`/`capitalize` live in ddb-server, `capitalize_first` in ddb-core.
+- Dropped item (grounding 2026-08-14): the previously-listed CLI duplicate date defaulting does not exist. Date defaulting lives only in core (`ddb-core/src/service/create.rs:232`, `ddb-core/src/service/batch.rs:345`).
+- Document the gitfile-layout lock limitation in a new "Known limitations" section of `docs/src/technical/git-ops.md` (the file has no such section today). The limitation: `write_lock::acquire` is layout-agnostic since commit f9c1e26, but the repo write path (`ddb-core/src/git_ops/repo_core.rs:230-234`) passes `<repo>/.git` as the lock dir, and creating that directory fails when `.git` is a gitfile; worktree/submodule checkouts fail loud on every write.
+- While touching the lock code, check whether the fs2 crate can be replaced by its maintained fork fs4 as a drop-in (unverified library claim), and switch only if it is. The loop adds no dependency that is not already in the local cargo registry cache; if fs4 is not available offline, retain fs2 and record why.
 
 ## Implementation
 
-### Module: git_ops open/migration (ddb-core/src/git_ops/mod.rs:181-226)
-- **Location**: `ddb-core/src/git_ops/`
+### Module: git_ops open/migration (ddb-core/src/git_ops/repo_core.rs)
+- **Location**: `ddb-core/src/git_ops/repo_core.rs`, `ddb-core/src/git_ops/tests.rs`, the stray `.ddb-version` file at the source root, `CHANGELOG.md`
 - **Responsibility**: evidence-gated auto-migration; no writes into non-ddb repos.
 - **Exports**: `GitRepo::open` (same signature, gated behavior).
 
-### Module: dead-trait removal (ddb-core/src/traits.rs, indexer/ports.rs, crdt_resolver.rs)
-- **Location**: `ddb-core/src/`
+### Module: dead-trait removal (ddb-core/src/traits.rs, ddb-core/src/indexer/ports.rs, ddb-core/src/crdt_resolver/mod.rs)
+- **Location**: `ddb-core/src/traits.rs`, `ddb-core/src/indexer/ports.rs`, `ddb-core/src/crdt_resolver/mod.rs`, `docs/src/architecture/modules.md`
 - **Responsibility**: pure deletions; no behavior change (nothing consumes them).
 - **Exports**: none added; `TypedMaterializationPort`, `ConflictResolver`, `DefaultResolver` removed.
 
 ### Module: ops + docs (ddb-core/src/service/ops.rs, docs/src/technical/)
-- **Location**: `ddb-core/src/service/`, `docs/src/technical/`
+- **Location**: `ddb-core/src/service/ops.rs`, `docs/src/technical/git-ops.md`, `docs/src/technical/indexer.md`, `docs/src/technical/data-model.md`, `docs/src/guide/building-apps.md`
 - **Responsibility**: fail-loud config load; `updated_at` + gitfile-limitation documentation.
 - **Exports**: `set_auto_maintenance` (error-propagating).
+
+### Module: updated_at derivation (ddb-core/src/indexer/mod.rs)
+- **Location**: `ddb-core/src/indexer/mod.rs`, `ddb-core/src/indexer/tests.rs`, `ddb-core/src/service/write_helpers.rs` (only if the index call needs the repo handle)
+- **Responsibility**: stamp the stored value from the git commit time, with the index-time fallback.
+- **Exports**: no new public symbol.
+
+### Module: micro-dedupe and e2e (optional items and scenarios)
+- **Location**: `ddb-server/src/schema/base_types/naming.rs`, `ddb-core/src/consistency/mod.rs`, `ddb-core/Cargo.toml`, `tests/e2e/main.rs`, `tests/e2e/integration_hygiene_fixes.rs` (new), `docs/dev/project-management/walkthroughs/00199-hygiene-fixes.md` (new, written through showboat)
+- **Responsibility**: behavior-preserving dedupe; authored e2e scenarios and the walkthrough.
+- **Exports**: `data_key_plural` (renamed from `pluralize`).
 
 ### Dependencies
 - git_ops gate: no dependencies (foundation; the stray-file removal depends on the gate landing first).
@@ -62,9 +92,9 @@ One pass of independent, individually-tested fixes: gate the auto-migration on p
 - [ ] Re-check the source-root .ddb-version premise after the gate lands; remove it only if present and verified as pollution, otherwise skip and report (depends on: the gate) - Acceptance: a fresh open of a non-ddb fixture writes nothing; the note records whether the source-root marker was absent, removed as pollution, or retained with evidence of legitimate use.
 
 ### Phase 1: Core
-- [ ] Re-check consumers/constructors of TypedMaterializationPort, ConflictResolver, and DefaultResolver after 00183; delete only still-unused abstractions and update modules.md (no deps) - Acceptance: workspace builds and existing behavior is preserved; rg confirms no removed-symbol consumers; any newly used abstraction is retained with the changed premise reported.
+- [ ] Re-check consumers/constructors of TypedMaterializationPort, ConflictResolver, and DefaultResolver at execution; delete only still-unused abstractions and update modules.md (no deps) - Acceptance: workspace builds and existing behavior is preserved; rg confirms no removed-symbol consumers; any newly used abstraction is retained with the changed premise reported.
 - [ ] Propagate the config parse error in `set_auto_maintenance`; unit test with malformed TOML - Acceptance: corrupt config errors loudly instead of being replaced; test fails on old code.
-- [ ] Derive `SearchResult.updated_at` from git commit time at index time; document the semantic + reindex cost; CHANGELOG `Changed` - Acceptance: a test pins that an externally committed edit sets `updated_at` to that commit's time; docs state the semantic and the cost.
+- [ ] Derive `SearchResult.updated_at` from git commit time at index time; document the semantic + reindex cost; CHANGELOG `Changed` - Acceptance: a test pins that an externally committed edit sets `updated_at` to that commit's time; a second test pins the index-time fallback for a file with no commit; docs state the semantic and the cost.
 - [ ] Update indexer/building-apps guidance and compatibility notes for updated_at, document non-ddb open and corrupt-config failures, and author e2e scenarios plus a showboat walkthrough for these user-facing fixes (depends on: their implementation tasks) - Acceptance: documentation and executable demo describe actual behavior; e2e scenarios are authored for CI, and semantic changes are recorded in CHANGELOG.
 
 ### Phase 2: Integration
@@ -81,4 +111,4 @@ One pass of independent, individually-tested fixes: gate the auto-migration on p
 
 ## Transport Impact
 
-No public wire SHAPE changes on CLI/GraphQL/REST/PgWire/FFI/NoSQL HTTP; `SearchResult.updated_at` changes MEANING (git commit time instead of index stamp) on every hit-serving transport — additive semantic change, CHANGELOG'd. The other observable behavior changes are the fixes themselves: opening a non-ddb repo now performs no write (CLI-adjacent, CHANGELOG'd); a corrupt maintenance config now errors instead of being silently replaced (CLI-facing, CHANGELOG'd). Cross-interface conformance plan: not applicable — no new capability surface; the regression tests above are the guard.
+No public wire SHAPE changes on CLI/GraphQL/REST/PgWire/FFI/NoSQL HTTP; `SearchResult.updated_at` changes MEANING (git commit time instead of index stamp) on every hit-serving transport — additive semantic change, CHANGELOG'd. The same stored value also reaches the materialized type-table column, read results that carry it, and the staleness fallback, so those change meaning together (see the current-state list in Requirements). The other observable behavior changes are the fixes themselves: opening a non-ddb repo now performs no write (CLI-adjacent, CHANGELOG'd); a corrupt maintenance config now errors instead of being silently replaced (CLI-facing, CHANGELOG'd). Cross-interface conformance plan: not applicable — no new capability surface; the regression tests above are the guard.
