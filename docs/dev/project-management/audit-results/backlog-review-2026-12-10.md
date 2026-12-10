@@ -1,6 +1,6 @@
 # Backlog review - ddb - 2026-12-10
 
-Verdict: **GO.** Every Blocking finding is closed: all 16 PRDs that remain in `backlog/` are READY (see "Apply pass result"), and the build environment finding is fixed in the repository by commit 2519a0d (see "Environment fix").
+Verdict: **GO.** Every Blocking finding is closed: all 16 PRDs that remain in `backlog/` are READY (see "Apply pass result"), and the build environment finding is fixed in the repository by commit 2519a0d (see "Environment fix"). Caveat: Tier 2 CI on master is red for reasons that no backlog PRD owns (see "CI state"). The loop does not read CI, so it runs, but no e2e scenario that this batch authors will be executed by CI until master is green.
 
 Scope: `docs/dev/project-management/prds/backlog/` (16 PRDs: 00187-00199, 00204-00206). Context: wip 00186 (build 5/5, never reviewed, loop idle since 2026-10-21); hold has 10 PRDs plus triage stubs 00207-00243; previous review `backlog-review-2026-09-05.md` (its settled decisions are not re-opened here). Law read: `create-prd` SKILL and templates, `ground_prd.py`, autopilot 0.10.0 `cli/policy.py` (plan-expansion gate), `plan-tasks`.
 
@@ -81,6 +81,7 @@ None that block. Decisions taken under the standing authorization are listed bel
 - Hold PRDs 00179, 00182, 00185 carry the same tree defect that parked them. They are not dependencies of this batch and were not edited.
 - 00181 (index health) and 00180 (server hardening) stay parked; 00193 and 00206 were adjusted for that.
 - The OpenSSL 4 migration had no owner; it is done by commit 2519a0d.
+- Red Tier 2 CI on master has no owner (details in "CI state"). This is a lens G gap (missing enabler): every PRD in the batch assumes that CI runs its e2e scenarios.
 - ddb `AGENTS.md` still says PRDs, plans, worktrees and walkthroughs live in `dev/local/...`.
 
 ## End state after this batch
@@ -170,6 +171,7 @@ Left open (durable list; each also appears in the final report):
 - ddb `AGENTS.md`: still names `dev/local/...` for PRDs, plans, worktrees and walkthroughs.
 - Hold stubs: 00216 is superseded by 00205; 00222 and 00224 overlap the push options that 00191 adds.
 - Branch `fast-track/ft-8b`: merged leftover; safe to delete with `git branch -d`.
+- Red Tier 2 CI (see "CI state"): 15 dependency advisories (12 clear with a semver-compatible update), one stale integration test, one cold-start race (hold 00169b), one Windows hang. No backlog PRD owns them; they need a PRD of their own, at a number below 00175, or a direct fix before the loop starts.
 
 ## Environment fix
 
@@ -181,3 +183,17 @@ Commit 2519a0d bumps only `openssl-sys` in `Cargo.lock` and adds a CHANGELOG Fix
 - `cargo clippy --workspace --all-targets --locked`: clean.
 - `cargo test-ci` builds three test executables. Each was run on its own: `ddb-core --lib` 1776 passed, `ddb-server --lib` 332 passed, `ddb-cli --bins` 47 passed; 0 failed, 0 ignored.
 - Not run: the e2e suite, the nightly battery, the `vendored` feature build. CI runners bring their own OpenSSL (not checked here); 0.9.118 supports 1.1.x, 3.x and 4.x, and the first CI run after the push is the proof there.
+
+## CI state
+
+Measured 2026-12-10 with `gh run list` / `gh run view` (runs 48555404299 and 48354575005). Every failure below is older than this review; none is caused by its commits.
+
+- **Test workflow (every push): red since at least 2026-10-19.** The "Dependency policy" step (`cargo-deny check licenses sources advisories`) fails, so clippy, the CLI build, test-ci and e2e steps are skipped on every push. 15 advisories:
+  - Fixed by a semver-compatible `cargo update -p rustls -p webpki-roots -p rustls-webpki -p ctutils -p libz-sys -p url -p serde_json` (dry run checked): RUSTSEC-2026-0346, -0347, -0348, -0349 (rustls), -0381 (webpki-roots), -0382 (rustls-webpki), -0385 (ctutils), -0418 (libz-sys), -0592 (url), -0649, -0650, -0659 (serde_json).
+  - RUSTSEC-2026-0386 (tokio, unsound): needs tokio >=1.51.6; the dry run stops at 1.50.0 while 1.54.1 exists. Probably the toolchain pin (`rust-toolchain.toml` 1.89.0); not verified.
+  - RUSTSEC-2026-0459 (bundled SQLite CVE): needs `libsqlite3-sys` 0.39 through `rusqlite` 0.41; the workspace pins `rusqlite` 0.32. A semver-major upgrade.
+  - RUSTSEC-2026-0543 (chrono unmaintained): no safe upgrade. Needs a migration (jiff or time) or a documented ignore in the deny policy. A maintainer decision.
+- **Nightly: red.** Last run (2026-12-09):
+  - Linux e2e: 630 passed, 1 failed: `concurrent_writes::concurrent_cold_start_creates_bootstrap_the_index_and_lose_no_commit` (`sql: no such table: _ddb_fts`). Owned by hold PRD `00169b-serialize-cold-start-index-rebuild-v1.md`, which is parked.
+  - macOS full suite: `ddb-core/tests/app_contract_error_t6.rs` `maps_internal_core_errors_to_internal_app_errors` expects `INTERNAL_ERROR`/Internal for a sql-engine error; the error table now returns `SQL_ERROR`/InvalidInput. The local per-task gate never runs this file (test-ci runs lib and bin targets only). Unowned; which side is right was not checked.
+  - Windows full suite: cancelled at the 6-hour limit. Cause not investigated. Unowned.
