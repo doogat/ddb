@@ -1,6 +1,6 @@
 # Backlog review - ddb - 2026-12-10
 
-Verdict: **NO-GO (1 Blocking open: build environment).** Every PRD-level Blocking finding is closed by the apply pass: all 16 PRDs that remain in `backlog/` are READY (see "Apply pass result"). The verdict becomes GO when the build environment is repaired; no PRD edit is pending.
+Verdict: **GO.** Every Blocking finding is closed: all 16 PRDs that remain in `backlog/` are READY (see "Apply pass result"), and the build environment finding is fixed in the repository by commit 2519a0d (see "Environment fix").
 
 Scope: `docs/dev/project-management/prds/backlog/` (16 PRDs: 00187-00199, 00204-00206). Context: wip 00186 (build 5/5, never reviewed, loop idle since 2026-10-21); hold has 10 PRDs plus triage stubs 00207-00243; previous review `backlog-review-2026-09-05.md` (its settled decisions are not re-opened here). Law read: `create-prd` SKILL and templates, `ground_prd.py`, autopilot 0.10.0 `cli/policy.py` (plan-expansion gate), `plan-tasks`.
 
@@ -32,7 +32,7 @@ Hygiene: filenames valid, sequence numbers unique across backlog, wip, hold, don
 
 ### Blocking
 
-- [ENVIRONMENT, all PRDs] B-executability: Homebrew replaced `openssl@3` with `openssl@4` (`/opt/homebrew/opt/` holds only `openssl` and `openssl@4`). Every existing binary linked against it aborts at launch with `dyld: Library not loaded: /opt/homebrew/opt/openssl@3/lib/libssl.3.dylib`: `target/debug/ddb`, `target/debug/deps/ddb_core-41ae2628091aab79`, and the installed `~/.cargo/bin/ddb`. The cached `openssl-sys` 0.9.111 build output under `target/debug/build/openssl-sys-*/output` still points at the removed directory. -> fails as: stall (the Tier 1 gate `cargo test-ci` cannot run a test binary; a relink has no library to link). Fix: maintainer action outside the sandbox, see the final report. NOT fixed by this review. Not verified: whether `openssl-sys` 0.9.111 builds against OpenSSL 4.
+- [ENVIRONMENT, all PRDs] B-executability: Homebrew replaced `openssl@3` with `openssl@4` (`/opt/homebrew/opt/` holds only `openssl` and `openssl@4`). Every existing binary linked against it aborts at launch with `dyld: Library not loaded: /opt/homebrew/opt/openssl@3/lib/libssl.3.dylib`: `target/debug/ddb`, `target/debug/deps/ddb_core-41ae2628091aab79`, and the installed `~/.cargo/bin/ddb`. The cached `openssl-sys` 0.9.111 build output under `target/debug/build/openssl-sys-*/output` still points at the removed directory. -> fails as: stall (the Tier 1 gate `cargo test-ci` cannot run a test binary; a relink has no library to link). Fix: CLOSED 2026-12-10 by commit 2519a0d (`openssl-sys` 0.9.111 -> 0.9.118, which supports OpenSSL 4 and finds Homebrew's `openssl@4`). Restoring `openssl@3` was rejected by the maintainer as insecure.
 - [00187-00199, 00204-00206] C/E: every standard-template tree fails the autopilot plan-expansion gate (`policy.py` `module_drift`: more than 1 module holds a planned file that the Repository Structure tree does not cover). Trees omit `CHANGELOG.md`, docs, tests and most touched modules; six trees also hold entries the parser reads as garbage (glob in 00192, `(or write_plan.rs)` and brace lists in 00196, 00206, `render.rs (new)` in 00197, prose in 00198, two paths on one line in 00204). Evidence: this exact rule parked 00175, 00177, 00179, 00180, 00181, 00182, 00185 (`autopilot/deferred/202607161128-deferred.json`). -> fails as: stall (PRD parked in `hold/` after planning). Fix: rewrite each tree so every touched module is a leaf directory or an exactly listed file. `plan_expansion: allow` is not used (it would switch the gate off).
 - [all 16 + wip 00186] D-grounding (mechanical): `ground_prd.py` reports 144 `missing` and 122 `unresolved` rows in backlog. Three causes: short paths that do not resolve from the repo root (`rest.rs:403`); line numbers moved by the 00183 module split and later commits; new symbols with no `New symbols:` line, and backticked commit SHAs. -> fails as: wrong-TDD lock-in, or stall on a dangling citation. Fix: full repo-relative paths with current lines, a `New symbols:` line per PRD, `link-ok:` on cross-repo and SHA lines.
 - [00187, 00188, 00189, 00190, 00191, 00192, 00197] D: "existing sorted registry" is false. `ddb-server/src/capabilities.rs:3-11` `FLAGS` is in stable insertion order and three tests pin the exact order (`capabilities.rs:27-43`, `tests/e2e/health_capabilities.rs:4-13`, `ddb-server/tests/graphql_capabilities.rs:54-57,185`). -> fails as: wrong-TDD lock-in (a test written for sorted order contradicts the pinned-order tests). Fix: "append the flag to `FLAGS` and extend the three pinned-order tests".
@@ -80,7 +80,7 @@ None that block. Decisions taken under the standing authorization are listed bel
 
 - Hold PRDs 00179, 00182, 00185 carry the same tree defect that parked them. They are not dependencies of this batch and were not edited.
 - 00181 (index health) and 00180 (server hardening) stay parked; 00193 and 00206 were adjusted for that.
-- No PRD owns the OpenSSL 4 migration (`openssl-sys` 0.9.111).
+- The OpenSSL 4 migration had no owner; it is done by commit 2519a0d.
 - ddb `AGENTS.md` still says PRDs, plans, worktrees and walkthroughs live in `dev/local/...`.
 
 ## End state after this batch
@@ -120,9 +120,9 @@ Taken without a walkthrough under the maintainer's standing authorization (rever
 
 - Lenses A-H ran. Lens D ran as one read-only subagent per PRD (17 for ddb); their load-bearing claims were spot-checked with `rg`.
 - The 00206 grounding subagent reported after the first draft: it confirmed five unbuilt prerequisites. The HOLD decision stands.
-- No build or test was run in this review. The environment finding rests on four launch attempts and the Homebrew directory listing.
+- The environment finding rested on four launch attempts and the Homebrew directory listing. The fix was then verified (see "Environment fix"). The e2e suite was not run.
 - The FT-8b candidate patch was read and dry-run with `git apply --check` only. It was not applied, built or tested here.
-- Not verified: the blanket conversion that 00197 assumes in `async-graphql` (marked as an unverified library claim in the PRD); whether `openssl-sys` 0.9.111 builds against OpenSSL 4.
+- Not verified: the blanket conversion that 00197 assumes in `async-graphql` (marked as an unverified library claim in the PRD).
 - The plugin gate itself did not run. The tree check used a scratch script that imports the gate code from the installed autopilot 0.10.0 plugin.
 
 ## Apply pass result
@@ -163,11 +163,21 @@ Checks after the last edit:
 
 Left open (durable list; each also appears in the final report):
 
-- Build environment (Blocking, maintainer action).
+- `~/.cargo/bin/ddb` is still the old binary linked to `openssl@3` and does not start. It does not block this repository's loop (the e2e suite uses `target/debug/ddb`), but it blocks jink's tests. Fix: `cargo install --locked --path ddb-cli` from this repository, outside the agent sandbox.
 - Hold PRDs 00179, 00182, 00185: same tree defect, not edited.
 - 00206: split, then un-park after 00180 ships.
 - wip 00186: never reviewed; 8 missing checker rows; a stray duplicate `catchup: force` body line.
 - ddb `AGENTS.md`: still names `dev/local/...` for PRDs, plans, worktrees and walkthroughs.
 - Hold stubs: 00216 is superseded by 00205; 00222 and 00224 overlap the push options that 00191 adds.
 - Branch `fast-track/ft-8b`: merged leftover; safe to delete with `git branch -d`.
-- No PRD owns the OpenSSL 4 migration.
+
+## Environment fix
+
+The maintainer rejected restoring `openssl@3` (insecure). The cause was in the lockfile: `openssl-sys` 0.9.111 aborts on OpenSSL 4 (version gate in its `build/main.rs`) and searches only `openssl@3` and older Homebrew prefixes. Release 0.9.118 adds OpenSSL 4.x support (its CHANGELOG: "Added support for OpenSSL 4.x") and searches `openssl@4` first. `git2` with the `https` feature is the only path to `openssl-sys` (`cargo tree -i openssl-sys`).
+
+Commit 2519a0d bumps only `openssl-sys` in `Cargo.lock` and adds a CHANGELOG Fixed entry. Verified on that tree, 2026-12-10, macOS, Homebrew `openssl@4`:
+
+- `cargo build --locked`: pass. `target/debug/ddb` links `libssl.4.dylib` and `libcrypto.4.dylib` (`otool -L`); `ddb --version` prints `ddb 0.2.7`.
+- `cargo clippy --workspace --all-targets --locked`: clean.
+- `cargo test-ci` builds three test executables. Each was run on its own: `ddb-core --lib` 1776 passed, `ddb-server --lib` 332 passed, `ddb-cli --bins` 47 passed; 0 failed, 0 ignored.
+- Not run: the e2e suite, the nightly battery, the `vendored` feature build. CI runners bring their own OpenSSL (not checked here); 0.9.118 supports 1.1.x, 3.x and 4.x, and the first CI run after the push is the proof there.
