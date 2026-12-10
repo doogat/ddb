@@ -22,7 +22,7 @@ hostname = "0.4"
 rayon = "1"
 tracing = "0.1"
 regex = "1"
-rusqlite = { version = "0.32", features = ["bundled", "vtab"] }
+rusqlite = { version = "0.41", features = ["bundled", "vtab"] }
 sqlparser = "0.55"
 serde = { version = "1", features = ["derive"] }
 serde_yaml = "0.9"

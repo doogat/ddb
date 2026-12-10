@@ -140,10 +140,13 @@ impl Index {
 
         let param_refs: Vec<&dyn rusqlite::types::ToSql> =
             all_params.iter().map(|p| &**p).collect();
-        let total_count: usize = self
+        // COUNT(*) is never negative, so the i64 -> usize cast is lossless.
+        let total_count = self
             .conn
-            .query_row(&count_sql, param_refs.as_slice(), |row| row.get(0))
-            .map_err(|e| Self::classify_search_error(e, query))?;
+            .query_row(&count_sql, param_refs.as_slice(), |row| {
+                row.get::<_, i64>(0)
+            })
+            .map_err(|e| Self::classify_search_error(e, query))? as usize;
 
         Ok(PaginatedSearchResult { hits, total_count })
     }

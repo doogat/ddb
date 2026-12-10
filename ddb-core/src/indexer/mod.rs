@@ -658,7 +658,7 @@ impl Index {
     /// Execute arbitrary SQL query, return column names and rows as string vectors.
     pub fn query_raw_with_columns(&self, sql: &str) -> Result<(Vec<String>, Vec<Vec<String>>)> {
         let mut stmt = self.conn.prepare(sql)?;
-        let columns: Vec<String> = stmt.column_names().iter().map(|s| s.to_string()).collect();
+        let columns: Vec<String> = stmt.column_names().map(|s| s.to_string()).collect();
         let col_count = stmt.column_count();
         let mut rows = Vec::new();
 
