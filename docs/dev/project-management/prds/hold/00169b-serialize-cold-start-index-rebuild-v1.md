@@ -6,7 +6,7 @@ The Solution below already shipped with PRD 00169 (2026-08-16): `locked_rebuild`
 
 Hypothesis (code reading, not reproduced): after a waiter gets the lock, a peer's commit can make the index stale again. `locked_rebuild` then runs the full destructive `rebuild` (`ddb-core/src/indexer/rebuild.rs:543-546`), although a stored HEAD now exists and `incremental_reindex` would do. Writers do not hold the rebuild lock, so a peer writing to `_ddb_fts` during that drop fails. A likely fix: after the lock, full-rebuild only when the index is corrupt or has no stored HEAD; otherwise reindex incrementally.
 
-Un-park only after a rewrite around this finding, with a new five-digit number (`00169b` does not match the `NNNNN-` selection pattern).
+Superseded 2026-12-11 by backlog PRD 00248 (rewrite around this finding). Keep this file as history only; do not un-park it.
 
 ## Problem (original, 2026-07)
 
