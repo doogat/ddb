@@ -1,4 +1,4 @@
-use crate::common::{DdbTestRepo, MultiNodeSetup};
+use crate::common::{DdbTestRepo, MultiNodeSetup, ServerGuard, TwoNodeSetup};
 use predicates::prelude::*;
 
 /// Helper: directly commit a doogat file to a node's repo (bypasses `ddb create`
@@ -396,4 +396,153 @@ fn add_add_collision_resolves_in_single_commit() {
         parent_count, 2,
         "collision resolution must land in a single two-parent merge commit: {parents}"
     );
+}
+
+// ── Kept-verbatim losers (frontmatter-less add-add loser) ───────────
+
+const KV_LINE: &str = "collision losers kept verbatim";
+
+/// Helper: commit exact bytes at `path` with raw git (no HLC trailer).
+fn commit_raw(node: &std::path::Path, path: &str, content: &str) {
+    let full_path = node.join(path);
+    std::fs::create_dir_all(full_path.parent().unwrap()).unwrap();
+    std::fs::write(&full_path, content).unwrap();
+    for args in [
+        vec!["add", path],
+        vec!["commit", "-m", &format!("add raw {path}")],
+    ] {
+        let out = std::process::Command::new("git")
+            .current_dir(node)
+            .args(&args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+}
+
+fn git_push_master(node: &std::path::Path, set_upstream: bool) {
+    let mut args = vec!["push"];
+    if set_upstream {
+        args.push("-u");
+    }
+    args.extend(["origin", "master"]);
+    let out = std::process::Command::new("git")
+        .current_dir(node)
+        .args(&args)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "git push failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+/// Node 2 pushes a frontmatter-less loser (`# ` sorts below `---`) at
+/// `ddb/{id}.md`; node 1 commits a frontmatter winner there, unsynced.
+fn frontmatterless_collision(id: &str, loser: &str) -> TwoNodeSetup {
+    let setup = TwoNodeSetup::new();
+    git_push_master(setup.node1.path(), true);
+    let node2 = setup.clone_node2();
+    commit_raw(&node2, &format!("ddb/{id}.md"), loser);
+    git_push_master(&node2, false);
+    commit_doogat(setup.node1.path(), id, "Winner", "Winner body");
+    setup
+}
+
+fn sync_stdout(node: &std::path::Path) -> String {
+    let out = DdbTestRepo::ddb_at(node).arg("sync").output().unwrap();
+    assert!(
+        out.status.success(),
+        "ddb sync failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).to_string()
+}
+
+/// The `    {old} -> {new}` record lines of a sync report.
+fn record_lines(stdout: &str) -> Vec<(String, String)> {
+    stdout
+        .lines()
+        .filter(|l| l.starts_with("    ") && l.contains(" -> "))
+        .map(|l| {
+            let (old, new) = l.trim().split_once(" -> ").unwrap();
+            (old.to_string(), new.to_string())
+        })
+        .collect()
+}
+
+#[test]
+fn add_add_collision_with_frontmatterless_loser_converges_in_one_sync() {
+    let id = "20260101120000";
+    let loser = "# Raw loser heading\n\nNo frontmatter here.\n";
+    let setup = frontmatterless_collision(id, loser);
+    let node = setup.node1.path();
+
+    let stdout = sync_stdout(node);
+    assert!(
+        stdout.contains(&format!("  {KV_LINE}: 1\n")),
+        "count line missing: {stdout}"
+    );
+    let records = record_lines(&stdout);
+    assert_eq!(records.len(), 1, "exactly one record line: {stdout}");
+    let (old_path, new_path) = &records[0];
+    assert_eq!(
+        old_path,
+        &format!("ddb/{id}.md"),
+        "old path is the contested path"
+    );
+    assert_ne!(new_path, old_path, "loser must move to a derived path");
+    assert!(
+        new_path.starts_with("ddb/") && new_path.ends_with(".md"),
+        "derived path shape: {new_path}"
+    );
+
+    assert!(node.join(old_path).exists(), "winner file must exist");
+    assert!(node.join(new_path).exists(), "loser file must exist");
+    assert_eq!(
+        std::fs::read(node.join(new_path)).unwrap(),
+        loser.as_bytes(),
+        "loser bytes at the new path must equal its input"
+    );
+    assert!(
+        read_doogat_raw(node, &format!("{id}.md")).contains("Winner body"),
+        "winner keeps the contested path"
+    );
+
+    let again = sync_stdout(node);
+    assert!(
+        !again.contains(KV_LINE) && !again.contains("collisions reassigned"),
+        "second sync must be quiet about collisions: {again}"
+    );
+}
+
+#[test]
+fn graphql_sync_reports_the_same_kept_verbatim_record_as_the_cli() {
+    let id = "20260101120000";
+    let loser = "# Raw loser heading\n\nNo frontmatter here.\n";
+
+    let cli = frontmatterless_collision(id, loser);
+    let cli_records = record_lines(&sync_stdout(cli.node1.path()));
+    assert_eq!(cli_records.len(), 1, "CLI pair must report one record");
+
+    let gql = frontmatterless_collision(id, loser);
+    let server = ServerGuard::start(&gql.node1);
+    let resp = server
+        .graphql(r#"mutation { sync { collisionLosersKeptVerbatim { oldId oldPath newPath } } }"#);
+    assert!(
+        resp.get("errors").is_none(),
+        "sync mutation errored: {resp}"
+    );
+    let records = resp["data"]["sync"]["collisionLosersKeptVerbatim"]
+        .as_array()
+        .unwrap_or_else(|| panic!("record list missing: {resp}"));
+    assert_eq!(records.len(), 1, "exactly one record: {resp}");
+    assert_eq!(records[0]["oldId"], id, "oldId is the colliding id");
+    assert_eq!(records[0]["oldPath"], cli_records[0].0.as_str());
+    assert_eq!(records[0]["newPath"], cli_records[0].1.as_str());
 }

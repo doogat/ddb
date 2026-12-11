@@ -207,6 +207,58 @@ mod tests {
         }
     }
 
+    /// Body lines of `type <name> {` in `sdl`, trimmed, without description lines.
+    fn sdl_type_members(sdl: &str, name: &str) -> Vec<String> {
+        let header = format!("type {name} {{");
+        let start = sdl
+            .find(&header)
+            .unwrap_or_else(|| panic!("SDL must declare `{header}`, got:\n{sdl}"))
+            + header.len();
+        let body = &sdl[start..];
+        let end = body.find('}').expect("type block must close");
+        body[..end]
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with('"') && !l.starts_with('#'))
+            .map(str::to_string)
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn sync_result_exposes_collision_losers_kept_verbatim() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (actor, pool) = test_actor_and_pool(tmp.path());
+
+        let sdl = build_schema(actor, pool, Vec::<TableSchema>::new(), None)
+            .expect("schema should build")
+            .sdl();
+
+        let sync_members = sdl_type_members(&sdl, "SyncResult");
+        assert!(
+            sync_members.contains(
+                &"collisionLosersKeptVerbatim: [CollisionLoserKeptVerbatim!]!".to_string()
+            ),
+            "SyncResult must expose a non-null list of non-null records, got: {sync_members:?}"
+        );
+        // Near-miss: the existing count field is unchanged and still distinct.
+        assert!(
+            sync_members.contains(&"collisionsReassigned: Int!".to_string()),
+            "existing collisionsReassigned must stay, got: {sync_members:?}"
+        );
+
+        let mut members = sdl_type_members(&sdl, "CollisionLoserKeptVerbatim");
+        members.sort();
+        assert_eq!(
+            members,
+            vec![
+                "newPath: String!".to_string(),
+                "oldId: String!".to_string(),
+                "oldPath: String!".to_string(),
+            ],
+            "record type must mirror the core record member for member"
+        );
+    }
+
     #[tokio::test]
     async fn offline_sdl_equals_served_sdl_for_same_typedefs() {
         // Conformance: the offline export path (`render_sdl`, reloader: None)

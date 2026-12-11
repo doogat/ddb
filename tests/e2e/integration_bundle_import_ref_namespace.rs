@@ -530,6 +530,57 @@ fn assert_reimport_is_noop(f: &Fixture, after: &[(String, String)], prune: bool)
 }
 
 #[test]
+fn bundle_import_prints_kept_verbatim_losers() {
+    let raw_loser = "# Raw loser heading\n\nNo frontmatter here.\n";
+    let (node1, scratch, node2) = two_nodes(false);
+    // Exporter (theirs) adds the path without frontmatter under the lower HLC;
+    // the importer adds it with frontmatter under the strictly higher one.
+    seed_hlc(node1.path(), u64::MAX / 2, "theirsss");
+    commit(node1.path(), COLLISION, raw_loser);
+    seed_hlc(&node2, u64::MAX / 2 + 1_000_000, "oursssss");
+    commit(
+        &node2,
+        COLLISION,
+        "---\nid: 20260302000000\ntitle: Winner\n---\nWinner body\n",
+    );
+    let bundle = scratch.path().join("kept.bundle.tar");
+    export(node1.path(), &bundle);
+
+    let out = import(&node2, &bundle);
+    assert!(out.status.success(), "import must exit 0, got {out:?}");
+    let stdout = text(&out.stdout);
+    let lines: Vec<&str> = stdout.lines().collect();
+    let summary = lines
+        .iter()
+        .position(|l| l.starts_with("imported: conflicts resolved: "))
+        .unwrap_or_else(|| panic!("summary line missing: {stdout}"));
+    assert_eq!(
+        lines.get(summary + 1),
+        Some(&"  collision losers kept verbatim: 1"),
+        "count line must follow the summary: {stdout}"
+    );
+    let record = lines
+        .get(summary + 2)
+        .unwrap_or_else(|| panic!("record line missing: {stdout}"));
+    let (old, new) = record
+        .strip_prefix("    ")
+        .and_then(|r| r.split_once(" -> "))
+        .unwrap_or_else(|| panic!("record line format: {record:?}"));
+    assert_eq!(old, COLLISION, "old path is the contested path");
+    assert_ne!(new, COLLISION);
+    assert_eq!(lines.len(), summary + 3, "no extra lines: {stdout}");
+    assert_eq!(
+        committed(&node2, new).as_deref(),
+        Some(raw_loser),
+        "loser bytes must land verbatim at the new path"
+    );
+    assert!(
+        committed(&node2, COLLISION).is_some_and(|c| c.contains("Winner body")),
+        "winner keeps the contested path"
+    );
+}
+
+#[test]
 fn bundle_import_masterless_bundle_never_consumes_failed_bundle_refs() {
     for prune in [false, true] {
         let f = failed_a_then_repaired(prune);
