@@ -20,8 +20,8 @@ Current write legs (re-grounded 2026-12-10; the divergence is real):
 
 - The service write helper calls `nosql_index_doogat` and `materialize_single` (`ddb-core/src/service/write_helpers.rs:36-43`).
 - SQL INSERT starts at `handle_insert` (`ddb-core/src/sql_engine/dml/insert.rs:21`).
-- SQL INSERT calls `index_doogat`, `insert_materialized_row` and `populate_junction_tables` itself (`ddb-core/src/sql_engine/dml/insert.rs:249-251`).
-- SQL INSERT commits with `commit_files` (`ddb-core/src/sql_engine/dml/insert.rs:299-300`).
+- SQL INSERT calls `index_doogat`, `insert_materialized_row` and `populate_junction_tables` itself (`ddb-core/src/sql_engine/dml/insert.rs:252-254`).
+- SQL INSERT commits with `commit_files` (`ddb-core/src/sql_engine/dml/insert.rs:302-303`).
 - SQL UPDATE starts at `handle_update` (`ddb-core/src/sql_engine/dml/update.rs:26`).
 - SQL UPDATE calls `index_doogat`, `update_materialized_row` and `sync_junction_tables_for_columns` itself (`ddb-core/src/sql_engine/dml/update.rs:496-524`).
 - SQL DELETE starts at `handle_delete` (`ddb-core/src/sql_engine/dml/update.rs:244`).

@@ -26,7 +26,7 @@ Transports hand-roll result rendering, so the same core type ships different fie
 - CLI drops column headers entirely (`ddb-cli/src/commands/query.rs:30-34`).
 - Within ONE transport, `SchemaApplyReport` is field-listed twice in GraphQL alone. The type builder is at `ddb-server/src/schema/mutations/types.rs:157-170`.
 - The value serializer is `schema_apply_report_to_value` (`ddb-server/src/schema/mutations/operations.rs:510-535`).
-- The core type already derives `serde::Serialize` (`ddb-core/src/schema_diff/plan.rs:265-266`).
+- The core type already derives `serde::Serialize` (`ddb-core/src/schema_diff/plan.rs:330-331`).
 - REST serializes `SchemaApplyReport` directly (`ddb-server/src/rest.rs:90-94`).
 
 Any new field on a core result type = 4-6 hand edits, and forgetting one is silent — the exact class coherence invariant I8 names.

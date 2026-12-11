@@ -26,7 +26,7 @@ The app contract already defines the read and delete commands and their result D
   - REST delete returns 204 and discards them (`ddb-server/src/rest.rs:549-555`).
   - The actor closure for delete drops them (`ddb-server/src/actor/mod.rs:340-362`).
   - Only the CLI prints a warning line (`ddb-cli/src/commands/crud.rs:124-137`, pinned by `tests/e2e/delete_backlinks.rs`), and it renders the bare tuple list, not the contract shape.
-- Read and delete also drop the reindex warnings that `ensure_fresh` returns (`ddb-core/src/service/mod.rs:158`).
+- Read and delete also drop the reindex warnings that `ensure_fresh` returns (`ddb-core/src/service/mod.rs:161`).
 
 This leaves the app-contract posture half-built: transports should decode into a command and render the contract output (value plus warnings, `ddb-core/src/app_contract/output.rs:23-27`), surfacing warnings rather than each transport re-deriving read/delete semantics.
 

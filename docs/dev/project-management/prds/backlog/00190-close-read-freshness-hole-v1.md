@@ -42,11 +42,11 @@ Committed = visible, enforced on every served read.
 - **Description**: before executing a ReadPool read, compare repo HEAD to the index's stored head; on mismatch, get the index rebuilt before serving.
 - **Inputs**: repo HEAD oid; `_ddb_meta` stored head.
 - **Outputs**: a result at least as fresh as the captured HEAD, or READ_FRESHNESS_TIMEOUT through the sole core policy table (`ddb-core/src/app_contract/error.rs:64-193`: Conflict category, HTTP 409, FFI Conflict hint, fixed non-secret message). The policy table has no retryable column, so the retryable marker is one entry in the details list of the error (`ddb-core/src/app_contract/error.rs:46`): key "retryable", string value "true". No stale successful result.
-- **Behavior**: replace unconditional `skip_stale_check=true` with a cheap probe. On stale, delegate the rebuild to the single rebuild owner (actor / the 00169 rebuild lock, `locked_rebuild` at `ddb-core/src/indexer/rebuild.rs:538`) and wait bounded (a NEW 5 s constant — `ReadPool::acquire` is unbounded today, `ddb-server/src/read_pool.rs:242-247`; the only 5 s in that file is a test assertion at line 606, re-grounded 2026-12-10); on timeout, return a structured retryable freshness failure with no stale success result. Never rebuild concurrently from pool readers.
+- **Behavior**: replace unconditional `skip_stale_check=true` with a cheap probe. On stale, delegate the rebuild to the single rebuild owner (actor / the 00169 rebuild lock, `locked_rebuild` at `ddb-core/src/indexer/rebuild.rs:542`) and wait bounded (a NEW 5 s constant — `ReadPool::acquire` is unbounded today, `ddb-server/src/read_pool.rs:239-244`; the only 5 s in that file is a test assertion at line 603, re-grounded 2026-12-10); on timeout, return a structured retryable freshness failure with no stale success result. Never rebuild concurrently from pool readers.
 
 #### Feature: Actor-path staleness verification
 - **Description**: verify (and pin with a test) that actor-routed reads (NoSQL API, non-SELECT paths) already run `ensure_fresh`, so the probe closes the last gap rather than adding a second mechanism.
-- **Inputs**: existing `ensure_fresh` call sites (`ddb-core/src/service/mod.rs:158-168`).
+- **Inputs**: existing `ensure_fresh` call sites (`ddb-core/src/service/mod.rs:161-171`).
 - **Outputs**: a test proving actor reads see externally committed changes; a documented statement.
 - **Behavior**: if verification finds an actor read path skipping `ensure_fresh`, route it through the same probe policy.
 

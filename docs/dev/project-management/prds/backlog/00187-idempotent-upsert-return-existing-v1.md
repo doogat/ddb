@@ -30,7 +30,7 @@ The direction is already sanctioned in ddb: `ddb-server/src/schema/mod.rs:38-43`
 - GraphQL `createDoogat` already declares the `onConflict` argument (`ddb-server/src/schema/mutations/operations.rs:45-48`), and so does `createMany` (`ddb-server/src/schema/mutations/operations.rs:172-175`). There is NO per-type create mutation.
 - The GraphQL decoder `conflict_action` maps only the string IGNORE and defaults to the error action (`ddb-server/src/schema/input.rs:112-125`). The `ConflictAction` enum type is registered at `ddb-server/src/schema/type_defs.rs:450`.
 - `createDoogat` returns the bare Doogat object type (`ddb-server/src/schema/mutations/operations.rs:21`), so the GraphQL leg is: the new enum value, its decoding, and a place for the `existed` flag (see "Existed signal per interface").
-- REST hardcodes `ConflictAction::Error` (`ddb-server/src/rest.rs:507`); `CreateBody` (`ddb-server/src/rest.rs:19-27`) has no conflict member. REST gets the full wiring.
+- REST hardcodes `ConflictAction::Error` (`ddb-server/src/rest.rs:513`); `CreateBody` (`ddb-server/src/rest.rs:19-27`) has no conflict member. REST gets the full wiring.
 - FFI already takes `on_conflict` (`ddb-core/src/ffi/driver.rs:79`) as a `ConflictActionRecord` (`ddb-core/src/ffi/records.rs:545-548`). It needs only the new variant plus `existed` on `CreateResultRecord` (`ddb-core/src/ffi/records.rs:585-598`).
 - The CLI has no conflict flag (`ddb-cli/src/commands/crud.rs:46`). The CLI gets the full wiring.
 
