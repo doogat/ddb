@@ -385,6 +385,27 @@ pub(super) fn build_sync_field() -> Field {
                 Name::new("singletonConflicts"),
                 GqlValue::List(singleton_conflicts),
             );
+            let kept_verbatim: Vec<GqlValue> = report
+                .collision_losers_kept_verbatim
+                .iter()
+                .map(|kept| {
+                    let mut detail = IndexMap::new();
+                    detail.insert(Name::new("oldId"), GqlValue::from(kept.old_id.as_str()));
+                    detail.insert(
+                        Name::new("oldPath"),
+                        GqlValue::from(kept.old_path.as_str()),
+                    );
+                    detail.insert(
+                        Name::new("newPath"),
+                        GqlValue::from(kept.new_path.as_str()),
+                    );
+                    GqlValue::Object(detail)
+                })
+                .collect();
+            obj.insert(
+                Name::new("collisionLosersKeptVerbatim"),
+                GqlValue::List(kept_verbatim),
+            );
             Ok(Some(FieldValue::owned_any(GqlValue::Object(obj))))
         })
     })

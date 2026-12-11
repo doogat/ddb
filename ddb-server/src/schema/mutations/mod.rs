@@ -12,6 +12,8 @@ pub(crate) struct MutationOutput {
     pub sync_result_type: Object,
     /// PRD 00139 cycle-3 #4: nested type held by SyncResult.singletonConflicts.
     pub singleton_conflict_type: Object,
+    /// Nested type held by SyncResult.collisionLosersKeptVerbatim.
+    pub collision_loser_kept_verbatim_type: Object,
     pub compact_result_type: Object,
     pub git_maintenance_result_type: Object,
     pub upsert_result_type: Object,
@@ -52,6 +54,7 @@ pub(crate) fn build_mutation_fields(type_schemas: &[TableSchema]) -> MutationOut
         mutation,
         sync_result_type: types::build_sync_result_type(),
         singleton_conflict_type: types::build_singleton_conflict_type(),
+        collision_loser_kept_verbatim_type: types::build_collision_loser_kept_verbatim_type(),
         compact_result_type: types::build_compact_result_type(),
         git_maintenance_result_type: types::build_git_maintenance_result_type(),
         upsert_result_type: types::build_upsert_result_type(),

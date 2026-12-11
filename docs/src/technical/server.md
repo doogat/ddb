@@ -325,7 +325,13 @@ type SyncResult {
   conflictsResolved: Int!
   resurrected: Int!
   collisionsReassigned: Int!
+  singletonConflictsResolved: Int!
+  singletonConflicts: [SingletonConflictResolution!]
+  collisionLosersKeptVerbatim: [CollisionLoserKeptVerbatim!]!
 }
+
+type SingletonConflictResolution { table: String!, winner: String!, losers: [String!] }
+type CollisionLoserKeptVerbatim { oldId: String!, oldPath: String!, newPath: String! }
 
 type CompactResult {
   filesRemoved: Int!
@@ -356,7 +362,7 @@ Both `createDoogat` and `createMany` accept an optional `onConflict` argument. W
 
 PRD 00130 / issue #12: `createMany(onConflict: IGNORE)` returns the surviving row's ID (and full payload) at the array index of every skipped duplicate — both for cross-batch conflicts (an existing row in the index) and for intra-batch conflicts (two inputs in the same batch carrying the same unique tuple). Earlier the bulk path returned the rejected/rolled-back ID for intra-batch duplicates, leaving callers with an ID that did not exist anywhere.
 
-`sync` defaults to `remote: "origin"`, `branch: "master"` (override via arguments for repos using a different default branch). Returns an error if no remote is configured.
+`sync` defaults to `remote: "origin"`, `branch: "master"` (override via arguments for repos using a different default branch). Returns an error if no remote is configured. `collisionLosersKeptVerbatim` lists each add-add collision loser that had no frontmatter and was therefore kept verbatim (its bytes unchanged) at `newPath`; it mirrors the core `SyncReport` vector field for field and is `[]` when none (PRD 00204).
 `compact` defaults to `force: false`. When no node is registered, returns a no-op report (zeros).
 
 ### Response warnings (PRD 00154)

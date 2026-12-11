@@ -1,4 +1,5 @@
 use ddb_core::service::DoogatService;
+use ddb_core::types::SyncReport;
 
 use crate::{BundleAction, NodeAction};
 
@@ -38,6 +39,20 @@ pub(crate) fn sync(
                 resolution.losers.join(", "),
             )?;
         }
+    }
+    print_kept_verbatim(&report)
+}
+
+fn print_kept_verbatim(report: &SyncReport) -> ddb_core::error::Result<()> {
+    if report.collision_losers_kept_verbatim.is_empty() {
+        return Ok(());
+    }
+    outln!(
+        "  collision losers kept verbatim: {}",
+        report.collision_losers_kept_verbatim.len()
+    )?;
+    for kept in &report.collision_losers_kept_verbatim {
+        outln!("    {} -> {}", kept.old_path, kept.new_path)?;
     }
     Ok(())
 }
@@ -104,6 +119,7 @@ pub(crate) fn bundle(repo: &std::path::Path, action: BundleAction) -> ddb_core::
                 "imported: conflicts resolved: {}",
                 report.conflicts_resolved
             )?;
+            print_kept_verbatim(&report)?;
         }
     }
     Ok(())

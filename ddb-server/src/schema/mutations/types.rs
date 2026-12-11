@@ -36,6 +36,18 @@ pub(super) fn build_singleton_conflict_type() -> Object {
         ))
 }
 
+// -- CollisionLoserKeptVerbatim output type (PRD 00204) --
+pub(super) fn build_collision_loser_kept_verbatim_type() -> Object {
+    Object::new("CollisionLoserKeptVerbatim")
+        .description(
+            "A collision loser with no frontmatter block: its bytes landed \
+             unchanged at `newPath`; `oldPath` now holds the winner.",
+        )
+        .field(simple_field("oldId", TypeRef::named_nn(TypeRef::STRING)))
+        .field(simple_field("oldPath", TypeRef::named_nn(TypeRef::STRING)))
+        .field(simple_field("newPath", TypeRef::named_nn(TypeRef::STRING)))
+}
+
 // -- SyncResult output type --
 pub(super) fn build_sync_result_type() -> Object {
     Object::new("SyncResult")
@@ -65,6 +77,10 @@ pub(super) fn build_sync_result_type() -> Object {
         .field(simple_field(
             "singletonConflicts",
             TypeRef::List(Box::new(TypeRef::named_nn("SingletonConflictResolution"))),
+        ))
+        .field(simple_field(
+            "collisionLosersKeptVerbatim",
+            TypeRef::named_nn_list_nn("CollisionLoserKeptVerbatim"),
         ))
 }
 
