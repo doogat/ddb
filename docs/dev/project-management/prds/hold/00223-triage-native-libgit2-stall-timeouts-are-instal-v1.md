@@ -15,6 +15,10 @@ Deferred finding with no PRD owner when this stub was minted: batch `20260716112
 
 Issue: Native libgit2 stall timeouts are installed only at server startup, so CLI/FFI callers of the changed core fetch/push run unbounded (ddb-core/src/git_ops/remote.rs:72)
 
+## Triage decision 2026-12-11
+
+Promoted to backlog PRD 00249 (bound every remote fetch and push). Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.

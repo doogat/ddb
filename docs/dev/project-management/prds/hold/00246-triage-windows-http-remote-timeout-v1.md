@@ -17,6 +17,10 @@ The bounded fetch/push (CHANGELOG Unreleased, "remote fetch and push are bounded
 
 Effect: on Windows, `ddb sync` against a stalled HTTP(S) remote hangs forever. In nightly run 48354575005, the four `git_ops::remote_timeout_tests::*_stalled_*` tests hung until the job was cancelled at 6h. The tests now fail at their bound instead of hanging (`recv_within` in `ddb-core/src/git_ops/remote_timeout_tests.rs`), so the Windows nightly stays red until this is fixed.
 
+## Triage decision 2026-12-11
+
+Promoted to backlog PRD 00249 (bound every remote fetch and push), whose design phase picks among the candidates below. Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. Candidate approaches, not evaluated: build libgit2 without WinHTTP on Windows (needs a TLS backend for the socket transport); a watchdog that aborts the remote call from outside; or a documented platform limitation with a Windows-specific error. A human picks one and promotes this stub into a backlog PRD, or closes it.

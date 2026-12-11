@@ -16,6 +16,10 @@ Upstream gap from jink PRD 00033 (jink backlog review 2026-12-10, parked in jink
 
 The SQL engine already supports the change: `re_set_title_template` / `re_drop_title_template` dispatch to `handle_title_template` (`ddb-core/src/sql_engine/mod.rs:193`, `ddb-core/src/sql_engine/ddl/zone_ops.rs:38`). The likely shape is a `PlanOp` beside `SetSearchKey` and `SetSingleton` (`ddb-core/src/schema_diff/plan.rs:62`).
 
+## Triage decision 2026-12-11
+
+Promoted to backlog PRD 00251. Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.

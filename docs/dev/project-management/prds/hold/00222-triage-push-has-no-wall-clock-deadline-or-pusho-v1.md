@@ -15,6 +15,10 @@ Deferred finding with no PRD owner when this stub was minted: batch `20260716112
 
 Issue: Push has no wall-clock deadline or PushOptions; push is bounded only by the process-global libgit2 idle timeout, so a trickling remote never aborts a push (ddb-core/src/git_ops/remote.rs:27)
 
+## Triage decision 2026-12-11
+
+Promoted to backlog PRD 00249 (bound every remote fetch and push). Duplicate of 00224. Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.

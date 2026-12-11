@@ -19,6 +19,10 @@ Why it is suspect, from code reading:
 
 If the live form is unquoted and the desired form quoted, dry-run may report a spurious change, and a rendered unquoted `Bob's Battlestation` is not valid SQL.
 
+## Triage decision 2026-12-11
+
+Probe run: it fails. `ddb schema apply --dry-run` with a matching desired YAML reports `SCHEMA_UNSUPPORTED_CHANGE: column battle.name: default_value change is unsupported`, because the live typedef stores the default unquoted. Promoted to backlog PRD 00250. Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human runs the probe (create a type with `DEFAULT 'Bob''s Battlestation'`, then `ddb schema apply --dry-run` with the matching desired YAML; expect zero ops). A failing probe becomes a backlog PRD with that probe as its regression test; a passing probe closes this stub.

@@ -15,6 +15,10 @@ Deferred finding with no PRD owner when this stub was minted: batch `20260716112
 
 Issue: R1 resolved (configured `[remote] timeout_secs` now reaches `sync_with_timeout` -> `fetch`/`push` -> `map_remote_error`), but nothing tests the plumbing. `ActorHandle::sync` could go back to `DEFAULT_REMOTE_TIMEOUT` and every test would still pass. The e2e stall test runs at the 30s default, which equals the hard-coded constant. Add a test with a short configured timeout (for example `ActorHandle::spawn(.., 2s)` or `ServerGuard` with `[remote] timeout_secs=2` against `stalled_remote()`) that asserts `REMOTE_TIMEOUT` well under 30s.
 
+## Triage decision 2026-12-11
+
+Promoted to backlog PRD 00249 (Phase 0, the configured-timeout test). Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.

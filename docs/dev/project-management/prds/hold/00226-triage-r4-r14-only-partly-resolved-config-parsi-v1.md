@@ -15,6 +15,10 @@ Deferred finding with no PRD owner when this stub was minted: batch `20260716112
 
 Issue: R4/R14 only partly resolved. Config parsing and the `.max(1)` floor now have tests, and the libgit2 option install is behind a `Once`. `remote_callbacks` (the fetch `transfer_progress`/`sideband_progress` wall-clock deadline) still has no test, and the module doc now just states that as a known limitation. A deterministic test needs no wire-format emulation. Fetch from a local `file://` repo that has objects, using `timeout = Duration::ZERO`, so the deadline is already past when the first transfer callback fires. Assert `REMOTE_TIMEOUT`, and assert that a normal timeout succeeds. This fails if the callback layer is removed.
 
+## Triage decision 2026-12-11
+
+Promoted to backlog PRD 00249 (Phase 0, the `Duration::ZERO` fetch callback test). Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.

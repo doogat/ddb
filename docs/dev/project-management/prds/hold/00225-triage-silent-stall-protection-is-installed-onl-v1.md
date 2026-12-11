@@ -15,6 +15,10 @@ Deferred finding with no PRD owner when this stub was minted: batch `20260716112
 
 Issue: Silent-stall protection is installed only by server startup; CLI/FFI callers use the changed core operations without installing the native timeout options.
 
+## Triage decision 2026-12-11
+
+Promoted to backlog PRD 00249 (bound every remote fetch and push). Duplicate of 00223. Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.
