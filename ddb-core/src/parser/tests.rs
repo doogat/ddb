@@ -223,8 +223,8 @@ fn frontmatter_over_cap_error_states_cap_and_actual_size() {
     let actual_len = yaml.len();
     assert_eq!(actual_len, MAX_FRONTMATTER_BYTES + 1);
 
-    let err = parse_frontmatter(&yaml, "note.md")
-        .expect_err("over-cap frontmatter must be rejected");
+    let err =
+        parse_frontmatter(&yaml, "note.md").expect_err("over-cap frontmatter must be rejected");
     let msg = err.to_string();
     assert!(
         msg.contains(&MAX_FRONTMATTER_BYTES.to_string()),

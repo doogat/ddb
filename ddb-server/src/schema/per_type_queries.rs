@@ -96,7 +96,12 @@ pub(super) fn register_dynamic_type_fields(
     // agrees with `build_where_input` on which targets get a RelationFilter.
     register_relation_filter_inputs(type_schemas, state.known_types, state.dynamic_inputs);
 
-    Ok((query, sequence_node_type, sequence_info_type, broken_sequence_type))
+    Ok((
+        query,
+        sequence_node_type,
+        sequence_info_type,
+        broken_sequence_type,
+    ))
 }
 
 fn collect_known_types(type_schemas: &[TableSchema]) -> HashMap<String, String> {
@@ -201,7 +206,8 @@ fn register_typed_object_and_inputs(
     let typed_obj = build_typed_object(type_name, schema, known_types);
 
     // Create per-type Where, OrderBy inputs, Connection and Aggregate types
-    let where_input = crate::filter::build_where_input(type_name, schema, type_schemas, known_types);
+    let where_input =
+        crate::filter::build_where_input(type_name, schema, type_schemas, known_types);
     let order_by_input = crate::filter::build_order_by_input(type_name, schema);
     let connection_type = crate::filter::build_connection_type(type_name);
     let aggregate_type = crate::filter::build_aggregate_type(type_name, schema);
@@ -245,15 +251,30 @@ fn register_per_type_list_field(
                 ))
             },
         )
-        .argument(InputValue::new("where", TypeRef::named(format!("{type_name}Where"))).description("Filter conditions."))
-        .argument(InputValue::new(
-            "orderBy",
-            TypeRef::named(format!("{type_name}OrderBy")),
-        ).description("Sort order specification."))
-        .argument(InputValue::new("tag", TypeRef::named(TypeRef::STRING)).description("Filter by tag name."))
-        .argument(InputValue::new("limit", TypeRef::named(TypeRef::INT)).description("Maximum results to return."))
-        .argument(InputValue::new("offset", TypeRef::named(TypeRef::INT)).description("Number of results to skip."))
-        .argument(InputValue::new("distinct", TypeRef::named(TypeRef::STRING)).description("Column to deduplicate results by."))
+        .argument(
+            InputValue::new("where", TypeRef::named(format!("{type_name}Where")))
+                .description("Filter conditions."),
+        )
+        .argument(
+            InputValue::new("orderBy", TypeRef::named(format!("{type_name}OrderBy")))
+                .description("Sort order specification."),
+        )
+        .argument(
+            InputValue::new("tag", TypeRef::named(TypeRef::STRING))
+                .description("Filter by tag name."),
+        )
+        .argument(
+            InputValue::new("limit", TypeRef::named(TypeRef::INT))
+                .description("Maximum results to return."),
+        )
+        .argument(
+            InputValue::new("offset", TypeRef::named(TypeRef::INT))
+                .description("Number of results to skip."),
+        )
+        .argument(
+            InputValue::new("distinct", TypeRef::named(TypeRef::STRING))
+                .description("Column to deduplicate results by."),
+        )
         .description(&query_desc),
     )
 }

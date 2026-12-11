@@ -4939,7 +4939,9 @@ fn update_parsed_retype_untyped_into_occupied_singleton_rejects_prd_00157() {
     let occupant_id = occupant[0].meta.id.as_ref().unwrap().0.clone();
 
     // A base (untyped) doogat we will try to retype into the occupied singleton.
-    let victim_id = svc.create_doogat("Victim", &[], None, "victim body").unwrap();
+    let victim_id = svc
+        .create_doogat("Victim", &[], None, "victim body")
+        .unwrap();
 
     let mut set = std::collections::BTreeMap::new();
     set.insert(
@@ -4990,7 +4992,9 @@ fn update_parsed_retype_into_empty_singleton_succeeds_prd_00157() {
     // (the wrap must not reject the first occupant).
     let (_tmp, svc) = fresh_svc();
     setup_app_config_singleton_typedef(&svc);
-    let id = svc.create_doogat("Becomes config", &[], None, "body").unwrap();
+    let id = svc
+        .create_doogat("Becomes config", &[], None, "body")
+        .unwrap();
     let mut set = std::collections::BTreeMap::new();
     set.insert(
         "theme".to_string(),
@@ -5172,10 +5176,24 @@ fn non_singleton_updates_unaffected_by_wrap_prd_00157() {
     let (_tmp, svc) = fresh_svc();
     let a = svc.create_doogat("A", &[], None, "a body").unwrap();
     let b = svc.create_doogat("B", &[], None, "b body").unwrap();
-    svc.update_doogat(&a, Some("A2"), None, None, None, &ExtraFieldUpdates::default())
-        .unwrap();
-    svc.update_doogat(&b, Some("B2"), None, None, None, &ExtraFieldUpdates::default())
-        .unwrap();
+    svc.update_doogat(
+        &a,
+        Some("A2"),
+        None,
+        None,
+        None,
+        &ExtraFieldUpdates::default(),
+    )
+    .unwrap();
+    svc.update_doogat(
+        &b,
+        Some("B2"),
+        None,
+        None,
+        None,
+        &ExtraFieldUpdates::default(),
+    )
+    .unwrap();
     assert!(svc.read_doogat(&a).unwrap().contains("A2"));
     assert!(svc.read_doogat(&b).unwrap().contains("B2"));
 }

@@ -303,8 +303,15 @@ mod tests {
             let sig = git2::Signature::now("ddb", "ddb@local").unwrap();
             let parent = raw.head().unwrap().peel_to_commit().unwrap();
             let tree = parent.tree().unwrap();
-            raw.commit(Some("HEAD"), &sig, &sig, "legacy commit, no trailer", &tree, &[&parent])
-                .unwrap();
+            raw.commit(
+                Some("HEAD"),
+                &sig,
+                &sig,
+                "legacy commit, no trailer",
+                &tree,
+                &[&parent],
+            )
+            .unwrap();
         }
 
         // Precondition: this HEAD carries no HLC trailer.

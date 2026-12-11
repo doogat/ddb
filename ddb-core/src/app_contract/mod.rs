@@ -9,17 +9,15 @@
 
 mod error;
 pub use error::{
-    AppError, AppErrorCategory, AppErrorDetail, ErrorRendering, FfiVariant,
-    SCHEMA_UNSUPPORTED_CHANGE, error_rendering,
+    error_rendering, AppError, AppErrorCategory, AppErrorDetail, ErrorRendering, FfiVariant,
+    SCHEMA_UNSUPPORTED_CHANGE,
 };
 
 mod output;
-pub use output::{AppOutput, AppWarning};
-pub(crate) use output::{
-    describe_consistency_warning_code, summarize_reindex_warnings,
-};
 #[cfg(test)]
 pub(crate) use output::REINDEX_SKIPPED_FILES;
+pub(crate) use output::{describe_consistency_warning_code, summarize_reindex_warnings};
+pub use output::{AppOutput, AppWarning};
 
 pub fn describe_consistency_warning(warning: &crate::types::ConsistencyWarning) -> String {
     output::describe_consistency_warning(warning)
@@ -27,8 +25,8 @@ pub fn describe_consistency_warning(warning: &crate::types::ConsistencyWarning) 
 
 mod commands;
 pub use commands::{
-    ApplySchemaCommand, CreateCommand, DeleteCommand, FFI_UNREGISTERED_TYPE_POLICY, PageRequest,
-    ReadCommand, SearchCommand, UnregisteredTypePolicy, UpdateCommand,
+    ApplySchemaCommand, CreateCommand, DeleteCommand, PageRequest, ReadCommand, SearchCommand,
+    UnregisteredTypePolicy, UpdateCommand, FFI_UNREGISTERED_TYPE_POLICY,
 };
 
 mod fields_normalize;

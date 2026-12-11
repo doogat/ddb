@@ -28,7 +28,8 @@ pub(super) fn build_create_doogat_field() -> Field {
             let content = opt_string(map, "content");
             let tags = string_list(map, "tags");
             let doogat_type = opt_string(map, "type");
-            let fields = fields_map(map).map_err(|msg| to_graphql_error(DoogatError::Validation(msg)))?;
+            let fields =
+                fields_map(map).map_err(|msg| to_graphql_error(DoogatError::Validation(msg)))?;
             let on_conflict = conflict_action(ctx.args.as_index_map());
             let output = a
                 .create_doogat(title, content, tags, doogat_type, fields, on_conflict)
@@ -145,8 +146,8 @@ pub(super) fn build_create_many_field() -> Field {
                 let body = opt_string(map, "content");
                 let tags = string_list(map, "tags");
                 let doogat_type = opt_string(map, "type");
-                let fields =
-                    fields_map(map).map_err(|msg| to_graphql_error(DoogatError::Validation(msg)))?;
+                let fields = fields_map(map)
+                    .map_err(|msg| to_graphql_error(DoogatError::Validation(msg)))?;
                 inputs.push(BatchCreateInput {
                     title,
                     body,

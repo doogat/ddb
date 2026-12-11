@@ -901,7 +901,10 @@ types:
         let report = svc
             .apply_schema(cmd(HYPHENATED_TYPE_ADD_COLUMN, false, false))
             .expect("adding a hyphenated column must succeed, not fail mid-plan");
-        assert!(report.value.applied, "adding a hyphenated column must apply");
+        assert!(
+            report.value.applied,
+            "adding a hyphenated column must apply"
+        );
         assert!(
             report
                 .value
@@ -1162,7 +1165,10 @@ types:
 
         // One commit: rename + drop/add unique constraint flush atomically.
         let head_after = svc.repo.head_oid().unwrap().0;
-        assert_ne!(head_before, head_after, "a non-empty apply must advance HEAD");
+        assert_ne!(
+            head_before, head_after,
+            "a non-empty apply must advance HEAD"
+        );
         let parent = svc.repo.commit_parent_oid(&head_after, 0).unwrap();
         assert_eq!(
             parent, head_before,
@@ -1325,10 +1331,7 @@ types:
         let report = svc
             .apply_schema(cmd(WIDGET_UNIQUE_LABEL, false, false))
             .expect("adding a unique_together to an existing type must succeed, not fail mid-plan");
-        assert!(
-            report.value.applied,
-            "adding a unique_together must apply"
-        );
+        assert!(report.value.applied, "adding a unique_together must apply");
         assert!(
             report
                 .value
@@ -1342,7 +1345,10 @@ types:
         // Single-commit atomic (PRD 00161 apply contract): one new commit,
         // not a stray git write ahead of the buffered transaction.
         let head_after = svc.repo.head_oid().unwrap().0;
-        assert_ne!(head_before, head_after, "a non-empty apply must advance HEAD");
+        assert_ne!(
+            head_before, head_after,
+            "a non-empty apply must advance HEAD"
+        );
         let parent = svc.repo.commit_parent_oid(&head_after, 0).unwrap();
         assert_eq!(
             parent, head_before,
@@ -1559,7 +1565,10 @@ types:
         let report = svc
             .apply_schema(cmd(WIDGET_ONE_COLUMN, false, true))
             .expect("dropping the unique_together must succeed with allow_destructive");
-        assert!(report.value.applied, "dropping the unique_together must apply");
+        assert!(
+            report.value.applied,
+            "dropping the unique_together must apply"
+        );
         assert!(
             report
                 .value
@@ -1570,7 +1579,10 @@ types:
             report.value.ops
         );
         let schema = svc.describe_type("widget").unwrap().unwrap();
-        assert_eq!(schema.unique_together, None, "constraint must be gone after drop");
+        assert_eq!(
+            schema.unique_together, None,
+            "constraint must be gone after drop"
+        );
 
         // The constraint being gone means a duplicate insert now succeeds.
         svc.execute_sql("INSERT INTO widget (label) VALUES ('beta')")

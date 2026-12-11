@@ -1850,7 +1850,10 @@ fn operator_named_target_column_is_not_inlined_in_relation_filter() {
 fn reverse_schemas() -> SchemaLookup {
     let mut schemas = SchemaLookup::new();
     schemas.insert("bookmark".into(), test_schema());
-    schemas.insert("category".into(), schema_with_table("category", vec!["title"]));
+    schemas.insert(
+        "category".into(),
+        schema_with_table("category", vec!["title"]),
+    );
     schemas
 }
 
@@ -2208,7 +2211,10 @@ fn differing_column_schemas() -> SchemaLookup {
     });
     let mut s = SchemaLookup::new();
     s.insert("bookmark".into(), bookmark);
-    s.insert("category".into(), schema_with_table("category", vec!["title"]));
+    s.insert(
+        "category".into(),
+        schema_with_table("category", vec!["title"]),
+    );
     s
 }
 

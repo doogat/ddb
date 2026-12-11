@@ -132,9 +132,7 @@ async fn dry_run_apply_returns_plan_without_mutating() {
 
     // PROVE no mutation by observation: a dry-run must NOT have created the
     // table, so selecting from it must fail (`no such table`).
-    let probed = probe
-        .execute_sql("SELECT * FROM gizmo".to_string())
-        .await;
+    let probed = probe.execute_sql("SELECT * FROM gizmo".to_string()).await;
     assert!(
         probed.is_err(),
         "dry-run must NOT create the gizmo table; SELECT against it should fail but it succeeded"

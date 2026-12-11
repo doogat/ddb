@@ -274,7 +274,6 @@ impl crate::traits::NoSqlMirrorPort for RedbMirror {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;

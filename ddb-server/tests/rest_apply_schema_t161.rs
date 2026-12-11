@@ -132,10 +132,17 @@ async fn dry_run_apply_returns_plan_without_mutating() {
     let probe = actor.clone();
     let app = app(actor);
 
-    let (status, json) =
-        post_apply(&app, serde_json::json!({ "schema": GIZMO_YAML, "dryRun": true })).await;
+    let (status, json) = post_apply(
+        &app,
+        serde_json::json!({ "schema": GIZMO_YAML, "dryRun": true }),
+    )
+    .await;
 
-    assert_eq!(status, StatusCode::OK, "dry-run must return 200; body: {json}");
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "dry-run must return 200; body: {json}"
+    );
 
     // The envelope: `warnings` is always an array, and `data` is the report.
     assert!(
@@ -291,10 +298,17 @@ async fn apply_report_reflects_declared_type_name() {
     let (actor, _pool) = setup(tmp.path()).await;
     let app = app(actor);
 
-    let (status, json) =
-        post_apply(&app, serde_json::json!({ "schema": WIDGET_YAML, "dryRun": true })).await;
+    let (status, json) = post_apply(
+        &app,
+        serde_json::json!({ "schema": WIDGET_YAML, "dryRun": true }),
+    )
+    .await;
 
-    assert_eq!(status, StatusCode::OK, "dry-run must return 200; body: {json}");
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "dry-run must return 200; body: {json}"
+    );
     let report = &json["data"];
 
     let ops = report
@@ -351,8 +365,11 @@ async fn real_apply_triggers_schema_reload_dry_run_does_not() {
 
     // Dry-run: plan only, no mutation, so NO reload may fire.
     let version_before_dry = reloader.version();
-    let (dry_status, dry_json) =
-        post_rest_apply(&app, serde_json::json!({ "schema": GIZMO_YAML, "dryRun": true })).await;
+    let (dry_status, dry_json) = post_rest_apply(
+        &app,
+        serde_json::json!({ "schema": GIZMO_YAML, "dryRun": true }),
+    )
+    .await;
     assert_eq!(
         dry_status,
         StatusCode::OK,

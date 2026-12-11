@@ -83,19 +83,31 @@ async fn none_intent_read_returns_value_without_event_or_reload() {
         let tmp = tempfile::tempdir().unwrap();
         let bus = EventBus::new();
         let actor = spawn_actor(tmp.path(), bus.clone());
-        let setup = actor.call(EventIntent::None, ReloadIntent::None, apply(ITEM_SCHEMA, false));
+        let setup = actor.call(
+            EventIntent::None,
+            ReloadIntent::None,
+            apply(ITEM_SCHEMA, false),
+        );
         assert!(setup.await.unwrap().value.applied);
         let reloader = register_reloader(tmp.path(), &actor);
         let before = reloader.version();
         let mut rx = bus.subscribe();
 
         let schemas = actor
-            .call(EventIntent::None, ReloadIntent::None, |svc| svc.list_type_schemas())
+            .call(EventIntent::None, ReloadIntent::None, |svc| {
+                svc.list_type_schemas()
+            })
             .await
             .unwrap();
 
-        assert!(has_item(&schemas), "read must return the closure's schema list");
-        assert!(matches!(rx.try_recv(), Err(broadcast::error::TryRecvError::Empty)));
+        assert!(
+            has_item(&schemas),
+            "read must return the closure's schema list"
+        );
+        assert!(matches!(
+            rx.try_recv(),
+            Err(broadcast::error::TryRecvError::Empty)
+        ));
         assert_reloads(&reloader, before, 0).await;
     })
     .await
@@ -124,7 +136,10 @@ async fn none_intent_mutation_returns_value_and_event_without_reload() {
         let event = rx.recv().await.expect("expected one Created event");
         assert_eq!(event.kind, EventKind::Created);
         assert_eq!(Some(event.doogat_id), created_id);
-        assert!(matches!(rx.try_recv(), Err(broadcast::error::TryRecvError::Empty)));
+        assert!(matches!(
+            rx.try_recv(),
+            Err(broadcast::error::TryRecvError::Empty)
+        ));
         assert_reloads(&reloader, before, 0).await;
     })
     .await
@@ -150,7 +165,10 @@ async fn explicit_true_reloads_once_on_ok() {
             .unwrap();
 
         assert_eq!(reloader.version(), before + 1, "call must await its reload");
-        assert!(matches!(result, SqlResult::Rows { .. }), "call must return the closure's value");
+        assert!(
+            matches!(result, SqlResult::Rows { .. }),
+            "call must return the closure's value"
+        );
         assert_reloads(&reloader, before, 1).await;
     })
     .await
@@ -166,7 +184,9 @@ async fn explicit_true_skips_reload_on_err() {
         let before = reloader.version();
 
         let result = actor
-            .call(EventIntent::None, ReloadIntent::Explicit(true), |_svc| failing_sql())
+            .call(EventIntent::None, ReloadIntent::Explicit(true), |_svc| {
+                failing_sql()
+            })
             .await;
 
         assert!(
@@ -184,7 +204,11 @@ async fn explicit_false_never_reloads() {
     tokio::time::timeout(Duration::from_secs(30), async {
         let tmp = tempfile::tempdir().unwrap();
         let actor = spawn_actor(tmp.path(), EventBus::new());
-        let setup = actor.call(EventIntent::None, ReloadIntent::None, apply(ITEM_SCHEMA, false));
+        let setup = actor.call(
+            EventIntent::None,
+            ReloadIntent::None,
+            apply(ITEM_SCHEMA, false),
+        );
         assert!(setup.await.unwrap().value.applied);
         let reloader = register_reloader(tmp.path(), &actor);
         let before = reloader.version();
@@ -197,11 +221,15 @@ async fn explicit_false_never_reloads() {
             .unwrap();
         assert!(has_item(&ok));
         let err = actor
-            .call(EventIntent::None, ReloadIntent::Explicit(false), |_svc| failing_sql())
+            .call(EventIntent::None, ReloadIntent::Explicit(false), |_svc| {
+                failing_sql()
+            })
             .await;
         assert!(err.is_err());
         let err = actor
-            .call(EventIntent::None, ReloadIntent::Explicit(false), |_svc| failing_read())
+            .call(EventIntent::None, ReloadIntent::Explicit(false), |_svc| {
+                failing_read()
+            })
             .await;
         assert!(err.is_err());
 
@@ -242,7 +270,11 @@ async fn schema_apply_skips_reload_when_not_applied_or_err() {
     tokio::time::timeout(Duration::from_secs(30), async {
         let tmp = tempfile::tempdir().unwrap();
         let actor = spawn_actor(tmp.path(), EventBus::new());
-        let setup = actor.call(EventIntent::None, ReloadIntent::None, apply(ITEM_SCHEMA, false));
+        let setup = actor.call(
+            EventIntent::None,
+            ReloadIntent::None,
+            apply(ITEM_SCHEMA, false),
+        );
         assert!(setup.await.unwrap().value.applied);
         let reloader = register_reloader(tmp.path(), &actor);
         let before = reloader.version();
@@ -303,7 +335,11 @@ async fn explicit_true_ignored_for_schema_apply_result() {
         // meaning for a schema-apply result, which reloads only under
         // ReloadIntent::SchemaApply.
         let output = actor
-            .call(EventIntent::None, ReloadIntent::Explicit(true), apply(ITEM_SCHEMA, false))
+            .call(
+                EventIntent::None,
+                ReloadIntent::Explicit(true),
+                apply(ITEM_SCHEMA, false),
+            )
             .await
             .unwrap();
 
@@ -319,7 +355,11 @@ async fn schema_apply_intent_on_non_schema_apply_result_does_not_reload() {
     tokio::time::timeout(Duration::from_secs(30), async {
         let tmp = tempfile::tempdir().unwrap();
         let actor = spawn_actor(tmp.path(), EventBus::new());
-        let setup = actor.call(EventIntent::None, ReloadIntent::None, apply(ITEM_SCHEMA, false));
+        let setup = actor.call(
+            EventIntent::None,
+            ReloadIntent::None,
+            apply(ITEM_SCHEMA, false),
+        );
         assert!(setup.await.unwrap().value.applied);
         let reloader = register_reloader(tmp.path(), &actor);
         let before = reloader.version();
@@ -393,7 +433,10 @@ async fn reload_intents_without_registered_reloader_return_values() {
             })
             .await
             .unwrap();
-        assert!(has_item(&schemas), "actor must keep serving after a no-op reload check");
+        assert!(
+            has_item(&schemas),
+            "actor must keep serving after a no-op reload check"
+        );
     })
     .await
     .expect("no-reloader test timed out");

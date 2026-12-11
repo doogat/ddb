@@ -11,8 +11,15 @@ pub struct ErrorBody {
 
 pub fn http_error_response(e: DoogatError) -> (StatusCode, Json<ErrorBody>) {
     let rendering = ddb_core::app_contract::error_rendering(AppError::from(e));
-    let status = StatusCode::from_u16(rendering.http_status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-    (status, Json(ErrorBody { error: rendering.code.into(), message: rendering.message }))
+    let status =
+        StatusCode::from_u16(rendering.http_status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    (
+        status,
+        Json(ErrorBody {
+            error: rendering.code.into(),
+            message: rendering.message,
+        }),
+    )
 }
 
 #[cfg(test)]
@@ -35,7 +42,8 @@ mod tests {
 
     #[test]
     fn sql_error_renders_422_with_message_preserved() {
-        let (status, code, msg) = respond(DoogatError::SqlEngine("near SELCT: syntax error".into()));
+        let (status, code, msg) =
+            respond(DoogatError::SqlEngine("near SELCT: syntax error".into()));
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(code, "SQL_ERROR");
         assert_eq!(msg, "near SELCT: syntax error");

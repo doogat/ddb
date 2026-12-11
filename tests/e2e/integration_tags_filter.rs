@@ -21,9 +21,8 @@ fn integration_45_g11_tags_filter_nullable_operators() {
         "createDoogat with tags failed: {created}"
     );
 
-    let contains = server.graphql(
-        r#"{ g11links(where: {tags: {contains: "rust"}}) { totalCount items { id } } }"#,
-    );
+    let contains = server
+        .graphql(r#"{ g11links(where: {tags: {contains: "rust"}}) { totalCount items { id } } }"#);
     assert!(
         contains.get("errors").is_none(),
         "contains filter failed: {contains}"
@@ -33,9 +32,8 @@ fn integration_45_g11_tags_filter_nullable_operators() {
         serde_json::json!(1)
     );
 
-    let contains_all = server.graphql(
-        r#"{ g11links(where: {tags: {containsAll: ["rust", "sql"]}}) { totalCount } }"#,
-    );
+    let contains_all = server
+        .graphql(r#"{ g11links(where: {tags: {containsAll: ["rust", "sql"]}}) { totalCount } }"#);
     assert!(
         contains_all.get("errors").is_none(),
         "containsAll filter failed: {contains_all}"
@@ -45,9 +43,8 @@ fn integration_45_g11_tags_filter_nullable_operators() {
         serde_json::json!(1)
     );
 
-    let contains_any = server.graphql(
-        r#"{ g11links(where: {tags: {containsAny: ["rust", "go"]}}) { totalCount } }"#,
-    );
+    let contains_any = server
+        .graphql(r#"{ g11links(where: {tags: {containsAny: ["rust", "go"]}}) { totalCount } }"#);
     assert!(
         contains_any.get("errors").is_none(),
         "containsAny filter failed: {contains_any}"

@@ -56,7 +56,11 @@ fn seed(server: &ServerGuard) {
 /// Run a REST search with extra query-string params; assert 200 and return the body.
 fn search(server: &ServerGuard, extra: &str) -> Value {
     let resp = server.rest_get(&format!("/doogats?q={TERM}{extra}"));
-    assert_eq!(resp.status(), 200, "search q={TERM}{extra} should return 200");
+    assert_eq!(
+        resp.status(),
+        200,
+        "search q={TERM}{extra} should return 200"
+    );
     resp.json().expect("search returned invalid JSON")
 }
 
@@ -79,9 +83,15 @@ fn titles_and_total(body: &Value) -> (Vec<String>, u64) {
 /// type / tags / typed fields set to the seeded values.
 fn assert_full_typed_hit(hit: &Value, doogat_type: &str, tags: &[&str]) {
     for key in ["id", "title", "path", "snippet", "updated_at"] {
-        assert!(hit[key].is_string(), "hit field `{key}` must be a string: {hit}");
+        assert!(
+            hit[key].is_string(),
+            "hit field `{key}` must be a string: {hit}"
+        );
     }
-    assert!(hit["rank"].is_number(), "hit field `rank` must be a number: {hit}");
+    assert!(
+        hit["rank"].is_number(),
+        "hit field `rank` must be a number: {hit}"
+    );
     assert!(
         hit["path"].as_str().unwrap().ends_with(".md"),
         "hit path must name the doogat file: {hit}"
@@ -92,7 +102,11 @@ fn assert_full_typed_hit(hit: &Value, doogat_type: &str, tags: &[&str]) {
     );
     assert_eq!(hit["type"], doogat_type, "hit type: {hit}");
     assert_eq!(hit["tags"], json!(tags), "hit tags: {hit}");
-    assert_eq!(hit["fields"], json!({ "cuisine": "thai" }), "hit typed fields: {hit}");
+    assert_eq!(
+        hit["fields"],
+        json!({ "cuisine": "thai" }),
+        "hit typed fields: {hit}"
+    );
 }
 
 /// PRD 00176 Phase 1 acceptance: a REST search with type/tag filters returns
@@ -130,14 +144,20 @@ fn rest_search_applies_type_and_tag_filters_and_returns_full_hit_shape() {
         .iter()
         .find(|h| h["title"] == "Plain note")
         .unwrap_or_else(|| panic!("tag=sweet must include Plain note: {body}"));
-    assert!(plain["type"].is_null(), "untyped hit type must be null: {plain}");
+    assert!(
+        plain["type"].is_null(),
+        "untyped hit type must be null: {plain}"
+    );
     assert_eq!(
         plain["fields"],
         json!({}),
         "untyped hit must carry an empty `fields` key, not omit it: {plain}"
     );
     assert_eq!(plain["tags"], json!(["sweet"]));
-    assert!(plain["created_at"].is_string() && plain["path"].is_string(), "{plain}");
+    assert!(
+        plain["created_at"].is_string() && plain["path"].is_string(),
+        "{plain}"
+    );
 }
 
 /// PRD Critical Scenario (error case): a filter that matches nothing returns an
@@ -167,9 +187,19 @@ fn rest_search_rejects_out_of_range_paging_instead_of_clamping() {
     let server = ServerGuard::start(&repo);
     seed(&server);
 
-    for extra in ["&per_page=10001", "&per_page=0", "&per_page=-5", "&page=0", "&page=-1"] {
+    for extra in [
+        "&per_page=10001",
+        "&per_page=0",
+        "&per_page=-5",
+        "&page=0",
+        "&page=-1",
+    ] {
         let resp = server.rest_get(&format!("/doogats?q={TERM}{extra}"));
-        assert_eq!(resp.status(), 400, "q={TERM}{extra} must be rejected, not clamped");
+        assert_eq!(
+            resp.status(),
+            400,
+            "q={TERM}{extra} must be rejected, not clamped"
+        );
         let body: Value = resp.json().expect("error body must be JSON");
         assert_eq!(body["error"], "VALIDATION_ERROR", "q={TERM}{extra}: {body}");
         assert!(body["message"].is_string(), "q={TERM}{extra}: {body}");
@@ -177,7 +207,11 @@ fn rest_search_rejects_out_of_range_paging_instead_of_clamping() {
 
     // Values the old 1-200 clamp would have cut down are now honored.
     for extra in ["&per_page=500", "&per_page=10000"] {
-        assert_eq!(titles_and_total(&search(&server, extra)).1, 3, "q={TERM}{extra}");
+        assert_eq!(
+            titles_and_total(&search(&server, extra)).1,
+            3,
+            "q={TERM}{extra}"
+        );
     }
 
     // One-based page -> offset: page 2 of size 2 holds the third hit.

@@ -54,7 +54,9 @@ fn integration_43_sql_insert_defaults_date_graphql() {
         &batch_id[6..8]
     );
 
-    let doogat = server.graphql(&format!(r#"{{ doogat(id: "{batch_id}") {{ created_at }} }}"#));
+    let doogat = server.graphql(&format!(
+        r#"{{ doogat(id: "{batch_id}") {{ created_at }} }}"#
+    ));
     assert!(
         doogat.get("errors").is_none(),
         "doogat query failed: {doogat}"

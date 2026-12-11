@@ -42,7 +42,10 @@ fn setup_completeness_fixture(server: &ServerGuard) -> CompletenessFixture {
         ),
     );
     exec_sql(server, "INSERT INTO rellink (title) VALUES ('orphan-link')");
-    CompletenessFixture { cat_rust_id, link1_id }
+    CompletenessFixture {
+        cat_rust_id,
+        link1_id,
+    }
 }
 
 fn assert_negation_filters(server: &ServerGuard, link1_id: &str) {
@@ -50,23 +53,39 @@ fn assert_negation_filters(server: &ServerGuard, link1_id: &str) {
         r#"{{ rellinks(where: {{ id: {{ notIn: ["{link1_id}"] }} }}) {{ totalCount }} }}"#
     ));
     assert!(r.get("errors").is_none(), "notIn query failed: {r}");
-    assert_eq!(r["data"]["rellinks"]["totalCount"].as_i64().unwrap(), 2, "notIn totalCount: {r}");
+    assert_eq!(
+        r["data"]["rellinks"]["totalCount"].as_i64().unwrap(),
+        2,
+        "notIn totalCount: {r}"
+    );
 
     let r = server.graphql(&format!(
         r#"{{ rellinks(where: {{ id: {{ nin: ["{link1_id}"] }} }}) {{ totalCount }} }}"#
     ));
     assert!(r.get("errors").is_none(), "nin query failed: {r}");
-    assert_eq!(r["data"]["rellinks"]["totalCount"].as_i64().unwrap(), 2, "nin totalCount: {r}");
+    assert_eq!(
+        r["data"]["rellinks"]["totalCount"].as_i64().unwrap(),
+        2,
+        "nin totalCount: {r}"
+    );
 }
 
 fn assert_null_filters(server: &ServerGuard) {
     let r = server.graphql(r#"{ rellinks(where: { url: { isNull: true } }) { totalCount } }"#);
     assert!(r.get("errors").is_none(), "isNull true query failed: {r}");
-    assert_eq!(r["data"]["rellinks"]["totalCount"].as_i64().unwrap(), 1, "isNull true: {r}");
+    assert_eq!(
+        r["data"]["rellinks"]["totalCount"].as_i64().unwrap(),
+        1,
+        "isNull true: {r}"
+    );
 
     let r = server.graphql(r#"{ rellinks(where: { url: { isNull: false } }) { totalCount } }"#);
     assert!(r.get("errors").is_none(), "isNull false query failed: {r}");
-    assert_eq!(r["data"]["rellinks"]["totalCount"].as_i64().unwrap(), 2, "isNull false: {r}");
+    assert_eq!(
+        r["data"]["rellinks"]["totalCount"].as_i64().unwrap(),
+        2,
+        "isNull false: {r}"
+    );
 }
 
 fn assert_forward_filters(server: &ServerGuard, cat_rust_id: &str) {
@@ -74,30 +93,55 @@ fn assert_forward_filters(server: &ServerGuard, cat_rust_id: &str) {
         r#"{ rellinks(where: { category: { title: { eq: "Rust" } } }) { totalCount items { id url } } }"#,
     );
     assert!(r.get("errors").is_none(), "inlined title query failed: {r}");
-    assert_eq!(r["data"]["rellinks"]["totalCount"].as_i64().unwrap(), 1, "inlined title count: {r}");
+    assert_eq!(
+        r["data"]["rellinks"]["totalCount"].as_i64().unwrap(),
+        1,
+        "inlined title count: {r}"
+    );
     let items = r["data"]["rellinks"]["items"].as_array().unwrap();
     assert_eq!(items.len(), 1, "inlined title items: {r}");
-    assert_eq!(items[0]["url"].as_str().unwrap(), "https://rust.example", "inlined title url: {r}");
+    assert_eq!(
+        items[0]["url"].as_str().unwrap(),
+        "https://rust.example",
+        "inlined title url: {r}"
+    );
 
-    let r = server.graphql(r#"{ rellinks(where: { category: { slug: { eq: "py" } } }) { totalCount } }"#);
+    let r = server
+        .graphql(r#"{ rellinks(where: { category: { slug: { eq: "py" } } }) { totalCount } }"#);
     assert!(r.get("errors").is_none(), "inlined slug query failed: {r}");
-    assert_eq!(r["data"]["rellinks"]["totalCount"].as_i64().unwrap(), 1, "inlined slug count: {r}");
+    assert_eq!(
+        r["data"]["rellinks"]["totalCount"].as_i64().unwrap(),
+        1,
+        "inlined slug count: {r}"
+    );
 
     let r = server.graphql(&format!(
         r#"{{ rellinks(where: {{ category: {{ eq: "{cat_rust_id}" }} }}) {{ totalCount }} }}"#
     ));
     assert!(r.get("errors").is_none(), "category eq query failed: {r}");
-    assert_eq!(r["data"]["rellinks"]["totalCount"].as_i64().unwrap(), 1, "category eq count: {r}");
+    assert_eq!(
+        r["data"]["rellinks"]["totalCount"].as_i64().unwrap(),
+        1,
+        "category eq count: {r}"
+    );
 }
 
 fn assert_quantifier_filters(server: &ServerGuard) {
     let r = server.graphql(r#"{ rellinks(where: { category: { none: {} } }) { totalCount } }"#);
     assert!(r.get("errors").is_none(), "none query failed: {r}");
-    assert_eq!(r["data"]["rellinks"]["totalCount"].as_i64().unwrap(), 1, "none count: {r}");
+    assert_eq!(
+        r["data"]["rellinks"]["totalCount"].as_i64().unwrap(),
+        1,
+        "none count: {r}"
+    );
 
     let r = server.graphql(r#"{ rellinks(where: { category: { some: {} } }) { totalCount } }"#);
     assert!(r.get("errors").is_none(), "some query failed: {r}");
-    assert_eq!(r["data"]["rellinks"]["totalCount"].as_i64().unwrap(), 2, "some count: {r}");
+    assert_eq!(
+        r["data"]["rellinks"]["totalCount"].as_i64().unwrap(),
+        2,
+        "some count: {r}"
+    );
 }
 
 fn assert_reverse_filters(server: &ServerGuard) {
@@ -105,17 +149,35 @@ fn assert_reverse_filters(server: &ServerGuard) {
         r#"{ relcats(where: { rellinks: { some: { url: { contains: "rust" } } } }) { totalCount items { id title } } }"#,
     );
     assert!(r.get("errors").is_none(), "reverse some query failed: {r}");
-    assert_eq!(r["data"]["relcats"]["totalCount"].as_i64().unwrap(), 1, "reverse some count: {r}");
+    assert_eq!(
+        r["data"]["relcats"]["totalCount"].as_i64().unwrap(),
+        1,
+        "reverse some count: {r}"
+    );
     let items = r["data"]["relcats"]["items"].as_array().unwrap();
     assert_eq!(items.len(), 1, "reverse some items: {r}");
-    assert_eq!(items[0]["title"].as_str().unwrap(), "Rust", "reverse some title: {r}");
+    assert_eq!(
+        items[0]["title"].as_str().unwrap(),
+        "Rust",
+        "reverse some title: {r}"
+    );
 
-    let r = server.graphql(r#"{ relcats(where: { rellinks: { none: {} } }) { totalCount items { id title } } }"#);
+    let r = server.graphql(
+        r#"{ relcats(where: { rellinks: { none: {} } }) { totalCount items { id title } } }"#,
+    );
     assert!(r.get("errors").is_none(), "reverse none query failed: {r}");
-    assert_eq!(r["data"]["relcats"]["totalCount"].as_i64().unwrap(), 1, "reverse none count: {r}");
+    assert_eq!(
+        r["data"]["relcats"]["totalCount"].as_i64().unwrap(),
+        1,
+        "reverse none count: {r}"
+    );
     let items = r["data"]["relcats"]["items"].as_array().unwrap();
     assert_eq!(items.len(), 1, "reverse none items: {r}");
-    assert_eq!(items[0]["title"].as_str().unwrap(), "Empty", "reverse none title: {r}");
+    assert_eq!(
+        items[0]["title"].as_str().unwrap(),
+        "Empty",
+        "reverse none title: {r}"
+    );
 }
 
 fn assert_pagination(server: &ServerGuard) {
@@ -125,7 +187,11 @@ fn assert_pagination(server: &ServerGuard) {
     assert!(r.get("errors").is_none(), "pagination page 0 failed: {r}");
     let items = r["data"]["rellinks"]["items"].as_array().unwrap();
     assert_eq!(items.len(), 1, "page 0 item count: {r}");
-    assert_eq!(r["data"]["rellinks"]["totalCount"].as_i64().unwrap(), 2, "page 0 totalCount: {r}");
+    assert_eq!(
+        r["data"]["rellinks"]["totalCount"].as_i64().unwrap(),
+        2,
+        "page 0 totalCount: {r}"
+    );
     let p0_url = items[0]["url"].as_str().unwrap().to_string();
 
     let r = server.graphql(
@@ -134,10 +200,17 @@ fn assert_pagination(server: &ServerGuard) {
     assert!(r.get("errors").is_none(), "pagination page 1 failed: {r}");
     let items = r["data"]["rellinks"]["items"].as_array().unwrap();
     assert_eq!(items.len(), 1, "page 1 item count: {r}");
-    assert_eq!(r["data"]["rellinks"]["totalCount"].as_i64().unwrap(), 2, "page 1 totalCount: {r}");
+    assert_eq!(
+        r["data"]["rellinks"]["totalCount"].as_i64().unwrap(),
+        2,
+        "page 1 totalCount: {r}"
+    );
     let p1_url = items[0]["url"].as_str().unwrap().to_string();
 
-    assert_ne!(p0_url, p1_url, "page 0 and page 1 should have different URLs");
+    assert_ne!(
+        p0_url, p1_url,
+        "page 0 and page 1 should have different URLs"
+    );
 }
 
 /// Exhaustive test of the typed per-type `where:` filter on GraphQL
@@ -203,10 +276,14 @@ fn setup_every_fixture(server: &ServerGuard) -> (String, String, String, String,
     std::thread::sleep(std::time::Duration::from_secs(1));
 
     let cat_null = exec_sql_then_sleep(server, "INSERT INTO evcat (title) VALUES ('NoColor')");
-    let cat_red =
-        exec_sql_then_sleep(server, "INSERT INTO evcat (title, color) VALUES ('Red', 'red')");
-    let cat_blue =
-        exec_sql_then_sleep(server, "INSERT INTO evcat (title, color) VALUES ('Blue', 'blue')");
+    let cat_red = exec_sql_then_sleep(
+        server,
+        "INSERT INTO evcat (title, color) VALUES ('Red', 'red')",
+    );
+    let cat_blue = exec_sql_then_sleep(
+        server,
+        "INSERT INTO evcat (title, color) VALUES ('Blue', 'blue')",
+    );
 
     let link_null = exec_sql_then_sleep(
         server,

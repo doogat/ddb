@@ -169,31 +169,61 @@ mod tests {
     #[test]
     fn defaults_to_limit_50_and_offset_0_when_both_absent() {
         let page = PageRequest::decode(None, None).expect("absent limit/offset must decode");
-        assert_eq!(page, PageRequest { limit: 50, offset: 0 });
+        assert_eq!(
+            page,
+            PageRequest {
+                limit: 50,
+                offset: 0
+            }
+        );
     }
 
     #[test]
     fn absent_offset_defaults_to_zero_while_keeping_explicit_limit() {
         let page = PageRequest::decode(Some(25), None).expect("valid limit must decode");
-        assert_eq!(page, PageRequest { limit: 25, offset: 0 });
+        assert_eq!(
+            page,
+            PageRequest {
+                limit: 25,
+                offset: 0
+            }
+        );
     }
 
     #[test]
     fn absent_limit_defaults_to_50_while_keeping_explicit_offset() {
         let page = PageRequest::decode(None, Some(7)).expect("valid offset must decode");
-        assert_eq!(page, PageRequest { limit: 50, offset: 7 });
+        assert_eq!(
+            page,
+            PageRequest {
+                limit: 50,
+                offset: 7
+            }
+        );
     }
 
     #[test]
     fn accepts_limit_of_one_as_the_lower_bound() {
         let page = PageRequest::decode(Some(1), Some(0)).expect("limit 1 is in range");
-        assert_eq!(page, PageRequest { limit: 1, offset: 0 });
+        assert_eq!(
+            page,
+            PageRequest {
+                limit: 1,
+                offset: 0
+            }
+        );
     }
 
     #[test]
     fn accepts_limit_of_exactly_max() {
         let page = PageRequest::decode(Some(10_000), Some(0)).expect("limit 10,000 is in range");
-        assert_eq!(page, PageRequest { limit: 10_000, offset: 0 });
+        assert_eq!(
+            page,
+            PageRequest {
+                limit: 10_000,
+                offset: 0
+            }
+        );
     }
 
     #[test]
@@ -233,17 +263,26 @@ mod tests {
     #[test]
     fn rejects_negative_offset() {
         assert_validation(PageRequest::decode(None, Some(-1)), "offset -1");
-        assert_validation(PageRequest::decode(Some(10), Some(i64::MIN)), "offset i64::MIN");
+        assert_validation(
+            PageRequest::decode(Some(10), Some(i64::MIN)),
+            "offset i64::MIN",
+        );
     }
 
     #[test]
     fn rejects_invalid_offset_even_when_limit_is_valid() {
-        assert_validation(PageRequest::decode(Some(10), Some(-5)), "valid limit, offset -5");
+        assert_validation(
+            PageRequest::decode(Some(10), Some(-5)),
+            "valid limit, offset -5",
+        );
     }
 
     #[test]
     fn rejects_invalid_limit_even_when_offset_is_valid() {
-        assert_validation(PageRequest::decode(Some(0), Some(5)), "limit 0, valid offset");
+        assert_validation(
+            PageRequest::decode(Some(0), Some(5)),
+            "limit 0, valid offset",
+        );
     }
 
     /// On 64-bit targets every non-negative i64 fits in usize, so the largest

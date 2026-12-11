@@ -56,9 +56,8 @@ fn service_delete_of_reference_owner_removes_its_junction_rows() {
     std::thread::sleep(std::time::Duration::from_secs(1));
 
     // Owner O: setting the REFERENCES column materializes the junction row.
-    let owner_insert = format!(
-        "INSERT INTO bookmark (url, category) VALUES ('https://example.com', '{cat_id}')"
-    );
+    let owner_insert =
+        format!("INSERT INTO bookmark (url, category) VALUES ('https://example.com', '{cat_id}')");
     let bm_id = insert_id(&mut svc, &owner_insert);
 
     let jt = junction_table_name("bookmark", "category");

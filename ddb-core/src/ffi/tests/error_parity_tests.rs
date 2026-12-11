@@ -335,7 +335,10 @@ fn version_mismatch_bypasses_the_policy_and_keeps_its_own_variant() {
                     msg, expected,
                     "the carve-out msg is the source error's own wording for repo={repo} driver={driver}"
                 );
-                assert_eq!(msg, format!("repo format v{repo}, driver supports up to v{driver}"));
+                assert_eq!(
+                    msg,
+                    format!("repo format v{repo}, driver supports up to v{driver}")
+                );
             }
             other => panic!("VersionMismatch keeps its dedicated FFI variant, got {other:?}"),
         }

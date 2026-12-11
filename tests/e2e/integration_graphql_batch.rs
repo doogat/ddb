@@ -45,9 +45,7 @@ fn integration_38f_execute_batch_multi_statement() {
     // Failure-rollback: a batch with a bad statement must fail entirely, leaving no partial writes
     let pre = server.graphql(r#"{ batchfoosAggregate { count } }"#);
     assert!(pre.get("errors").is_none(), "pre-count query failed: {pre}");
-    let pre_count = pre["data"]["batchfoosAggregate"]["count"]
-        .as_i64()
-        .unwrap();
+    let pre_count = pre["data"]["batchfoosAggregate"]["count"].as_i64().unwrap();
 
     let result = server.graphql_with_vars(
         r#"mutation($stmts: [String!]!) { executeBatch(statements: $stmts) { message } }"#,

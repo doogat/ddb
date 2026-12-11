@@ -96,7 +96,10 @@ fn integration_create_completes_while_slow_sync_runs() {
         assert_readable(&server, &id, "During Sync");
         sync.join().unwrap()
     });
-    assert!(sync.get("errors").is_some(), "stalled sync should fail: {sync}");
+    assert!(
+        sync.get("errors").is_some(),
+        "stalled sync should fail: {sync}"
+    );
     assert_eq!(
         sync["errors"][0]["extensions"]["code"].as_str(),
         Some("REMOTE_TIMEOUT"),

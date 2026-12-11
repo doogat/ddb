@@ -100,9 +100,7 @@ pub(crate) fn fields_and_unsets(obj: &GqlObject) -> Result<FieldsAndUnsets, Stri
 
 /// Like [`fields_and_unsets`] but `None` when `fields` is absent (batch-update
 /// semantics: "leave fields unchanged" vs "set fields to empty").
-pub(crate) fn opt_fields_and_unsets(
-    obj: &GqlObject,
-) -> Result<Option<FieldsAndUnsets>, String> {
+pub(crate) fn opt_fields_and_unsets(obj: &GqlObject) -> Result<Option<FieldsAndUnsets>, String> {
     match obj.get("fields") {
         Some(GqlValue::Null) | None => Ok(None),
         Some(_) => fields_and_unsets(obj).map(Some),
@@ -217,7 +215,9 @@ mod tests {
                 msg.contains("JSON object") && msg.contains("JSON-encoded string"),
                 "{case}: the error must name the string-to-object migration, got {msg:?}"
             ),
-            Ok(v) => panic!("{case}: a JSON-encoded string must be rejected, not reparsed, got {v:?}"),
+            Ok(v) => {
+                panic!("{case}: a JSON-encoded string must be rejected, not reparsed, got {v:?}")
+            }
         }
     }
 
@@ -277,7 +277,10 @@ mod tests {
         let o = obj(vec![
             (
                 "fields",
-                fields_obj(vec![("from_null", GqlValue::Null), ("set", GqlValue::Boolean(false))]),
+                fields_obj(vec![
+                    ("from_null", GqlValue::Null),
+                    ("set", GqlValue::Boolean(false)),
+                ]),
             ),
             ("unsetFields", str_list(&["from_list", "from_null"])),
         ]);
@@ -364,7 +367,10 @@ mod tests {
         let o = obj(vec![
             (
                 "fields",
-                fields_obj(vec![("from_null", GqlValue::Null), ("set", GqlValue::Boolean(false))]),
+                fields_obj(vec![
+                    ("from_null", GqlValue::Null),
+                    ("set", GqlValue::Boolean(false)),
+                ]),
             ),
             ("unsetFields", str_list(&["from_list", "from_null"])),
         ]);
@@ -407,7 +413,10 @@ mod tests {
         let cases = [
             (
                 "list",
-                fields_obj(vec![("tags_list", GqlValue::List(vec![s("a"), GqlValue::Null]))]),
+                fields_obj(vec![(
+                    "tags_list",
+                    GqlValue::List(vec![s("a"), GqlValue::Null]),
+                )]),
             ),
             (
                 "object",

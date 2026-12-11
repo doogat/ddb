@@ -68,7 +68,10 @@ fn health_and_graphql_report_same_version_and_flags() {
     assert!(gql["errors"].is_null(), "unexpected GraphQL errors: {gql}");
     let caps = &gql["data"]["capabilities"];
 
-    assert_eq!(caps["version"], health["version"], "gql={caps} health={health}");
+    assert_eq!(
+        caps["version"], health["version"],
+        "gql={caps} health={health}"
+    );
     assert_eq!(
         string_list(&caps["flags"]),
         string_list(&health["capabilities"])

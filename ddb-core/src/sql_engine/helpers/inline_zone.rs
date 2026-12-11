@@ -124,7 +124,12 @@ pub(crate) fn strip_inline_zones(sql: &str) -> Result<(String, TableColumnZones)
             continue;
         }
 
-        let table = caps.get(1).unwrap().as_str().trim_matches('"').to_lowercase();
+        let table = caps
+            .get(1)
+            .unwrap()
+            .as_str()
+            .trim_matches('"')
+            .to_lowercase();
 
         // The column list is the first balanced top-level `(...)` after the
         // `CREATE TABLE <name>` preamble. Missing (e.g. CTAS) -> leave alone.
@@ -262,7 +267,10 @@ fn parse_zone_value(value: &str) -> Result<Zone> {
         "reference" => Ok(Zone::Reference),
         other => Err(DoogatError::Structured {
             code: crate::error::codes::INVALID_ZONE,
-            message: format!("invalid zone: {} (use frontmatter, body, or reference)", other),
+            message: format!(
+                "invalid zone: {} (use frontmatter, body, or reference)",
+                other
+            ),
             context: vec![],
         }),
     }

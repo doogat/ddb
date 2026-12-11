@@ -36,7 +36,8 @@ fn decode_rest_page(page: Option<&str>, per_page: Option<&str>) -> Result<PageRe
 /// Every bad input is a 400 `VALIDATION_ERROR`, never a clamped page.
 fn assert_rest_validation(result: Result<PageRequest, DecodeErr>, what: &str) {
     match result {
-        Err((status, code, _)) if status == StatusCode::BAD_REQUEST && code == "VALIDATION_ERROR" => {}
+        Err((status, code, _))
+            if status == StatusCode::BAD_REQUEST && code == "VALIDATION_ERROR" => {}
         other => panic!("{what}: expected 400 VALIDATION_ERROR, got {other:?}"),
     }
 }
@@ -69,7 +70,13 @@ fn decode_search_page_uses_default_limit_when_per_page_absent() {
 #[test]
 fn decode_search_page_defaults_page_to_one_when_absent() {
     let page = decode_rest_page(None, Some("25")).expect("per_page 25 must decode");
-    assert_eq!(page, PageRequest { limit: 25, offset: 0 });
+    assert_eq!(
+        page,
+        PageRequest {
+            limit: 25,
+            offset: 0
+        }
+    );
 }
 
 #[test]
@@ -96,7 +103,10 @@ fn decode_search_page_offset_is_page_minus_one_times_per_page() {
 fn decode_search_page_honours_per_page_above_old_200_cap() {
     assert_eq!(
         decode_rest_page(None, Some("500")).unwrap(),
-        PageRequest { limit: 500, offset: 0 }
+        PageRequest {
+            limit: 500,
+            offset: 0
+        }
     );
     assert_eq!(
         decode_rest_page(Some("2"), Some("500")).unwrap(),
@@ -146,7 +156,10 @@ fn decode_search_page_rejects_non_numeric_per_page() {
 #[test]
 fn decode_search_page_rejects_per_page_over_max_instead_of_clamping() {
     assert_rest_validation(decode_rest_page(None, Some("10001")), "per_page 10,001");
-    assert_rest_validation(decode_rest_page(Some("1"), Some("999999")), "per_page 999,999");
+    assert_rest_validation(
+        decode_rest_page(Some("1"), Some("999999")),
+        "per_page 999,999",
+    );
 }
 
 #[test]
@@ -480,12 +493,7 @@ async fn rest_search_pages_by_offset_of_page_minus_one_times_per_page() {
 fn seed_bulk(path: &std::path::Path, count: usize) {
     let svc = DoogatService::open(path).unwrap();
     for i in 0..count {
-        let id = format!(
-            "20200101{:02}{:02}{:02}",
-            i / 3600,
-            (i / 60) % 60,
-            i % 60
-        );
+        let id = format!("20200101{:02}{:02}{:02}", i / 3600, (i / 60) % 60, i % 60);
         let raw =
             format!("---\nid: {id}\ntitle: Bulk {i}\ndate: 2020-01-01\n---\nbulkterm entry {i}\n");
         svc.create_doogat_raw(&raw, "bulk seed").unwrap();
@@ -534,13 +542,19 @@ async fn rest_list_without_q_keeps_existing_page_and_per_page_clamp() {
     let uri = "/doogats?per_page=500";
     let (status, body) = get_json(&pool, uri).await;
     assert_eq!(status, StatusCode::OK, "{uri}: {body}");
-    assert_eq!(body["pagination"]["per_page"], 200, "list clamps per_page to 200");
+    assert_eq!(
+        body["pagination"]["per_page"], 200,
+        "list clamps per_page to 200"
+    );
     assert_eq!(data_array(&body, uri).len(), 3);
 
     let uri = "/doogats?per_page=0";
     let (status, body) = get_json(&pool, uri).await;
     assert_eq!(status, StatusCode::OK, "{uri}: {body}");
-    assert_eq!(body["pagination"]["per_page"], 1, "list clamps per_page to 1");
+    assert_eq!(
+        body["pagination"]["per_page"], 1,
+        "list clamps per_page to 1"
+    );
 
     let uri = "/doogats?page=0";
     let (status, body) = get_json(&pool, uri).await;

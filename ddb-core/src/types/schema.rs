@@ -83,10 +83,7 @@ impl ColumnDef {
                 return num_str.parse::<u64>().is_ok_and(|n| n <= 255);
             }
         }
-        if self.allowed_values.is_some() {
-            return true;
-        }
-        false
+        self.allowed_values.is_some()
     }
 }
 

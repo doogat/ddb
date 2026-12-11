@@ -73,7 +73,10 @@ impl DoogatService<GitRepo, Index> {
 
     /// Open with the default git and index adapters around a caller-supplied
     /// mirror. Each call opens its own repository and SQLite index.
-    fn open_with_mirror(path: &Path, nosql: Box<dyn NoSqlMirrorPort + Send + Sync>) -> Result<Self> {
+    fn open_with_mirror(
+        path: &Path,
+        nosql: Box<dyn NoSqlMirrorPort + Send + Sync>,
+    ) -> Result<Self> {
         let repo = GitRepo::open(path)?;
         let db_dir = path.join(".ddb");
         std::fs::create_dir_all(&db_dir)?;

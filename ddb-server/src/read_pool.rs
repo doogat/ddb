@@ -94,10 +94,7 @@ impl ReadPool {
             .await
     }
 
-    pub async fn search_command(
-        &self,
-        cmd: SearchCommand,
-    ) -> Result<AppOutput<AppSearchResult>> {
+    pub async fn search_command(&self, cmd: SearchCommand) -> Result<AppOutput<AppSearchResult>> {
         self.with_service(move |svc| svc.search_command(cmd)).await
     }
 

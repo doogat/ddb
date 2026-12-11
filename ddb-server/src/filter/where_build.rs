@@ -167,17 +167,13 @@ fn route_field_condition(
     conditions: &mut Vec<String>,
 ) -> Result<(), String> {
     if let Some((parent_col, target_table)) = resolve_reference_target(field, ctx) {
-        for cond in crate::relation_filter::build_forward_relation(
-            &parent_col,
-            &target_table,
-            value,
-            ctx,
-        )? {
+        for cond in
+            crate::relation_filter::build_forward_relation(&parent_col, &target_table, value, ctx)?
+        {
             conditions.push(cond);
         }
     } else if let Some((ref_type, ref_col)) = resolve_reverse_target(field, ctx) {
-        for cond in
-            crate::relation_filter::build_reverse_relation(&ref_type, &ref_col, value, ctx)?
+        for cond in crate::relation_filter::build_reverse_relation(&ref_type, &ref_col, value, ctx)?
         {
             conditions.push(cond);
         }

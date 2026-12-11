@@ -44,7 +44,8 @@ pub(crate) fn summarize_reindex_warnings(warnings: Vec<ConsistencyWarning>) -> O
         let path = match warning {
             ConsistencyWarning::UnreadableFile { path, .. } => path,
             ConsistencyWarning::MalformedYaml { path, .. } => path,
-            ConsistencyWarning::CrossZoneDuplicate { .. } | ConsistencyWarning::MissingRequired { .. } => continue,
+            ConsistencyWarning::CrossZoneDuplicate { .. }
+            | ConsistencyWarning::MissingRequired { .. } => continue,
         };
         if skip_paths.contains(&path.as_str()) {
             continue;
@@ -58,17 +59,29 @@ pub(crate) fn summarize_reindex_warnings(warnings: Vec<ConsistencyWarning>) -> O
     let message = if skip_paths.len() == 1 {
         first_description
     } else {
-        format!("{first_description} (+{} more; run `ddb reindex` for the full list)", skip_paths.len() - 1)
+        format!(
+            "{first_description} (+{} more; run `ddb reindex` for the full list)",
+            skip_paths.len() - 1
+        )
     };
-    Some(AppWarning { code: REINDEX_SKIPPED_FILES, message })
+    Some(AppWarning {
+        code: REINDEX_SKIPPED_FILES,
+        message,
+    })
 }
 
 pub(crate) fn describe_consistency_warning(w: &ConsistencyWarning) -> String {
     match w {
-        ConsistencyWarning::UnreadableFile { path, error } => format!("{path}: unreadable ({error})"),
+        ConsistencyWarning::UnreadableFile { path, error } => {
+            format!("{path}: unreadable ({error})")
+        }
         ConsistencyWarning::MalformedYaml { path, error } => format!("{path}: malformed ({error})"),
-        ConsistencyWarning::CrossZoneDuplicate { path, key } => format!("{path}: duplicate key '{key}'"),
-        ConsistencyWarning::MissingRequired { path, field, .. } => format!("{path}: missing required field '{field}'"),
+        ConsistencyWarning::CrossZoneDuplicate { path, key } => {
+            format!("{path}: duplicate key '{key}'")
+        }
+        ConsistencyWarning::MissingRequired { path, field, .. } => {
+            format!("{path}: missing required field '{field}'")
+        }
     }
 }
 

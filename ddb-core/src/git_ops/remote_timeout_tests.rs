@@ -129,7 +129,9 @@ fn assert_stall_times_out(op: Op, prefix: &'static [u8]) {
         .expect("connection still open after the call returned");
     assert_eq!(repo.head_oid().unwrap(), head_before, "HEAD moved");
     assert!(
-        repo.repo.find_reference("refs/remotes/origin/master").is_err(),
+        repo.repo
+            .find_reference("refs/remotes/origin/master")
+            .is_err(),
         "a remote-tracking ref was written by a timed-out fetch"
     );
     assert_eq!(repo.repo.state(), git2::RepositoryState::Clean);

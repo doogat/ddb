@@ -20,7 +20,10 @@ Seed body content.
     let returned_seed_id = svc
         .create_doogat_raw(&seeded_content, "seed current-second id")
         .expect("create_doogat_raw must accept an author-supplied id");
-    assert_eq!(returned_seed_id, seed_id, "author-supplied id must be stored verbatim");
+    assert_eq!(
+        returned_seed_id, seed_id,
+        "author-supplied id must be stored verbatim"
+    );
 
     // Mint via raw-create path (no explicit id).
     let raw_content = "\

@@ -43,9 +43,41 @@ fn smoke_search_type_and_tag_flags_filter_hits() {
         repo.ddb().args(["query", sql]).assert().success();
     }
     for args in [
-        ["--title", "Thai soup", "--type", "sf_recipe", "--tags", "dinner", "--set", "cuisine=thai", "--body", "sfterm soup"].as_slice(),
-        ["--title", "Lime cake", "--type", "sf_dessert", "--tags", "dinner,sweet", "--set", "cuisine=thai", "--body", "sfterm cake"].as_slice(),
-        ["--title", "Plain note", "--tags", "sweet", "--body", "sfterm note"].as_slice(),
+        [
+            "--title",
+            "Thai soup",
+            "--type",
+            "sf_recipe",
+            "--tags",
+            "dinner",
+            "--set",
+            "cuisine=thai",
+            "--body",
+            "sfterm soup",
+        ]
+        .as_slice(),
+        [
+            "--title",
+            "Lime cake",
+            "--type",
+            "sf_dessert",
+            "--tags",
+            "dinner,sweet",
+            "--set",
+            "cuisine=thai",
+            "--body",
+            "sfterm cake",
+        ]
+        .as_slice(),
+        [
+            "--title",
+            "Plain note",
+            "--tags",
+            "sweet",
+            "--body",
+            "sfterm note",
+        ]
+        .as_slice(),
     ] {
         repo.ddb().arg("create").args(args).assert().success();
     }
@@ -68,7 +100,10 @@ fn smoke_search_type_and_tag_flags_filter_hits() {
         ["Lime cake", "Plain note"]
     );
     assert_eq!(
-        hit_titles(&search_stdout(&repo, &["sfterm", "--type", "sf_dessert", "--tag", "dinner"])),
+        hit_titles(&search_stdout(
+            &repo,
+            &["sfterm", "--type", "sf_dessert", "--tag", "dinner"]
+        )),
         ["Lime cake"]
     );
 
@@ -89,7 +124,10 @@ fn seed_raw_doogats(repo: &DdbTestRepo, count: usize, term: &str) {
         )
         .expect("failed to write seed doogat");
     }
-    for args in [["add", "-A"].as_slice(), ["commit", "-q", "-m", "seed bulk doogats"].as_slice()] {
+    for args in [
+        ["add", "-A"].as_slice(),
+        ["commit", "-q", "-m", "seed bulk doogats"].as_slice(),
+    ] {
         let out = Command::new("git")
             .current_dir(repo.path())
             .args(args)
@@ -132,7 +170,9 @@ fn smoke_search_rejects_out_of_range_limit() {
             .args(["search", "anything", "--limit", limit])
             .assert()
             .failure()
-            .stderr(predicate::str::contains("limit must be between 1 and 10000"));
+            .stderr(predicate::str::contains(
+                "limit must be between 1 and 10000",
+            ));
     }
 }
 

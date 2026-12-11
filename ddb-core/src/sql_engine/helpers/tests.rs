@@ -314,7 +314,11 @@ fn strip_inline_zones_trailing_whitespace_before_delimiter_still_maps() {
     // over-skipping past ZONE so it survived to sqlparser as a parse error.)
     let sql = "CREATE TABLE t (a TEXT ZONE body          , b TEXT)";
     let (cleaned, map) = strip_inline_zones(sql).unwrap();
-    assert_eq!(map["t"].len(), 1, "trailing whitespace must not lose the ZONE");
+    assert_eq!(
+        map["t"].len(),
+        1,
+        "trailing whitespace must not lose the ZONE"
+    );
     assert_eq!(map["t"]["a"], Zone::Body);
     assert!(!cleaned.to_lowercase().contains("zone body"));
 
@@ -355,7 +359,8 @@ fn strip_inline_zones_time_zone_type_is_not_treated_as_inline_zone() {
 
     // A real inline ZONE alongside a TIME ZONE typed column still maps, and
     // the TIME ZONE token is left intact.
-    let sql2 = "CREATE TABLE t (created TIMESTAMP WITH TIME ZONE NOT NULL, descr TEXT ZONE frontmatter)";
+    let sql2 =
+        "CREATE TABLE t (created TIMESTAMP WITH TIME ZONE NOT NULL, descr TEXT ZONE frontmatter)";
     let (cleaned2, map2) = strip_inline_zones(sql2).unwrap();
     use crate::types::Zone;
     assert_eq!(map2["t"].get("descr"), Some(&Zone::Frontmatter));

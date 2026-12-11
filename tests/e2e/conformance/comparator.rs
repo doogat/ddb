@@ -280,7 +280,9 @@ fn gql_opt_string(hit: &serde_json::Value, name: &str) -> Result<Option<String>,
     match gql_field(hit, name)? {
         serde_json::Value::Null => Ok(None),
         serde_json::Value::String(s) => Ok(Some(s.clone())),
-        other => Err(format!("GraphQL hit `{name}` is not a string or null: {other}")),
+        other => Err(format!(
+            "GraphQL hit `{name}` is not a string or null: {other}"
+        )),
     }
 }
 
@@ -467,7 +469,10 @@ mod tests {
 
     #[test]
     fn anonymize_maps_ids_to_creating_step_and_masks_timestamps() {
-        let created = vec![(2, "20260101000002".to_string()), (4, "20260101000004".to_string())];
+        let created = vec![
+            (2, "20260101000002".to_string()),
+            (4, "20260101000004".to_string()),
+        ];
         let anonymized =
             anonymize_search_hits(&[note_hit(), soup_hit()], &created).expect("known ids");
         assert_eq!(anonymized[0].id, "$2");

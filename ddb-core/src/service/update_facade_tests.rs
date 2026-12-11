@@ -56,7 +56,10 @@ fn update_facade_unset_fields_clears_frontmatter_field() {
 
     // First update: set a custom frontmatter field.
     let mut fields = BTreeMap::new();
-    fields.insert("custom_key".to_string(), Value::String("custom_value".into()));
+    fields.insert(
+        "custom_key".to_string(),
+        Value::String("custom_value".into()),
+    );
 
     let after_set = svc
         .update(UpdateCommand {
@@ -139,8 +142,7 @@ fn update_empty_unset_fields_preserves_existing_frontmatter() {
 
     assert_eq!(after.value.meta.title.as_deref(), Some("Renamed"));
     assert!(
-        after.value.meta.extra.contains_key("alpha")
-            && after.value.meta.extra.contains_key("beta"),
+        after.value.meta.extra.contains_key("alpha") && after.value.meta.extra.contains_key("beta"),
         "empty unset_fields must preserve all existing frontmatter fields, got: {:?}",
         after.value.meta.extra.keys().collect::<Vec<_>>()
     );

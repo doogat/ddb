@@ -202,11 +202,14 @@ async fn resolve_search<'a>(
 }
 
 fn parse_search_types(ctx: &async_graphql::dynamic::ResolverContext) -> Option<Vec<String>> {
-    ctx.args.get("types").and_then(|v| v.list().ok()).map(|list| {
-        list.iter()
-            .filter_map(|v| v.string().ok().map(|s| s.to_string()))
-            .collect::<Vec<_>>()
-    })
+    ctx.args
+        .get("types")
+        .and_then(|v| v.list().ok())
+        .map(|list| {
+            list.iter()
+                .filter_map(|v| v.string().ok().map(|s| s.to_string()))
+                .collect::<Vec<_>>()
+        })
 }
 
 fn parse_search_tag(ctx: &async_graphql::dynamic::ResolverContext) -> Option<String> {
@@ -218,11 +221,14 @@ fn parse_search_tag(ctx: &async_graphql::dynamic::ResolverContext) -> Option<Str
 fn parse_search_where_filters(
     ctx: &async_graphql::dynamic::ResolverContext,
 ) -> Option<Vec<SearchFieldFilter>> {
-    ctx.args.get("where").and_then(|v| v.list().ok()).map(|list| {
-        list.iter()
-            .filter_map(parse_single_search_field_filter)
-            .collect::<Vec<_>>()
-    })
+    ctx.args
+        .get("where")
+        .and_then(|v| v.list().ok())
+        .map(|list| {
+            list.iter()
+                .filter_map(parse_single_search_field_filter)
+                .collect::<Vec<_>>()
+        })
 }
 
 fn parse_single_search_field_filter(
@@ -283,7 +289,12 @@ async fn fetch_search_results<'a>(
         Ok((result.hits, result.total_count))
     } else {
         let output = pool
-            .search_command(SearchCommand { query: q, page, types, tag })
+            .search_command(SearchCommand {
+                query: q,
+                page,
+                types,
+                tag,
+            })
             .await
             .map_err(to_graphql_error)?;
         forward_warnings(ctx, &output.warnings);
@@ -460,20 +471,16 @@ fn capabilities_type() -> Object {
             .description("Server version."),
         )
         .field(
-            Field::new(
-                "flags",
-                TypeRef::named_nn_list_nn(TypeRef::STRING),
-                |_| {
-                    FieldFuture::new(async move {
-                        Ok(Some(FieldValue::value(GqlValue::List(
-                            crate::capabilities::capabilities()
-                                .iter()
-                                .map(|f| GqlValue::from(f.to_string()))
-                                .collect(),
-                        ))))
-                    })
-                },
-            )
+            Field::new("flags", TypeRef::named_nn_list_nn(TypeRef::STRING), |_| {
+                FieldFuture::new(async move {
+                    Ok(Some(FieldValue::value(GqlValue::List(
+                        crate::capabilities::capabilities()
+                            .iter()
+                            .map(|f| GqlValue::from(f.to_string()))
+                            .collect(),
+                    ))))
+                })
+            })
             .description("Supported capability flag names, in stable order."),
         )
         .description("Server version and supported capability flags.")

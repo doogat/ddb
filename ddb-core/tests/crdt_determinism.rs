@@ -65,10 +65,8 @@ fn swapped_roles_converge_on_same_scalar_winner() {
     // Node B: ours=Y, theirs=X (roles swapped)
     let (b, _) = merge_frontmatter(ancestor, y, x).expect("merge B should succeed");
 
-    let title_a = title_line(&a)
-        .expect("result A must contain a title line");
-    let title_b = title_line(&b)
-        .expect("result B must contain a title line");
+    let title_a = title_line(&a).expect("result A must contain a title line");
+    let title_b = title_line(&b).expect("result B must contain a title line");
 
     assert_eq!(
         title_a, title_b,
@@ -178,10 +176,8 @@ fn empty_ancestor_swap_converges() {
     // Node B: ours=Y, theirs=X (roles swapped)
     let (b, _) = merge_frontmatter("", y, x).expect("merge B should succeed");
 
-    let title_a = title_line(&a)
-        .expect("result A must contain a title line");
-    let title_b = title_line(&b)
-        .expect("result B must contain a title line");
+    let title_a = title_line(&a).expect("result A must contain a title line");
+    let title_b = title_line(&b).expect("result B must contain a title line");
 
     assert_eq!(
         title_a, title_b,

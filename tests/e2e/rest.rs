@@ -134,11 +134,7 @@ fn rest_typed_create_populates_typed_columns() {
             "fields": { "category": "books", "priority": "1" }
         }),
     );
-    assert_eq!(
-        resp.status(),
-        201,
-        "typed create should return 201 Created"
-    );
+    assert_eq!(resp.status(), 201, "typed create should return 201 Created");
     let body: Value = resp.json().expect("invalid json");
     let id = body["data"]["id"]
         .as_str()
@@ -186,7 +182,11 @@ fn assert_item_typed_columns_roundtrip(server: &ServerGuard, id: &str) {
     let rows = select["data"]["executeSql"]["rows"]
         .as_array()
         .expect("executeSql missing rows");
-    assert_eq!(rows.len(), 1, "expected exactly one materialized row, got: {select}");
+    assert_eq!(
+        rows.len(),
+        1,
+        "expected exactly one materialized row, got: {select}"
+    );
     let row: Value = serde_json::from_str(rows[0].as_str().expect("row not a string"))
         .expect("row not valid json");
     assert_eq!(
@@ -265,7 +265,11 @@ fn rest_untyped_create_without_fields_unchanged() {
     );
     // Confirm the doogat is readable
     let resp = server.rest_get(&format!("/doogats/{id}"));
-    assert_eq!(resp.status(), 200, "untyped doogat must be readable after create");
+    assert_eq!(
+        resp.status(),
+        200,
+        "untyped doogat must be readable after create"
+    );
     let body: Value = resp.json().expect("invalid json");
     assert_eq!(body["data"]["title"], "Untyped Note");
 }

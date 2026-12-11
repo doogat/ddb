@@ -51,15 +51,65 @@ fn simple_variants_render_with_category_status_ffi_hint_and_stripped_prefix() {
     use AppErrorCategory as C;
     use FfiVariant as F;
     let cases = [
-        (DoogatError::NotFound("doc 1".into()), "NOT_FOUND", C::NotFound, 404, F::NotFound),
-        (DoogatError::Validation("bad id".into()), "VALIDATION_ERROR", C::InvalidInput, 400, F::Validation),
-        (DoogatError::Parse("bad yaml".into()), "PARSE_ERROR", C::InvalidInput, 422, F::Validation),
-        (DoogatError::InvalidPath("../x".into()), "INVALID_PATH", C::InvalidInput, 400, F::Validation),
-        (DoogatError::BadRequest("no body".into()), "BAD_REQUEST", C::InvalidInput, 400, F::Validation),
-        (DoogatError::Conflict("stale".into()), "CONFLICT", C::Conflict, 409, F::Conflict),
-        (DoogatError::SqlEngine("no such column: bogus".into()), "SQL_ERROR", C::InvalidInput, 422, F::Validation),
+        (
+            DoogatError::NotFound("doc 1".into()),
+            "NOT_FOUND",
+            C::NotFound,
+            404,
+            F::NotFound,
+        ),
+        (
+            DoogatError::Validation("bad id".into()),
+            "VALIDATION_ERROR",
+            C::InvalidInput,
+            400,
+            F::Validation,
+        ),
+        (
+            DoogatError::Parse("bad yaml".into()),
+            "PARSE_ERROR",
+            C::InvalidInput,
+            422,
+            F::Validation,
+        ),
+        (
+            DoogatError::InvalidPath("../x".into()),
+            "INVALID_PATH",
+            C::InvalidInput,
+            400,
+            F::Validation,
+        ),
+        (
+            DoogatError::BadRequest("no body".into()),
+            "BAD_REQUEST",
+            C::InvalidInput,
+            400,
+            F::Validation,
+        ),
+        (
+            DoogatError::Conflict("stale".into()),
+            "CONFLICT",
+            C::Conflict,
+            409,
+            F::Conflict,
+        ),
+        (
+            DoogatError::SqlEngine("no such column: bogus".into()),
+            "SQL_ERROR",
+            C::InvalidInput,
+            422,
+            F::Validation,
+        ),
     ];
-    let messages = ["doc 1", "bad id", "bad yaml", "../x", "no body", "stale", "no such column: bogus"];
+    let messages = [
+        "doc 1",
+        "bad id",
+        "bad yaml",
+        "../x",
+        "no body",
+        "stale",
+        "no such column: bogus",
+    ];
     for ((err, code, cat, status, ffi), msg) in cases.into_iter().zip(messages) {
         assert_rendering(err, code, cat, status, ffi, msg);
     }
@@ -93,18 +143,48 @@ fn structured_codes_render_with_category_status_and_ffi_hint() {
         (codes::SINGLETON_VIOLATION, C::Conflict, 409, F::Conflict),
         (codes::REFERENCES_VIOLATION, C::Conflict, 409, F::Conflict),
         (codes::CASCADE_CYCLE, C::Conflict, 409, F::Conflict),
-        (codes::SCHEMA_DESTRUCTIVE_BLOCKED, C::Conflict, 409, F::Conflict),
-        (codes::NOT_NULL_VIOLATION, C::InvalidInput, 422, F::Validation),
+        (
+            codes::SCHEMA_DESTRUCTIVE_BLOCKED,
+            C::Conflict,
+            409,
+            F::Conflict,
+        ),
+        (
+            codes::NOT_NULL_VIOLATION,
+            C::InvalidInput,
+            422,
+            F::Validation,
+        ),
         (codes::UNKNOWN_FIELD, C::InvalidInput, 422, F::Validation),
-        (codes::TYPE_NOT_REGISTERED, C::InvalidInput, 422, F::Validation),
-        (codes::TRANSACTION_NOT_SUPPORTED, C::InvalidInput, 422, F::Validation),
+        (
+            codes::TYPE_NOT_REGISTERED,
+            C::InvalidInput,
+            422,
+            F::Validation,
+        ),
+        (
+            codes::TRANSACTION_NOT_SUPPORTED,
+            C::InvalidInput,
+            422,
+            F::Validation,
+        ),
     ];
     for (code, cat, status, ffi) in cases {
-        assert_rendering(structured(code, "detail text"), code, cat, status, ffi, "detail text");
+        assert_rendering(
+            structured(code, "detail text"),
+            code,
+            cat,
+            status,
+            ffi,
+            "detail text",
+        );
         // No non-internal code may drop its context on the way out.
         assert_eq!(
             render(structured(code, "detail text")).details,
-            vec![("table".to_string(), super::AppErrorDetail::String("t".into()))],
+            vec![(
+                "table".to_string(),
+                super::AppErrorDetail::String("t".into())
+            )],
             "details for {code}"
         );
     }
@@ -115,7 +195,10 @@ fn non_internal_structured_rendering_keeps_details() {
     let r = render(structured(codes::SCHEMA_DESTRUCTIVE_BLOCKED, "blocked"));
     assert_eq!(
         r.details,
-        vec![("table".to_string(), super::AppErrorDetail::String("t".into()))]
+        vec![(
+            "table".to_string(),
+            super::AppErrorDetail::String("t".into())
+        )]
     );
 }
 
@@ -128,7 +211,10 @@ fn not_null_violation_rendering_keeps_field() {
 
 #[test]
 fn schema_apply_partial_renders_internal_500_redacted() {
-    let r = render(structured(codes::SCHEMA_APPLY_PARTIAL, "halted after 2 of 3"));
+    let r = render(structured(
+        codes::SCHEMA_APPLY_PARTIAL,
+        "halted after 2 of 3",
+    ));
     assert_eq!(r.code, "SCHEMA_APPLY_PARTIAL");
     assert_eq!(r.category, AppErrorCategory::Internal);
     assert_eq!(r.http_status, 500);
@@ -191,16 +277,32 @@ fn only_outer_display_prefix_is_stripped_not_matching_inner_text() {
     ];
     for (i, (ctor, prefix)) in ctors.into_iter().enumerate() {
         let payload = format!("{prefix}inner-{i}");
-        assert_eq!(render(ctor(payload.clone())).message, payload, "payload {i}");
+        assert_eq!(
+            render(ctor(payload.clone())).message,
+            payload,
+            "payload {i}"
+        );
     }
 }
 
 #[test]
 fn ffi_variant_maps_each_category() {
-    assert_eq!(FfiVariant::from(AppErrorCategory::NotFound), FfiVariant::NotFound);
-    assert_eq!(FfiVariant::from(AppErrorCategory::InvalidInput), FfiVariant::Validation);
-    assert_eq!(FfiVariant::from(AppErrorCategory::Conflict), FfiVariant::Conflict);
-    assert_eq!(FfiVariant::from(AppErrorCategory::Internal), FfiVariant::Internal);
+    assert_eq!(
+        FfiVariant::from(AppErrorCategory::NotFound),
+        FfiVariant::NotFound
+    );
+    assert_eq!(
+        FfiVariant::from(AppErrorCategory::InvalidInput),
+        FfiVariant::Validation
+    );
+    assert_eq!(
+        FfiVariant::from(AppErrorCategory::Conflict),
+        FfiVariant::Conflict
+    );
+    assert_eq!(
+        FfiVariant::from(AppErrorCategory::Internal),
+        FfiVariant::Internal
+    );
 }
 
 #[test]
@@ -430,11 +532,7 @@ fn invalid_zone_renders_invalid_input_422_validation_keeping_message_and_details
             ("zone".into(), ErrorValue::String("footer".into())),
             (
                 "allowed".into(),
-                ErrorValue::List(vec![
-                    "frontmatter".into(),
-                    "body".into(),
-                    "sections".into(),
-                ]),
+                ErrorValue::List(vec!["frontmatter".into(), "body".into(), "sections".into()]),
             ),
         ],
     };
@@ -527,7 +625,10 @@ fn rendering_is_code_driven_not_message_driven() {
             let r = render(structured(code, message));
             assert_eq!(r.category, category, "category for {code} / {message}");
             assert_eq!(r.http_status, http_status, "status for {code} / {message}");
-            assert_eq!(r.ffi_variant, ffi_variant, "ffi hint for {code} / {message}");
+            assert_eq!(
+                r.ffi_variant, ffi_variant,
+                "ffi hint for {code} / {message}"
+            );
         }
     }
     // An AppError that already carries a category keeps it: rendering reads
@@ -577,8 +678,15 @@ fn internal_rendering_logs_unredacted_message_once_and_non_internal_logs_nothing
         String::from_utf8(bytes).unwrap()
     }
 
-    let logged = capture(structured(codes::SCHEMA_APPLY_PARTIAL, "halted after 2 of 3"));
-    assert_eq!(logged.matches("ERROR").count(), 1, "one error event: {logged}");
+    let logged = capture(structured(
+        codes::SCHEMA_APPLY_PARTIAL,
+        "halted after 2 of 3",
+    ));
+    assert_eq!(
+        logged.matches("ERROR").count(),
+        1,
+        "one error event: {logged}"
+    );
     assert!(
         logged.contains("halted after 2 of 3"),
         "unredacted message logged: {logged}"

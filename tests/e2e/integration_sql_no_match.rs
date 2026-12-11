@@ -127,7 +127,9 @@ fn integration_30_f1_composite_unique_cli_rejection() {
     );
     assert!(combined.contains("UNIQUE"));
     assert!(
-        combined.contains("f1mship") || combined.contains("link_id") || combined.contains("category"),
+        combined.contains("f1mship")
+            || combined.contains("link_id")
+            || combined.contains("category"),
         "expected table/column context in error, got: {combined}"
     );
 }

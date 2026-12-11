@@ -439,7 +439,10 @@ fn update_structured_unsets_key_and_sets_field_keeping_other_frontmatter() {
         .expect("update_structured must succeed");
 
     assert_eq!(rec.id, created.id, "the update must report the same id");
-    assert_eq!(rec.path, created.path, "the update must not move the doogat");
+    assert_eq!(
+        rec.path, created.path,
+        "the update must not move the doogat"
+    );
     for warning in &rec.warnings {
         assert!(
             !warning.code.is_empty() && !warning.message.is_empty(),
@@ -668,10 +671,7 @@ fn update_structured_rejects_a_key_both_set_and_unset_without_writing() {
     let err = driver
         .update_structured(
             created.id.clone(),
-            fields_only_update(
-                vec![field("theme_hint", "new")],
-                vec!["theme_hint".into()],
-            ),
+            fields_only_update(vec![field("theme_hint", "new")], vec!["theme_hint".into()]),
         )
         .expect_err("setting and unsetting the same key must be rejected");
 

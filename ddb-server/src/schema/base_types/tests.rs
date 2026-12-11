@@ -591,8 +591,14 @@ fn decode_json_fields_object_keeps_native_variants_and_marks_null_as_none() {
         ("n", gql_num(42.25)),
         ("i", gql_num(7.0)),
         ("b", GqlValue::Boolean(false)),
-        ("l", GqlValue::List(vec![gql_str("a"), gql_num(2.0), GqlValue::Boolean(true)])),
-        ("m", GqlValue::Object(gql_map(vec![("inner", gql_num(-1.5))]))),
+        (
+            "l",
+            GqlValue::List(vec![gql_str("a"), gql_num(2.0), GqlValue::Boolean(true)]),
+        ),
+        (
+            "m",
+            GqlValue::Object(gql_map(vec![("inner", gql_num(-1.5))])),
+        ),
         ("gone", GqlValue::Null),
     ]);
     let decoded = decode_json_fields_object(&input).expect("plain JSON values must decode");
@@ -614,7 +620,9 @@ fn decode_json_fields_object_keeps_native_variants_and_marks_null_as_none() {
         (
             "m",
             Some(Value::Map(
-                [("inner".to_string(), Value::Number(-1.5))].into_iter().collect(),
+                [("inner".to_string(), Value::Number(-1.5))]
+                    .into_iter()
+                    .collect(),
             )),
         ),
         ("gone", None),
@@ -636,7 +644,10 @@ fn decode_json_fields_object_keeps_empty_values_present() {
         ("empty_m", GqlValue::Object(IndexMap::new())),
     ]);
     let decoded = decode_json_fields_object(&input).expect("empty values must decode");
-    assert_eq!(decoded.get("empty_s"), Some(&Some(Value::String(String::new()))));
+    assert_eq!(
+        decoded.get("empty_s"),
+        Some(&Some(Value::String(String::new())))
+    );
     assert_eq!(decoded.get("empty_l"), Some(&Some(Value::List(vec![]))));
     assert_eq!(
         decoded.get("empty_m"),
@@ -685,7 +696,10 @@ fn decode_json_fields_object_rejects_null_inside_nested_object() {
 fn decode_json_fields_object_rejects_null_deep_inside_list_of_objects() {
     let input = gql_map(vec![(
         "l",
-        GqlValue::List(vec![GqlValue::Object(gql_map(vec![("bad", GqlValue::Null)]))]),
+        GqlValue::List(vec![GqlValue::Object(gql_map(vec![(
+            "bad",
+            GqlValue::Null,
+        )]))]),
     )]);
     let err = decode_json_fields_object(&input)
         .expect_err("a null nested at any depth below the top level must be rejected");

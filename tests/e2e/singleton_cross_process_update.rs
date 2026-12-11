@@ -30,8 +30,12 @@ fn two_concurrent_ddb_update_retype_into_singleton_converge_on_one_row() {
     let child1 = update_child(&repo, &id_a, "dark");
     let child2 = update_child(&repo, &id_b, "light");
 
-    let out1 = child1.wait_with_output().expect("failed to wait on process 1");
-    let out2 = child2.wait_with_output().expect("failed to wait on process 2");
+    let out1 = child1
+        .wait_with_output()
+        .expect("failed to wait on process 1");
+    let out2 = child2
+        .wait_with_output()
+        .expect("failed to wait on process 2");
     let outputs = [&out1, &out2];
 
     // Exactly one winner, one loser.

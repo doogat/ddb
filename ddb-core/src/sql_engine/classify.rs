@@ -86,7 +86,9 @@ mod tests {
 
     #[test]
     fn dml_does_not_require_reload() {
-        assert!(!requires_schema_reload("INSERT INTO book (id) VALUES ('1')"));
+        assert!(!requires_schema_reload(
+            "INSERT INTO book (id) VALUES ('1')"
+        ));
         assert!(!requires_schema_reload(
             "UPDATE book SET title = 'x' WHERE id = '1'"
         ));

@@ -8,9 +8,9 @@ use std::collections::BTreeMap;
 
 use crate::actor::ActorHandle;
 use crate::read_pool::ReadPool;
+use ddb_core::app_contract::{PageRequest, SearchCommand};
 use ddb_core::error::DoogatError;
 use ddb_core::service::SORTABLE_COLUMNS;
-use ddb_core::app_contract::{PageRequest, SearchCommand};
 use ddb_core::types::{ConflictAction, ListFilter, ParsedDoogat, Value as DdbValue};
 
 // ── Query / body types ───────────────────────────────────────────
@@ -419,7 +419,12 @@ async fn handle_search(
     let warnings = warnings_to_json(output.warnings);
     Ok(Json(
         serde_json::to_value(SearchResponse {
-            data: output.value.items.into_iter().map(SearchHit::from).collect(),
+            data: output
+                .value
+                .items
+                .into_iter()
+                .map(SearchHit::from)
+                .collect(),
             total_count: output.value.total,
             warnings,
         })
@@ -492,8 +497,9 @@ async fn create_doogat(
     Json(body): Json<CreateBody>,
 ) -> Result<(StatusCode, Json<SingleResponse>), (StatusCode, Json<ErrorBody>)> {
     let raw = match body.fields {
-        Some(v) => json_value_to_fields_input(v)
-            .map_err(|msg| rest_error(DoogatError::Validation(msg)))?,
+        Some(v) => {
+            json_value_to_fields_input(v).map_err(|msg| rest_error(DoogatError::Validation(msg)))?
+        }
         None => BTreeMap::new(),
     };
     let fields = ddb_core::app_contract::normalize_create_fields(raw);
@@ -521,15 +527,14 @@ async fn update_doogat(
     Json(body): Json<UpdateBody>,
 ) -> Result<Json<SingleResponse>, (StatusCode, Json<ErrorBody>)> {
     let raw = match body.fields {
-        Some(v) => json_value_to_fields_input(v)
-            .map_err(|msg| rest_error(DoogatError::Validation(msg)))?,
+        Some(v) => {
+            json_value_to_fields_input(v).map_err(|msg| rest_error(DoogatError::Validation(msg)))?
+        }
         None => BTreeMap::new(),
     };
-    let (fields, unset_fields) = ddb_core::app_contract::normalize_update_fields(
-        raw,
-        body.unset_fields.unwrap_or_default(),
-    )
-    .map_err(rest_error)?;
+    let (fields, unset_fields) =
+        ddb_core::app_contract::normalize_update_fields(raw, body.unset_fields.unwrap_or_default())
+            .map_err(rest_error)?;
     let output = actor
         .update_doogat(crate::actor::UpdateDoogatParams {
             id,
@@ -543,7 +548,10 @@ async fn update_doogat(
         .await
         .map_err(rest_error)?;
     let warnings = warnings_to_json(output.warnings);
-    Ok(Json(SingleResponse::new(doogat_to_json(&output.value), warnings)))
+    Ok(Json(SingleResponse::new(
+        doogat_to_json(&output.value),
+        warnings,
+    )))
 }
 
 async fn delete_doogat(
@@ -668,8 +676,15 @@ mod tests {
 
     use serde_json::json;
 
-    fn assert_fields_decode(raw: &BTreeMap<String, Option<DdbValue>>, expected: &[(&str, DdbValue)]) {
-        assert_eq!(raw.len(), expected.len(), "no key may be dropped, got {raw:?}");
+    fn assert_fields_decode(
+        raw: &BTreeMap<String, Option<DdbValue>>,
+        expected: &[(&str, DdbValue)],
+    ) {
+        assert_eq!(
+            raw.len(),
+            expected.len(),
+            "no key may be dropped, got {raw:?}"
+        );
         for (key, want) in expected {
             assert_eq!(
                 raw.get(*key),
@@ -768,7 +783,10 @@ mod tests {
             &[
                 ("tenth", DdbValue::Number(0.1)),
                 ("huge", DdbValue::Number(1e300)),
-                ("big_int", DdbValue::Number(9_007_199_254_740_993_u64 as f64)),
+                (
+                    "big_int",
+                    DdbValue::Number(9_007_199_254_740_993_u64 as f64),
+                ),
             ],
         );
     }
@@ -840,7 +858,10 @@ mod tests {
             ("null in object", json!({"m": {"inner": null}})),
             ("null in list inside list", json!({"l": [[1, null]]})),
             ("null in object inside list", json!({"l": [{"k": null}]})),
-            ("null in object inside object", json!({"m": {"a": {"b": null}}})),
+            (
+                "null in object inside object",
+                json!({"m": {"a": {"b": null}}}),
+            ),
             ("null in list inside object", json!({"m": {"l": [null]}})),
             ("null in list three lists deep", json!({"l": [[[null]]]})),
         ] {
@@ -897,8 +918,8 @@ mod tests {
         assert_eq!(body.fields, Some(json!({"theme": "dark", "legacy": null})));
         assert_eq!(body.unset_fields, Some(vec!["old".to_string()]));
 
-        let body: UpdateBody = serde_json::from_value(json!({"fields": null}))
-            .expect("fields: null must deserialize");
+        let body: UpdateBody =
+            serde_json::from_value(json!({"fields": null})).expect("fields: null must deserialize");
         assert_eq!(body.fields, None, "fields: null means no fields");
         assert_eq!(body.unset_fields, None);
 

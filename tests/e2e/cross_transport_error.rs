@@ -71,9 +71,9 @@ fn delete_unknown_id_reports_not_found_on_both_transports() {
         rest_status_and_code(server.rest_delete(&format!("/doogats/{MISSING_ID}")));
     assert_eq!(rest_status, 404, "REST delete of unknown id should be 404");
 
-    let gql_code = graphql_error_code(
-        &server.graphql(&format!("mutation {{ deleteDoogat(id: \"{MISSING_ID}\") }}")),
-    );
+    let gql_code = graphql_error_code(&server.graphql(&format!(
+        "mutation {{ deleteDoogat(id: \"{MISSING_ID}\") }}"
+    )));
 
     assert_eq!(rest_code, "NOT_FOUND", "REST should report NOT_FOUND");
     assert_eq!(gql_code, "NOT_FOUND", "GraphQL should report NOT_FOUND");

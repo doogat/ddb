@@ -9049,10 +9049,7 @@ fn inline_zone_on_enum_preserves_allowed_values() {
     let schema = engine.load_schema("inline_enum").unwrap();
     let status = schema.columns.iter().find(|c| c.name == "status").unwrap();
     assert_eq!(status.zone, Some(Zone::Frontmatter));
-    assert_eq!(
-        status.allowed_values,
-        Some(vec!["a".into(), "b".into()])
-    );
+    assert_eq!(status.allowed_values, Some(vec!["a".into(), "b".into()]));
 }
 
 #[test]
@@ -9140,7 +9137,8 @@ fn inline_zone_time_zone_typed_column_does_not_false_positive() {
     // `invalid zone: not` error from the inline-ZONE pre-parser. (It may still
     // fail for an unrelated reason if the type is unsupported, but never with a
     // false-positive zone error.)
-    let result = engine.execute("CREATE TABLE inline_tz (created TIMESTAMP WITH TIME ZONE NOT NULL)");
+    let result =
+        engine.execute("CREATE TABLE inline_tz (created TIMESTAMP WITH TIME ZONE NOT NULL)");
     if let Err(e) = result {
         let msg = format!("{e}");
         assert!(
@@ -9158,7 +9156,10 @@ fn inline_zone_malformed_create_errors_without_panic() {
     // Malformed SQL (unterminated quoted identifier) must surface a normal
     // error, never a panic, from the inline-ZONE pre-parser.
     let result = engine.execute("CREATE TABLE inline_bad (\"unterminated TEXT)");
-    assert!(result.is_err(), "malformed CREATE TABLE must error, not panic");
+    assert!(
+        result.is_err(),
+        "malformed CREATE TABLE must error, not panic"
+    );
 }
 
 #[test]

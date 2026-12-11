@@ -33,7 +33,9 @@ impl SchemaDoc {
         let types_seq = root
             .get("types")
             .and_then(|v| v.as_sequence())
-            .ok_or_else(|| DoogatError::SqlEngine("desired schema missing `types:` sequence".into()))?;
+            .ok_or_else(|| {
+                DoogatError::SqlEngine("desired schema missing `types:` sequence".into())
+            })?;
 
         let mut types = Vec::with_capacity(types_seq.len());
         let mut renames = Vec::new();
@@ -153,8 +155,12 @@ fn validate_zone_tokens(columns: Option<&serde_yaml::Value>, table: &str) -> Res
         return Ok(());
     };
     for col in seq {
-        let Some(map) = col.as_mapping() else { continue };
-        let Some(zone) = map.get("zone") else { continue };
+        let Some(map) = col.as_mapping() else {
+            continue;
+        };
+        let Some(zone) = map.get("zone") else {
+            continue;
+        };
         if !matches!(
             zone.as_str(),
             Some("frontmatter") | Some("body") | Some("reference")
@@ -934,8 +940,7 @@ types:
         data_type: BOOLEAN
         default_value: "TRUE"
 "#;
-        let doc =
-            SchemaDoc::from_yaml(yaml).expect("legitimate default values must keep parsing");
+        let doc = SchemaDoc::from_yaml(yaml).expect("legitimate default values must keep parsing");
         let cols = &doc.types[0].columns;
         assert_eq!(cols[0].default_value, Some("'active'".to_string()));
         assert_eq!(cols[1].default_value, Some("0".to_string()));
@@ -1120,8 +1125,7 @@ types:
         data_type: TEXT
     unique_together: [[status, owner]]
 "#;
-        let doc =
-            SchemaDoc::from_yaml(yaml).expect("legitimate unique_together must keep parsing");
+        let doc = SchemaDoc::from_yaml(yaml).expect("legitimate unique_together must keep parsing");
         assert_eq!(
             doc.types[0].unique_together,
             Some(vec![vec!["status".to_string(), "owner".to_string()]])

@@ -49,7 +49,11 @@ fn identifiers(sdl: &str) -> BTreeSet<String> {
 
 fn sdl_stdout(repo: &DdbTestRepo) -> String {
     let out = repo.ddb().args(["schema", "sdl"]).output().unwrap();
-    assert!(out.status.success(), "schema sdl failed: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "schema sdl failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     String::from_utf8(out.stdout).unwrap()
 }
 
@@ -60,13 +64,22 @@ fn sdl_prints_every_typedef_to_stdout_without_a_server() {
     let sdl = sdl_stdout(&repo);
 
     assert!(sdl.contains("type Query"), "missing root Query:\n{sdl}");
-    assert!(sdl.contains("type Mutation"), "missing root Mutation:\n{sdl}");
+    assert!(
+        sdl.contains("type Mutation"),
+        "missing root Mutation:\n{sdl}"
+    );
     let ids = identifiers(&sdl);
     assert!(ids.contains("valvelabel"), "missing valvelabel:\n{sdl}");
     assert!(ids.contains("pumpcount"), "missing pumpcount:\n{sdl}");
-    assert!(!ids.contains("valvelabelx"), "near-miss field leaked:\n{sdl}");
+    assert!(
+        !ids.contains("valvelabelx"),
+        "near-miss field leaked:\n{sdl}"
+    );
     let lower = sdl.to_lowercase();
-    assert!(lower.contains("clisdlvalve") && lower.contains("clisdlpump"), "missing types:\n{sdl}");
+    assert!(
+        lower.contains("clisdlvalve") && lower.contains("clisdlpump"),
+        "missing types:\n{sdl}"
+    );
 }
 
 #[test]
@@ -81,7 +94,11 @@ fn sdl_out_writes_same_content_and_keeps_it_off_stdout() {
         .args(["schema", "sdl", "--out", out_path.to_str().unwrap()])
         .output()
         .unwrap();
-    assert!(out.status.success(), "schema sdl --out failed: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "schema sdl --out failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 
     let written = std::fs::read_to_string(&out_path).expect("--out must create the file");
     assert_eq!(
@@ -90,8 +107,14 @@ fn sdl_out_writes_same_content_and_keeps_it_off_stdout() {
         "--out content must equal the stdout SDL"
     );
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(!stdout.contains("type Query"), "--out must not duplicate SDL on stdout:\n{stdout}");
-    assert!(!stdout.contains("valvelabel"), "--out must not duplicate SDL on stdout:\n{stdout}");
+    assert!(
+        !stdout.contains("type Query"),
+        "--out must not duplicate SDL on stdout:\n{stdout}"
+    );
+    assert!(
+        !stdout.contains("valvelabel"),
+        "--out must not duplicate SDL on stdout:\n{stdout}"
+    );
 }
 
 #[test]
@@ -100,10 +123,16 @@ fn sdl_on_repo_without_typedefs_prints_base_sdl() {
     let sdl = sdl_stdout(&repo);
 
     assert!(sdl.contains("type Query"), "missing root Query:\n{sdl}");
-    assert!(sdl.contains("type Mutation"), "missing root Mutation:\n{sdl}");
+    assert!(
+        sdl.contains("type Mutation"),
+        "missing root Mutation:\n{sdl}"
+    );
     let ids = identifiers(&sdl);
     for token in ["valvelabel", "pumpcount", "valvelabelx"] {
-        assert!(!ids.contains(token), "empty repo SDL exposes `{token}`:\n{sdl}");
+        assert!(
+            !ids.contains(token),
+            "empty repo SDL exposes `{token}`:\n{sdl}"
+        );
     }
 }
 
@@ -119,10 +148,17 @@ fn sdl_reads_the_repo_flag_not_the_cwd() {
         .args(["schema", "sdl"])
         .output()
         .unwrap();
-    assert!(out.status.success(), "schema sdl failed: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "schema sdl failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let ids = identifiers(&String::from_utf8_lossy(&out.stdout));
     assert!(ids.contains("valvelabel"), "SDL must come from --repo A");
-    assert!(!ids.contains("valvelabelx"), "SDL must not come from cwd repo B");
+    assert!(
+        !ids.contains("valvelabelx"),
+        "SDL must not come from cwd repo B"
+    );
 
     let b_ids = identifiers(&sdl_stdout(&b));
     assert!(b_ids.contains("valvelabelx") && !b_ids.contains("valvelabel"));

@@ -34,8 +34,8 @@ fn ffi_create_warning(
     title: Option<&str>,
     doogat_type: &str,
 ) -> (String, String) {
-    let driver =
-        DoogatDriver::new(repo.path().display().to_string()).expect("FFI driver must open the repo");
+    let driver = DoogatDriver::new(repo.path().display().to_string())
+        .expect("FFI driver must open the repo");
     let result = driver
         .create_structured(
             title.map(str::to_string),

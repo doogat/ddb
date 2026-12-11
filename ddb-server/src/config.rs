@@ -94,7 +94,10 @@ impl ServerConfig {
     /// applying defaults and the 60s interval floor.
     fn maintenance_fields(section: Option<&MaintenanceSection>) -> (bool, u64) {
         let enabled = section.and_then(|m| m.enabled).unwrap_or(true);
-        let interval_secs = section.and_then(|m| m.interval_secs).unwrap_or(3600).max(60);
+        let interval_secs = section
+            .and_then(|m| m.interval_secs)
+            .unwrap_or(3600)
+            .max(60);
         (enabled, interval_secs)
     }
 
@@ -172,13 +175,17 @@ mod tests {
 
     #[test]
     fn remote_timeout_secs_parses_configured_value() {
-        let section = RemoteSection { timeout_secs: Some(90) };
+        let section = RemoteSection {
+            timeout_secs: Some(90),
+        };
         assert_eq!(ServerConfig::remote_timeout_secs(Some(&section)), 90);
     }
 
     #[test]
     fn remote_timeout_secs_floors_zero_at_one() {
-        let section = RemoteSection { timeout_secs: Some(0) };
+        let section = RemoteSection {
+            timeout_secs: Some(0),
+        };
         assert_eq!(ServerConfig::remote_timeout_secs(Some(&section)), 1);
     }
 }

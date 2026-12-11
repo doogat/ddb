@@ -292,11 +292,7 @@ fn ext_err(err: &Error, key: &str) -> Value {
     exts.get(key).cloned().unwrap_or(Value::Null)
 }
 
-fn assert_app_err_matches_legacy(
-    legacy: DoogatError,
-    for_app: DoogatError,
-    expected_code: &str,
-) {
+fn assert_app_err_matches_legacy(legacy: DoogatError, for_app: DoogatError, expected_code: &str) {
     let legacy_msg = to_graphql_error(legacy).message;
     let err = to_graphql_error_from_app(AppError::from(for_app));
     assert_eq!(err.message, legacy_msg);
@@ -545,7 +541,10 @@ fn only_code_extensions(code: &str) -> async_graphql::ErrorExtensionValues {
 #[test]
 fn legacy_graphql_error_on_internal_structured_code_exposes_only_code() {
     for &code in INTERNAL_POLICY_CODES {
-        for fixture in [alarming_structured(code), structured_with_benign_context(code)] {
+        for fixture in [
+            alarming_structured(code),
+            structured_with_benign_context(code),
+        ] {
             let err = to_graphql_error(fixture);
             assert_eq!(err.message, "internal error", "{code}: message");
             assert_eq!(
@@ -560,7 +559,10 @@ fn legacy_graphql_error_on_internal_structured_code_exposes_only_code() {
 #[test]
 fn legacy_graphql_error_on_unregistered_structured_code_exposes_only_code() {
     for code in ["NOT_A_CODE", "SCHEMA_APPLY_PENDING", "UNREGISTERED_CODE"] {
-        for fixture in [alarming_structured(code), structured_with_benign_context(code)] {
+        for fixture in [
+            alarming_structured(code),
+            structured_with_benign_context(code),
+        ] {
             let err = to_graphql_error(fixture);
             assert_eq!(err.message, "internal error", "{code}: message");
             assert!(!err.message.contains("secret"), "{code}: path leak");
@@ -616,7 +618,10 @@ fn legacy_server_error_redacts_internal_structured_code_like_graphql_error() {
 fn legacy_graphql_error_exposes_field_hint_only_where_the_policy_has_one() {
     for (err, expected_field) in [
         (DoogatError::not_null_violation("link", "url"), Some("url")),
-        (DoogatError::not_null_violation("post", "slug"), Some("slug")),
+        (
+            DoogatError::not_null_violation("post", "slug"),
+            Some("slug"),
+        ),
         (
             DoogatError::unique_violation("post", ["slug"], ["x"]),
             Some("slug"),

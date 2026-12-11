@@ -18,7 +18,10 @@ use super::NullColsPerRow;
 type ExtractedInsertRows = (Vec<Vec<String>>, NullColsPerRow);
 
 impl<'a> SqlEngine<'a> {
-    pub(in crate::sql_engine) fn handle_insert(&mut self, ins: &sqlparser::ast::Insert) -> Result<SqlResult> {
+    pub(in crate::sql_engine) fn handle_insert(
+        &mut self,
+        ins: &sqlparser::ast::Insert,
+    ) -> Result<SqlResult> {
         self.reject_insert_variants(ins)?;
         let on_conflict_ignore = self.parse_on_conflict(ins)?;
 

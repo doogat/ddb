@@ -44,9 +44,8 @@ fn integration_51_a_singleton_graphql_flow() {
         "singleton with no row should return null: {empty_query}"
     );
 
-    let update_before_row = server.graphql(
-        r#"mutation { update_ig_app_config(input: {theme: "dark"}) { id theme } }"#,
-    );
+    let update_before_row =
+        server.graphql(r#"mutation { update_ig_app_config(input: {theme: "dark"}) { id theme } }"#);
     assert!(
         update_before_row.get("errors").is_some(),
         "update on an empty singleton should error: {update_before_row}"
@@ -57,9 +56,8 @@ fn integration_51_a_singleton_graphql_flow() {
         "unexpected extensions.code: {update_before_row}"
     );
 
-    let first_upsert = server.graphql(
-        r#"mutation { upsert_ig_app_config(input: {theme: "dark"}) { id created } }"#,
-    );
+    let first_upsert = server
+        .graphql(r#"mutation { upsert_ig_app_config(input: {theme: "dark"}) { id created } }"#);
     assert!(
         first_upsert.get("errors").is_none(),
         "first upsert should succeed: {first_upsert}"
@@ -86,9 +84,8 @@ fn integration_51_a_singleton_graphql_flow() {
         "unexpected theme after first upsert: {after_first_upsert}"
     );
 
-    let second_upsert = server.graphql(
-        r#"mutation { upsert_ig_app_config(input: {theme: "light"}) { id created } }"#,
-    );
+    let second_upsert = server
+        .graphql(r#"mutation { upsert_ig_app_config(input: {theme: "light"}) { id created } }"#);
     assert!(
         second_upsert.get("errors").is_none(),
         "second upsert should succeed: {second_upsert}"
@@ -104,9 +101,8 @@ fn integration_51_a_singleton_graphql_flow() {
         "second upsert should reuse the same row id: {second_upsert}"
     );
 
-    let update = server.graphql(
-        r#"mutation { update_ig_app_config(input: {theme: "auto"}) { id theme } }"#,
-    );
+    let update =
+        server.graphql(r#"mutation { update_ig_app_config(input: {theme: "auto"}) { id theme } }"#);
     assert!(update.get("errors").is_none(), "update failed: {update}");
     assert_eq!(
         update["data"]["update_ig_app_config"]["id"].as_str(),

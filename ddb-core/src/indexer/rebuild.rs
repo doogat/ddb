@@ -205,7 +205,11 @@ impl Index {
         repo: &impl DoogatSource,
         paths: &[String],
         strict: bool,
-    ) -> Result<(usize, Vec<ParsedDoogat>, Vec<crate::types::ConsistencyWarning>)> {
+    ) -> Result<(
+        usize,
+        Vec<ParsedDoogat>,
+        Vec<crate::types::ConsistencyWarning>,
+    )> {
         if paths.len() > 1 {
             let contents = repo.read_files_batch(paths)?;
             let mut parsed = Vec::with_capacity(contents.len());

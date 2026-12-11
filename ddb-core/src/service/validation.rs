@@ -308,8 +308,12 @@ impl<G: GitBackend, I: IndexPort> DoogatService<G, I> {
         if schema.unique_together.is_none() {
             return Ok(());
         }
-        let effective_fields =
-            self.merge_row_snapshot_for_unique_check(current_id, type_name, merged_fields, schemas)?;
+        let effective_fields = self.merge_row_snapshot_for_unique_check(
+            current_id,
+            type_name,
+            merged_fields,
+            schemas,
+        )?;
         self.check_effective_unique_fields(current_id, type_name, schema, &effective_fields)
     }
 
@@ -357,12 +361,12 @@ impl<G: GitBackend, I: IndexPort> DoogatService<G, I> {
         // injectable query. Hyphens are accepted alongside alphanumerics and
         // '_' so a hyphenated unique_together column isn't silently dropped
         // from enforcement.
-        let identifiers_safe = missing
-            .iter()
-            .all(|c| c.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-'))
-            && type_name
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+        let identifiers_safe = missing.iter().all(|c| {
+            c.chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-')
+        }) && type_name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
         if !identifiers_safe {
             return Ok(effective);
         }

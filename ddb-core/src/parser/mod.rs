@@ -10,11 +10,11 @@ mod yaml_bridge;
 mod zones;
 
 pub use links::{
-    extract_bare_urls, extract_embeds, extract_inline_fields, extract_links, extract_markdown_links,
-    extract_wikilinks, rewrite_links, rewrite_wikilinks,
+    extract_bare_urls, extract_embeds, extract_inline_fields, extract_links,
+    extract_markdown_links, extract_wikilinks, rewrite_links, rewrite_wikilinks,
 };
-pub(crate) use yaml_bridge::{from_serde_yaml, yaml_quote};
 use yaml_bridge::{fence_regex, inline_code_regex, serialize_yaml_value, to_serde_yaml};
+pub(crate) use yaml_bridge::{from_serde_yaml, yaml_quote};
 pub(crate) use zones::has_frontmatter;
 pub use zones::{parse_frontmatter, split_zones};
 #[cfg(test)]

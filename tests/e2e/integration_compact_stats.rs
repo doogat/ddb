@@ -12,7 +12,13 @@ fn integration_33_compact_byte_stats_report() {
     let out = setup
         .node1
         .ddb()
-        .args(["create", "--title", "Stale shared", "--body", "original content"])
+        .args([
+            "create",
+            "--title",
+            "Stale shared",
+            "--body",
+            "original content",
+        ])
         .output()
         .unwrap();
     let id = String::from_utf8_lossy(&out.stdout).trim().to_string();

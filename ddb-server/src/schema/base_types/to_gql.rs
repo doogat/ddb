@@ -50,7 +50,10 @@ fn gql_to_value_strict(v: &GqlValue, path: &str) -> Result<Value, String> {
         GqlValue::Object(map) => Value::Map(
             map.iter()
                 .map(|(k, item)| {
-                    Ok((k.to_string(), gql_to_value_strict(item, &format!("{path}.{k}"))?))
+                    Ok((
+                        k.to_string(),
+                        gql_to_value_strict(item, &format!("{path}.{k}"))?,
+                    ))
                 })
                 .collect::<Result<_, String>>()?,
         ),

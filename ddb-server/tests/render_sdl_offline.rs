@@ -118,8 +118,14 @@ fn assert_valid_sdl(sdl: &str) {
     if let Err(e) = async_graphql::parser::parse_schema(sdl) {
         panic!("render_sdl must return parseable SDL: {e}\n{sdl}");
     }
-    assert!(sdl.contains("type Query"), "SDL must define root Query:\n{sdl}");
-    assert!(sdl.contains("type Mutation"), "SDL must define root Mutation:\n{sdl}");
+    assert!(
+        sdl.contains("type Query"),
+        "SDL must define root Query:\n{sdl}"
+    );
+    assert!(
+        sdl.contains("type Mutation"),
+        "SDL must define root Mutation:\n{sdl}"
+    );
 }
 
 /// Every working-tree file and its bytes, outside `.git/` and the derived
@@ -157,7 +163,11 @@ fn head(dir: &Path) -> String {
 #[cfg(unix)]
 fn open_socket_fds() -> usize {
     use std::os::unix::fs::FileTypeExt;
-    let fd_dir = if cfg!(target_os = "linux") { "/proc/self/fd" } else { "/dev/fd" };
+    let fd_dir = if cfg!(target_os = "linux") {
+        "/proc/self/fd"
+    } else {
+        "/dev/fd"
+    };
     std::fs::read_dir(fd_dir)
         .expect("list process fds")
         .filter_map(|e| e.ok())
@@ -184,7 +194,11 @@ async fn render_sdl_matches_live_server_schema_for_all_typedefs() {
         files_before,
         "render_sdl must not write into the repo"
     );
-    assert_eq!(head(tmp.path()), head_before, "render_sdl must not move HEAD");
+    assert_eq!(
+        head(tmp.path()),
+        head_before,
+        "render_sdl must not move HEAD"
+    );
 
     assert_valid_sdl(&sdl);
     let ids = identifiers(&sdl);
@@ -197,24 +211,46 @@ async fn render_sdl_matches_live_server_schema_for_all_typedefs() {
         "notestatus",
         "noteowner",
     ] {
-        assert!(ids.contains(field), "SDL must expose field `{field}`:\n{sdl}");
+        assert!(
+            ids.contains(field),
+            "SDL must expose field `{field}`:\n{sdl}"
+        );
     }
     let lower = sdl.to_lowercase();
     for ty in ["sdlwidget", "sdlgadget"] {
         assert!(lower.contains(ty), "SDL must expose type `{ty}`:\n{sdl}");
     }
-    assert!(ids.contains("FieldNote"), "SDL must expose hyphenated type `field-note`:\n{sdl}");
+    assert!(
+        ids.contains("FieldNote"),
+        "SDL must expose hyphenated type `field-note`:\n{sdl}"
+    );
 
     // Column data types survive: BOOLEAN and REAL keep their GraphQL scalars.
-    assert!(sdl.contains("gadgetactive: Boolean"), "BOOLEAN column must map to Boolean:\n{sdl}");
-    assert!(sdl.contains("gadgetweight: Float"), "REAL column must map to Float:\n{sdl}");
+    assert!(
+        sdl.contains("gadgetactive: Boolean"),
+        "BOOLEAN column must map to Boolean:\n{sdl}"
+    );
+    assert!(
+        sdl.contains("gadgetweight: Float"),
+        "REAL column must map to Float:\n{sdl}"
+    );
     // The singleton flag survives: only singletons get `update_<name>`.
-    assert!(sdl.contains("update_field_note("), "singleton type must get update_field_note:\n{sdl}");
+    assert!(
+        sdl.contains("update_field_note("),
+        "singleton type must get update_field_note:\n{sdl}"
+    );
     // The `references:` target survives: only reference columns get `<col>_id`.
-    assert!(ids.contains("noteowner_id"), "reference column must get raw noteowner_id:\n{sdl}");
+    assert!(
+        ids.contains("noteowner_id"),
+        "reference column must get raw noteowner_id:\n{sdl}"
+    );
 
     // Same constructor as the live server: byte-identical SDL.
-    assert_eq!(sdl, live_sdl(tmp.path()).await, "offline SDL must equal the live server's SDL");
+    assert_eq!(
+        sdl,
+        live_sdl(tmp.path()).await,
+        "offline SDL must equal the live server's SDL"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -228,10 +264,22 @@ async fn render_sdl_reads_the_repo_it_is_given() {
     let sdl_b = render(b.path()).await.expect("render repo B");
     let (ids_a, ids_b) = (identifiers(&sdl_a), identifiers(&sdl_b));
 
-    assert!(ids_a.contains("cogtooth"), "repo A SDL must expose cogtooth:\n{sdl_a}");
-    assert!(!ids_a.contains("cogtoothpitch"), "repo A SDL must not expose B's field:\n{sdl_a}");
-    assert!(ids_b.contains("cogtoothpitch"), "repo B SDL must expose cogtoothpitch:\n{sdl_b}");
-    assert!(!ids_b.contains("cogtooth"), "repo B SDL must not expose A's field:\n{sdl_b}");
+    assert!(
+        ids_a.contains("cogtooth"),
+        "repo A SDL must expose cogtooth:\n{sdl_a}"
+    );
+    assert!(
+        !ids_a.contains("cogtoothpitch"),
+        "repo A SDL must not expose B's field:\n{sdl_a}"
+    );
+    assert!(
+        ids_b.contains("cogtoothpitch"),
+        "repo B SDL must expose cogtoothpitch:\n{sdl_b}"
+    );
+    assert!(
+        !ids_b.contains("cogtooth"),
+        "repo B SDL must not expose A's field:\n{sdl_b}"
+    );
     assert_ne!(sdl_a, sdl_b, "different typedefs must render different SDL");
 }
 
@@ -241,7 +289,10 @@ async fn render_sdl_reflects_schema_changes_on_the_same_repo() {
     init_repo(tmp.path(), Some(COG_YAML));
 
     let first = render(tmp.path()).await.expect("first render");
-    assert!(!identifiers(&first).contains("cogrim"), "cogrim is not in the schema yet:\n{first}");
+    assert!(
+        !identifiers(&first).contains("cogrim"),
+        "cogrim is not in the schema yet:\n{first}"
+    );
 
     apply_schema(tmp.path(), COG_RIM_YAML);
     let second = render(tmp.path()).await.expect("second render");
@@ -250,8 +301,15 @@ async fn render_sdl_reflects_schema_changes_on_the_same_repo() {
         identifiers(&second).contains("cogrim"),
         "render after a schema change must expose the new field (no stale SDL):\n{second}"
     );
-    assert_ne!(first, second, "a schema change must change the rendered SDL");
-    assert_eq!(second, live_sdl(tmp.path()).await, "re-rendered SDL must equal the live server's SDL");
+    assert_ne!(
+        first, second,
+        "a schema change must change the rendered SDL"
+    );
+    assert_eq!(
+        second,
+        live_sdl(tmp.path()).await,
+        "re-rendered SDL must equal the live server's SDL"
+    );
 }
 
 #[cfg(unix)]
@@ -284,15 +342,27 @@ async fn render_sdl_on_repo_without_typedefs_yields_base_sdl() {
 
     let ids = identifiers(&sdl);
     for token in FIXTURE_TOKENS {
-        assert!(!ids.contains(token), "empty repo SDL must not expose `{token}`:\n{sdl}");
+        assert!(
+            !ids.contains(token),
+            "empty repo SDL must not expose `{token}`:\n{sdl}"
+        );
     }
-    assert_eq!(sdl, live_sdl(tmp.path()).await, "empty-repo SDL must equal the live server's base SDL");
+    assert_eq!(
+        sdl,
+        live_sdl(tmp.path()).await,
+        "empty-repo SDL must equal the live server's base SDL"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn render_sdl_surfaces_error_for_path_that_is_not_a_repo() {
     let tmp = tempfile::tempdir().unwrap();
-    let tmp_name = tmp.path().file_name().unwrap().to_string_lossy().into_owned();
+    let tmp_name = tmp
+        .path()
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
 
     let not_init = render(tmp.path()).await;
     let not_init_msg = match &not_init {
@@ -318,7 +388,10 @@ async fn render_sdl_surfaces_error_for_path_that_is_not_a_repo() {
         missing_msg.contains("does-not-exist"),
         "the missing-path error must name the path, got: {missing_msg}"
     );
-    assert!(!missing_path.exists(), "render_sdl must not create a missing repo path");
+    assert!(
+        !missing_path.exists(),
+        "render_sdl must not create a missing repo path"
+    );
 
     assert_ne!(
         not_init_msg, missing_msg,

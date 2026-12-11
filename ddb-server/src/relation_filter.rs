@@ -151,14 +151,18 @@ fn emit_membership_exists(
     // Compile sub-conditions FIRST so the depth check at the top of
     // `build_conditions_into` always runs (even for an empty terminal), then
     // branch on whether the COMPILED conditions are empty.
-    let sub_conditions =
-        compile_membership_sub_conditions(target_table, &r_alias, sub_value, ctx)?;
+    let sub_conditions = compile_membership_sub_conditions(target_table, &r_alias, sub_value, ctx)?;
 
     // Empty compiled sub-`where`: no JOIN needed; the quantifier reduces to
     // junction presence/absence (a junction row implies a related row, same
     // basis as the empty-`none` "uncategorized" form). Avoids emitting `AND ()`.
     if sub_conditions.is_empty() {
-        return Ok(no_join_membership_sql(junction, &j_alias, &correlation, quantifier));
+        return Ok(no_join_membership_sql(
+            junction,
+            &j_alias,
+            &correlation,
+            quantifier,
+        ));
     }
 
     let sub_sql = sub_conditions.join(" AND ");

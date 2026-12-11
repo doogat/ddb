@@ -35,9 +35,9 @@ fn schema_apply_has_op_kind(result: &ConformanceResult, kind: &str) -> bool {
             value: super::result::ConformanceValue::Object(fields),
             ..
         } => match fields.get("ops") {
-            Some(super::result::ConformanceValue::Array(ops)) => ops.iter().any(|op| {
-                matches!(op, super::result::ConformanceValue::String(s) if s == kind)
-            }),
+            Some(super::result::ConformanceValue::Array(ops)) => ops
+                .iter()
+                .any(|op| matches!(op, super::result::ConformanceValue::String(s) if s == kind)),
             _ => false,
         },
         ConformanceResult::Ok {
@@ -117,7 +117,8 @@ fn index_evolution_migration_reports_applied_and_op_kinds_on_both_drivers() {
     let (cli_results, graphql_results) = run_index_evolution_migration();
     for results in [&cli_results, &graphql_results] {
         assert!(
-            schema_apply_applied(&results[0]) && schema_apply_has_op_kind(&results[0], "create_type"),
+            schema_apply_applied(&results[0])
+                && schema_apply_has_op_kind(&results[0], "create_type"),
             "step 0 (create) must report applied=true with a create_type op: {:?}",
             results[0]
         );

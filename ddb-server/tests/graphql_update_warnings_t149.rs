@@ -75,7 +75,8 @@ async fn graphql_update_doogat_not_found_maps_to_not_found_code() {
         ddb_server::schema::build_schema(actor, pool, vec![], None).expect("schema must build");
 
     // Use a well-formed 14-digit id that was never created.
-    let query = r#"mutation { updateDoogat(input: { id: "00000000000000", title: "Ghost" }) { id } }"#;
+    let query =
+        r#"mutation { updateDoogat(input: { id: "00000000000000", title: "Ghost" }) { id } }"#;
     let response = schema.execute(query).await;
 
     assert!(

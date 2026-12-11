@@ -25,7 +25,11 @@ fn constraints(index: &Index, repo: &GitRepo, table: &str) -> BTreeSet<BTreeSet<
         set.iter().all(|c| !c.is_empty()),
         "no empty constraint entries allowed: {raw:?}"
     );
-    assert_eq!(set.len(), raw.len(), "duplicate constraint entries: {raw:?}");
+    assert_eq!(
+        set.len(),
+        raw.len(),
+        "duplicate constraint entries: {raw:?}"
+    );
     set
 }
 
@@ -71,7 +75,9 @@ const ABC: &str = "(title TEXT, a VARCHAR(255), b VARCHAR(255), c VARCHAR(255)";
 fn add_unique_records_new_constraint_beside_existing_ones() {
     let (dir, repo, index) = setup();
     let mut engine = SqlEngine::new(&index, &repo);
-    engine.execute(&format!("CREATE TABLE t1 {ABC}, UNIQUE(c))")).unwrap();
+    engine
+        .execute(&format!("CREATE TABLE t1 {ABC}, UNIQUE(c))"))
+        .unwrap();
     engine.execute(&format!("CREATE TABLE t2 {ABC})")).unwrap();
     // Rows share `a` but differ on (a, b): not duplicates for the new pair.
     engine
@@ -82,8 +88,14 @@ fn add_unique_records_new_constraint_beside_existing_ones() {
         .unwrap();
     let before = commit_count(dir.path());
     let msg = ok_message(engine.execute("ALTER TABLE t1 ADD UNIQUE (a, b)").unwrap());
-    assert!(!msg.contains("already"), "real add must not report no-op: {msg}");
-    assert_eq!(constraints(&index, &repo, "t1"), cset(&[&["c"], &["a", "b"]]));
+    assert!(
+        !msg.contains("already"),
+        "real add must not report no-op: {msg}"
+    );
+    assert_eq!(
+        constraints(&index, &repo, "t1"),
+        cset(&[&["c"], &["a", "b"]])
+    );
     assert!(
         constraints(&index, &repo, "t2").is_empty(),
         "ALTER on t1 must not touch t2"
@@ -111,14 +123,19 @@ fn add_unique_enforces_constraint_on_insert_and_update() {
         .execute("INSERT INTO t1 (title, a, b, c) VALUES ('r3', 'A1', 'B3', 'C3')")
         .unwrap();
     let upd = engine.execute("UPDATE t1 SET b = 'B1' WHERE b = 'B3'");
-    assert!(upd.is_err(), "UPDATE creating a duplicate must fail: {upd:?}");
+    assert!(
+        upd.is_err(),
+        "UPDATE creating a duplicate must fail: {upd:?}"
+    );
 }
 
 #[test]
 fn add_unique_rejects_duplicate_rows_and_leaves_typedef_unchanged() {
     let (dir, repo, index) = setup();
     let mut engine = SqlEngine::new(&index, &repo);
-    engine.execute(&format!("CREATE TABLE t1 {ABC}, UNIQUE(c))")).unwrap();
+    engine
+        .execute(&format!("CREATE TABLE t1 {ABC}, UNIQUE(c))"))
+        .unwrap();
     engine
         .execute("INSERT INTO t1 (title, a, b, c) VALUES ('r1', 'A1', 'B1', 'C1')")
         .unwrap();
@@ -131,7 +148,11 @@ fn add_unique_rejects_duplicate_rows_and_leaves_typedef_unchanged() {
         .expect_err("ADD UNIQUE over duplicate rows must fail");
     assert_duplicate_rejection(&err);
     assert_eq!(constraints(&index, &repo, "t1"), cset(&[&["c"]]));
-    assert_eq!(commit_count(dir.path()), before, "rejected ADD must not commit");
+    assert_eq!(
+        commit_count(dir.path()),
+        before,
+        "rejected ADD must not commit"
+    );
     // No enforcement was installed: another (A1, B1) row still inserts.
     engine
         .execute("INSERT INTO t1 (title, a, b, c) VALUES ('r3', 'A1', 'B1', 'C3')")
@@ -142,8 +163,12 @@ fn add_unique_rejects_duplicate_rows_and_leaves_typedef_unchanged() {
 fn add_unique_duplicate_check_covers_whole_tuple_on_any_table() {
     let (dir, repo, index) = setup();
     let mut engine = SqlEngine::new(&index, &repo);
-    engine.execute(&format!("CREATE TABLE pairs {ABC})")).unwrap();
-    engine.execute(&format!("CREATE TABLE solo {ABC})")).unwrap();
+    engine
+        .execute(&format!("CREATE TABLE pairs {ABC})"))
+        .unwrap();
+    engine
+        .execute(&format!("CREATE TABLE solo {ABC})"))
+        .unwrap();
     // Rows share only the LAST named column: not duplicates for (a, b).
     engine
         .execute("INSERT INTO pairs (title, a, b, c) VALUES ('r1', 'A1', 'B1', 'C1')")
@@ -168,14 +193,20 @@ fn add_unique_duplicate_check_covers_whole_tuple_on_any_table() {
         .expect_err("ADD UNIQUE (c) over duplicate `c` values must fail");
     assert_duplicate_rejection(&err);
     assert!(constraints(&index, &repo, "solo").is_empty());
-    assert_eq!(commit_count(dir.path()), before, "rejected ADD must not commit");
+    assert_eq!(
+        commit_count(dir.path()),
+        before,
+        "rejected ADD must not commit"
+    );
 }
 
 #[test]
 fn add_unique_rejects_column_missing_from_typedef() {
     let (dir, repo, index) = setup();
     let mut engine = SqlEngine::new(&index, &repo);
-    engine.execute(&format!("CREATE TABLE t1 {ABC}, UNIQUE(c))")).unwrap();
+    engine
+        .execute(&format!("CREATE TABLE t1 {ABC}, UNIQUE(c))"))
+        .unwrap();
     // Same statement shape over real columns succeeds, so the failure below
     // is about the unknown column, not the syntax.
     engine.execute("ALTER TABLE t1 ADD UNIQUE (a)").unwrap();
@@ -183,9 +214,16 @@ fn add_unique_rejects_column_missing_from_typedef() {
     let err = engine
         .execute("ALTER TABLE t1 ADD UNIQUE (a, nosuch)")
         .expect_err("unknown column must be an error");
-    assert!(err.to_string().contains("nosuch"), "err must name the column: {err}");
+    assert!(
+        err.to_string().contains("nosuch"),
+        "err must name the column: {err}"
+    );
     assert_eq!(constraints(&index, &repo, "t1"), cset(&[&["c"], &["a"]]));
-    assert_eq!(commit_count(dir.path()), before, "rejected ADD must not commit");
+    assert_eq!(
+        commit_count(dir.path()),
+        before,
+        "rejected ADD must not commit"
+    );
 }
 
 #[test]
@@ -198,7 +236,11 @@ fn add_unique_matches_column_names_case_insensitively() {
     let before = commit_count(dir.path());
     let msg = ok_message(engine.execute("ALTER TABLE t1 ADD UNIQUE (a, b)").unwrap());
     assert!(msg.contains("already present"), "msg = {msg}");
-    assert_eq!(commit_count(dir.path()), before, "no-op re-apply must not commit");
+    assert_eq!(
+        commit_count(dir.path()),
+        before,
+        "no-op re-apply must not commit"
+    );
     assert_eq!(constraints(&index, &repo, "t1"), cset(&[&["a", "b"]]));
 }
 
@@ -206,12 +248,18 @@ fn add_unique_matches_column_names_case_insensitively() {
 fn add_unique_is_idempotent_regardless_of_column_order() {
     let (dir, repo, index) = setup();
     let mut engine = SqlEngine::new(&index, &repo);
-    engine.execute(&format!("CREATE TABLE t1 {ABC}, UNIQUE(a, b))")).unwrap();
+    engine
+        .execute(&format!("CREATE TABLE t1 {ABC}, UNIQUE(a, b))"))
+        .unwrap();
     let before = commit_count(dir.path());
     let msg = ok_message(engine.execute("ALTER TABLE t1 ADD UNIQUE (b, a)").unwrap());
     assert!(msg.contains("already present"), "msg = {msg}");
     assert_eq!(constraints(&index, &repo, "t1"), cset(&[&["a", "b"]]));
-    assert_eq!(commit_count(dir.path()), before, "no-op re-apply must not commit");
+    assert_eq!(
+        commit_count(dir.path()),
+        before,
+        "no-op re-apply must not commit"
+    );
     // A strict subset is a different constraint, not "already present".
     let msg = ok_message(engine.execute("ALTER TABLE t1 ADD UNIQUE (a)").unwrap());
     assert!(!msg.contains("already present"), "msg = {msg}");
@@ -220,7 +268,11 @@ fn add_unique_is_idempotent_regardless_of_column_order() {
         cset(&[&["a", "b"], &["a"]])
     );
     // Same column count as (a, b) but disjoint columns: also a new constraint.
-    let msg = ok_message(engine.execute("ALTER TABLE t1 ADD UNIQUE (c, title)").unwrap());
+    let msg = ok_message(
+        engine
+            .execute("ALTER TABLE t1 ADD UNIQUE (c, title)")
+            .unwrap(),
+    );
     assert!(!msg.contains("already present"), "msg = {msg}");
     assert_eq!(
         constraints(&index, &repo, "t1"),
@@ -235,12 +287,17 @@ fn add_unique_accepts_quoted_and_bare_names_with_optional_semicolon() {
     engine
         .execute(&format!("CREATE TABLE \"pair-link\" {ABC})"))
         .unwrap();
-    engine.execute(&format!("CREATE TABLE plain {ABC})")).unwrap();
+    engine
+        .execute(&format!("CREATE TABLE plain {ABC})"))
+        .unwrap();
     engine
         .execute("ALTER TABLE \"pair-link\" ADD UNIQUE (a, c);")
         .unwrap();
     engine.execute("ALTER TABLE plain ADD UNIQUE (b)").unwrap();
-    assert_eq!(constraints(&index, &repo, "pair-link"), cset(&[&["a", "c"]]));
+    assert_eq!(
+        constraints(&index, &repo, "pair-link"),
+        cset(&[&["a", "c"]])
+    );
     assert_eq!(constraints(&index, &repo, "plain"), cset(&[&["b"]]));
     engine
         .execute("ALTER TABLE \"pair-link\" DROP UNIQUE (c, a);")
@@ -255,7 +312,9 @@ fn drop_unique_removes_only_named_constraint_and_its_enforcement() {
     let (dir, repo, index) = setup();
     let mut engine = SqlEngine::new(&index, &repo);
     engine
-        .execute(&format!("CREATE TABLE t1 {ABC}, UNIQUE(a, b), UNIQUE(b, c))"))
+        .execute(&format!(
+            "CREATE TABLE t1 {ABC}, UNIQUE(a, b), UNIQUE(b, c))"
+        ))
         .unwrap();
     engine
         .execute("INSERT INTO t1 (title, a, b, c) VALUES ('r1', 'A1', 'B1', 'C1')")
@@ -263,7 +322,10 @@ fn drop_unique_removes_only_named_constraint_and_its_enforcement() {
     let before = commit_count(dir.path());
     // Reversed column order versus how the constraint was stored.
     let msg = ok_message(engine.execute("ALTER TABLE t1 DROP UNIQUE (b, a)").unwrap());
-    assert!(!msg.contains("already"), "real drop must not report no-op: {msg}");
+    assert!(
+        !msg.contains("already"),
+        "real drop must not report no-op: {msg}"
+    );
     // The other two-column constraint survives.
     assert_eq!(constraints(&index, &repo, "t1"), cset(&[&["b", "c"]]));
     assert_eq!(commit_count(dir.path()), before + 1);
@@ -271,14 +333,19 @@ fn drop_unique_removes_only_named_constraint_and_its_enforcement() {
         .execute("INSERT INTO t1 (title, a, b, c) VALUES ('r2', 'A1', 'B1', 'C2')")
         .expect("(a, b) duplicate must succeed once the constraint is dropped");
     let dup_bc = engine.execute("INSERT INTO t1 (title, a, b, c) VALUES ('r3', 'A9', 'B1', 'C1')");
-    assert!(dup_bc.is_err(), "UNIQUE(b, c) must still be enforced: {dup_bc:?}");
+    assert!(
+        dup_bc.is_err(),
+        "UNIQUE(b, c) must still be enforced: {dup_bc:?}"
+    );
 }
 
 #[test]
 fn drop_unique_is_idempotent_when_constraint_absent() {
     let (dir, repo, index) = setup();
     let mut engine = SqlEngine::new(&index, &repo);
-    engine.execute(&format!("CREATE TABLE t1 {ABC}, UNIQUE(a, b))")).unwrap();
+    engine
+        .execute(&format!("CREATE TABLE t1 {ABC}, UNIQUE(a, b))"))
+        .unwrap();
     engine.execute(&format!("CREATE TABLE t2 {ABC})")).unwrap();
     engine
         .execute("INSERT INTO t1 (title, a, b, c) VALUES ('r1', 'A1', 'B1', 'C1')")
@@ -292,7 +359,11 @@ fn drop_unique_is_idempotent_when_constraint_absent() {
     assert!(msg.contains("already absent"), "msg = {msg}");
     let msg = ok_message(engine.execute("ALTER TABLE t2 DROP UNIQUE (a, b)").unwrap());
     assert!(msg.contains("already absent"), "msg = {msg}");
-    assert_eq!(commit_count(dir.path()), before, "no-op drops must not commit");
+    assert_eq!(
+        commit_count(dir.path()),
+        before,
+        "no-op drops must not commit"
+    );
     assert_eq!(constraints(&index, &repo, "t1"), cset(&[&["a", "b"]]));
     assert!(constraints(&index, &repo, "t2").is_empty());
     let dup = engine.execute("INSERT INTO t1 (title, a, b, c) VALUES ('r2', 'A1', 'B1', 'C2')");
@@ -303,7 +374,9 @@ fn drop_unique_is_idempotent_when_constraint_absent() {
 fn drop_last_unique_leaves_constraint_simply_absent() {
     let (_dir, repo, index) = setup();
     let mut engine = SqlEngine::new(&index, &repo);
-    engine.execute(&format!("CREATE TABLE t1 {ABC}, UNIQUE(a, b))")).unwrap();
+    engine
+        .execute(&format!("CREATE TABLE t1 {ABC}, UNIQUE(a, b))"))
+        .unwrap();
     engine.execute("ALTER TABLE t1 DROP UNIQUE (a, b)").unwrap();
     // `constraints` asserts no empty entries remain in the stored list.
     assert!(constraints(&index, &repo, "t1").is_empty());
@@ -314,12 +387,16 @@ fn add_drop_add_round_trip_matches_single_add() {
     let (_dir, repo, index) = setup();
     let mut engine = SqlEngine::new(&index, &repo);
     engine.execute(&format!("CREATE TABLE rt {ABC})")).unwrap();
-    engine.execute(&format!("CREATE TABLE once {ABC})")).unwrap();
+    engine
+        .execute(&format!("CREATE TABLE once {ABC})"))
+        .unwrap();
     engine.execute("ALTER TABLE rt ADD UNIQUE (a, b)").unwrap();
     engine.execute("ALTER TABLE rt DROP UNIQUE (a, b)").unwrap();
     assert!(constraints(&index, &repo, "rt").is_empty());
     engine.execute("ALTER TABLE rt ADD UNIQUE (a, b)").unwrap();
-    engine.execute("ALTER TABLE once ADD UNIQUE (a, b)").unwrap();
+    engine
+        .execute("ALTER TABLE once ADD UNIQUE (a, b)")
+        .unwrap();
     assert_eq!(constraints(&index, &repo, "rt"), cset(&[&["a", "b"]]));
     assert_eq!(
         constraints(&index, &repo, "rt"),
@@ -327,10 +404,13 @@ fn add_drop_add_round_trip_matches_single_add() {
     );
     for table in ["rt", "once"] {
         engine
-            .execute(&format!("INSERT INTO {table} (title, a, b) VALUES ('r1', 'A1', 'B1')"))
+            .execute(&format!(
+                "INSERT INTO {table} (title, a, b) VALUES ('r1', 'A1', 'B1')"
+            ))
             .unwrap();
-        let dup =
-            engine.execute(&format!("INSERT INTO {table} (title, a, b) VALUES ('r2', 'A1', 'B1')"));
+        let dup = engine.execute(&format!(
+            "INSERT INTO {table} (title, a, b) VALUES ('r2', 'A1', 'B1')"
+        ));
         assert!(dup.is_err(), "{table}: duplicate must fail: {dup:?}");
     }
 }
@@ -357,8 +437,12 @@ fn add_unique_over_twice_renamed_column_still_rejects_pre_existing_duplicates() 
 
     let before = commit_count(dir.path());
     engine.execute("BEGIN").unwrap();
-    engine.execute("ALTER TABLE t1 RENAME COLUMN a TO mid").unwrap();
-    engine.execute("ALTER TABLE t1 RENAME COLUMN mid TO z").unwrap();
+    engine
+        .execute("ALTER TABLE t1 RENAME COLUMN a TO mid")
+        .unwrap();
+    engine
+        .execute("ALTER TABLE t1 RENAME COLUMN mid TO z")
+        .unwrap();
     let err = engine
         .execute("ALTER TABLE t1 ADD UNIQUE (z)")
         .expect_err("pre-existing duplicate data must still be rejected across a renamed chain");

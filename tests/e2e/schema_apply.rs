@@ -545,7 +545,10 @@ types:
 
     // No mutation to the data either: both duplicate rows are still there.
     repo.ddb()
-        .args(["query", "SELECT duplabel FROM uniquedupwidget WHERE duplabel = 'dup'"])
+        .args([
+            "query",
+            "SELECT duplabel FROM uniquedupwidget WHERE duplabel = 'dup'",
+        ])
         .assert()
         .success()
         .stdout(predicate::str::contains("dup"));

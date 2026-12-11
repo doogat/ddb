@@ -130,7 +130,10 @@ impl<'a> SqlEngine<'a> {
     /// UNIQUE index lands. Schema reload is triggered automatically by
     /// the rematerialize chain through `_ddb_meta` schemaVersion bump
     /// (PRD 00126).
-    pub(in crate::sql_engine) fn handle_set_singleton(&mut self, table_name: &str) -> Result<SqlResult> {
+    pub(in crate::sql_engine) fn handle_set_singleton(
+        &mut self,
+        table_name: &str,
+    ) -> Result<SqlResult> {
         let mut schema = self.load_schema(table_name)?;
         if schema.singleton {
             return Ok(SqlResult::Ok(format!(
@@ -158,7 +161,10 @@ impl<'a> SqlEngine<'a> {
     /// PRD 00139 §8: `ALTER TABLE x DROP SINGLETON`. Idempotent when the
     /// flag is already cleared. Updates the typedef YAML and
     /// rematerializes so the singleton-lock UNIQUE index disappears.
-    pub(in crate::sql_engine) fn handle_drop_singleton(&mut self, table_name: &str) -> Result<SqlResult> {
+    pub(in crate::sql_engine) fn handle_drop_singleton(
+        &mut self,
+        table_name: &str,
+    ) -> Result<SqlResult> {
         let mut schema = self.load_schema(table_name)?;
         if !schema.singleton {
             return Ok(SqlResult::Ok(format!(

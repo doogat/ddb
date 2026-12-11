@@ -132,8 +132,5 @@ fn integration_nosql_get_stays_bounded_while_compact_runs() {
         compact.join().unwrap()
     });
 
-    assert!(
-        compact.get("errors").is_none(),
-        "compact failed: {compact}"
-    );
+    assert!(compact.get("errors").is_none(), "compact failed: {compact}");
 }

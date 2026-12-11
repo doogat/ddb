@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 use rusqlite::Connection;
 
 use crate::app_contract::{
-    ApplySchemaCommand, AppWarning, CreateCommand, UnregisteredTypePolicy, UpdateCommand,
+    AppWarning, ApplySchemaCommand, CreateCommand, UnregisteredTypePolicy, UpdateCommand,
     REINDEX_SKIPPED_FILES,
 };
 use crate::error::{DoogatError, Result};
@@ -354,7 +354,11 @@ fn reindex_warning_count(warnings: &[AppWarning]) -> usize {
         .count()
 }
 
-fn create_cmd(title: Option<&str>, doogat_type: Option<&str>, policy: UnregisteredTypePolicy) -> CreateCommand {
+fn create_cmd(
+    title: Option<&str>,
+    doogat_type: Option<&str>,
+    policy: UnregisteredTypePolicy,
+) -> CreateCommand {
     CreateCommand {
         title: title.map(str::to_string),
         body: None,

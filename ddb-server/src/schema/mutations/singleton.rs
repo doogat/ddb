@@ -76,7 +76,8 @@ pub(super) fn build_singleton_fields(schema: &TableSchema) -> (Field, Field) {
                     .await
                     .map_err(to_graphql_error)?;
                 Ok(Some(FieldValue::owned_any(typed_doogat_to_value(
-                    &output.value, &schema,
+                    &output.value,
+                    &schema,
                 ))))
             })
         },

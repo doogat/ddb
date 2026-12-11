@@ -282,11 +282,7 @@ mod health_ready_tests {
         )
         .expect("spawn actor");
 
-        let response = health_ready(
-            Extension(actor),
-            Extension(StartTime(Instant::now())),
-        )
-        .await;
+        let response = health_ready(Extension(actor), Extension(StartTime(Instant::now()))).await;
 
         use axum::response::IntoResponse;
         let body = axum::body::to_bytes(response.into_response().into_body(), usize::MAX)

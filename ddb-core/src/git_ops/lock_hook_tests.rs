@@ -73,9 +73,7 @@ fn every_nested_commit_counts_toward_maintenance_after_release() {
 
     GitBackend::with_write_lock(&repo, || {
         repo.commit_file("ddb/a.md", "a", "first nested")?;
-        GitBackend::with_write_lock(&repo, || {
-            repo.commit_file("ddb/b.md", "b", "second nested")
-        })?;
+        GitBackend::with_write_lock(&repo, || repo.commit_file("ddb/b.md", "b", "second nested"))?;
         assert_eq!(repo.uncounted_commits.get(), 2);
         assert_eq!(
             counted(&repo),
@@ -169,8 +167,7 @@ fn deferred_commit_graph_rewrite_honors_skip_commit_graph() {
     let before = commit_graph_bytes(&repo).expect("seed commit wrote the commit-graph");
 
     repo.set_skip_commit_graph(true);
-    GitBackend::with_write_lock(&repo, || repo.commit_file("ddb/s.md", "s", "skipped"))
-        .unwrap();
+    GitBackend::with_write_lock(&repo, || repo.commit_file("ddb/s.md", "s", "skipped")).unwrap();
     assert!(!repo.commit_graph_pending.get());
     assert_eq!(
         commit_graph_bytes(&repo).as_ref(),

@@ -6,8 +6,8 @@ use crate::error::{DoogatError, Result};
 use crate::types::{CommitHash, RepoConfig};
 
 use super::{
-    hlc_clock, validate_path, write_lock, DepthGuard, GitRepo, CONFIG_FILE,
-    CURRENT_FORMAT_VERSION, VERSION_FILE, WRITE_LOCK_TIMEOUT,
+    hlc_clock, validate_path, write_lock, DepthGuard, GitRepo, CONFIG_FILE, CURRENT_FORMAT_VERSION,
+    VERSION_FILE, WRITE_LOCK_TIMEOUT,
 };
 
 impl GitRepo {

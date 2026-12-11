@@ -55,20 +55,54 @@ fn render_column(column: &ColumnDef, include_zone: bool) -> String {
 #[derive(Debug, Clone, PartialEq)]
 pub enum PlanOp {
     CreateType(TableSchema),
-    AddColumn { table: String, column: ColumnDef },
-    AlterColumnType { table: String, column: String, new_type: String },
-    SetZone { table: String, column: String, zone: Zone },
-    SetSearchKey { table: String, column: Option<String> },
-    SetSingleton { table: String, on: bool },
-    RenameColumn { table: String, from: String, to: String },
-    DropColumn { table: String, column: String },
-    AddUniqueConstraint { table: String, columns: Vec<String> },
-    DropUniqueConstraint { table: String, columns: Vec<String> },
+    AddColumn {
+        table: String,
+        column: ColumnDef,
+    },
+    AlterColumnType {
+        table: String,
+        column: String,
+        new_type: String,
+    },
+    SetZone {
+        table: String,
+        column: String,
+        zone: Zone,
+    },
+    SetSearchKey {
+        table: String,
+        column: Option<String>,
+    },
+    SetSingleton {
+        table: String,
+        on: bool,
+    },
+    RenameColumn {
+        table: String,
+        from: String,
+        to: String,
+    },
+    DropColumn {
+        table: String,
+        column: String,
+    },
+    AddUniqueConstraint {
+        table: String,
+        columns: Vec<String>,
+    },
+    DropUniqueConstraint {
+        table: String,
+        columns: Vec<String>,
+    },
 }
 
 /// Quote and comma-join a constraint's columns: `"a", "b"`.
 fn quoted_columns(columns: &[String]) -> String {
-    columns.iter().map(|c| quote_ident(c)).collect::<Vec<_>>().join(", ")
+    columns
+        .iter()
+        .map(|c| quote_ident(c))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 impl PlanOp {
@@ -84,8 +118,7 @@ impl PlanOp {
                 if let Some(constraints) = &schema.unique_together {
                     for cols in constraints {
                         if !cols.is_empty() {
-                            let quoted: Vec<String> =
-                                cols.iter().map(|c| quote_ident(c)).collect();
+                            let quoted: Vec<String> = cols.iter().map(|c| quote_ident(c)).collect();
                             parts.push(format!("UNIQUE({})", quoted.join(", ")));
                         }
                     }
@@ -107,14 +140,22 @@ impl PlanOp {
                     render_column(column, false)
                 )
             }
-            PlanOp::AlterColumnType { table, column, new_type } => {
+            PlanOp::AlterColumnType {
+                table,
+                column,
+                new_type,
+            } => {
                 format!(
                     "ALTER TABLE {} ALTER COLUMN {} TYPE {new_type}",
                     quote_ident(table),
                     quote_ident(column)
                 )
             }
-            PlanOp::SetZone { table, column, zone } => {
+            PlanOp::SetZone {
+                table,
+                column,
+                zone,
+            } => {
                 format!(
                     "ALTER TABLE {} SET ZONE {} FOR {}",
                     quote_ident(table),
@@ -124,7 +165,11 @@ impl PlanOp {
             }
             PlanOp::SetSearchKey { table, column } => match column {
                 Some(col) => {
-                    format!("ALTER TABLE {} SET SEARCH KEY {}", quote_ident(table), quote_ident(col))
+                    format!(
+                        "ALTER TABLE {} SET SEARCH KEY {}",
+                        quote_ident(table),
+                        quote_ident(col)
+                    )
                 }
                 None => format!("ALTER TABLE {} DROP SEARCH KEY", quote_ident(table)),
             },
@@ -144,13 +189,25 @@ impl PlanOp {
                 )
             }
             PlanOp::DropColumn { table, column } => {
-                format!("ALTER TABLE {} DROP COLUMN {}", quote_ident(table), quote_ident(column))
+                format!(
+                    "ALTER TABLE {} DROP COLUMN {}",
+                    quote_ident(table),
+                    quote_ident(column)
+                )
             }
             PlanOp::AddUniqueConstraint { table, columns } => {
-                format!("ALTER TABLE {} ADD UNIQUE ({})", quote_ident(table), quoted_columns(columns))
+                format!(
+                    "ALTER TABLE {} ADD UNIQUE ({})",
+                    quote_ident(table),
+                    quoted_columns(columns)
+                )
             }
             PlanOp::DropUniqueConstraint { table, columns } => {
-                format!("ALTER TABLE {} DROP UNIQUE ({})", quote_ident(table), quoted_columns(columns))
+                format!(
+                    "ALTER TABLE {} DROP UNIQUE ({})",
+                    quote_ident(table),
+                    quoted_columns(columns)
+                )
             }
         }
     }
@@ -187,10 +244,18 @@ impl PlanOp {
             PlanOp::AddColumn { table, column } => {
                 format!("add column {} to {table}", column.name)
             }
-            PlanOp::AlterColumnType { table, column, new_type } => {
+            PlanOp::AlterColumnType {
+                table,
+                column,
+                new_type,
+            } => {
                 format!("alter column {column} on {table} to type {new_type}")
             }
-            PlanOp::SetZone { table, column, zone } => {
+            PlanOp::SetZone {
+                table,
+                column,
+                zone,
+            } => {
                 format!("set zone of {column} on {table} to {}", zone_token(zone))
             }
             PlanOp::SetSearchKey { table, column } => match column {
@@ -426,7 +491,10 @@ mod tests {
             false,
             None,
         ));
-        assert_eq!(op.render_sql(), r#"CREATE TABLE "project" ("status" VARCHAR(50))"#);
+        assert_eq!(
+            op.render_sql(),
+            r#"CREATE TABLE "project" ("status" VARCHAR(50))"#
+        );
         assert!(!op.render_sql().contains("ZONE"));
     }
 
@@ -447,7 +515,10 @@ mod tests {
             false,
             None,
         ));
-        assert_eq!(body.render_sql(), r#"CREATE TABLE "note" ("content" TEXT ZONE body)"#);
+        assert_eq!(
+            body.render_sql(),
+            r#"CREATE TABLE "note" ("content" TEXT ZONE body)"#
+        );
 
         let reference = PlanOp::CreateType(schema(
             "task",
@@ -614,7 +685,10 @@ mod tests {
             false,
             Some(vec![]),
         ));
-        assert_eq!(op.render_sql(), r#"CREATE TABLE "project" ("status" VARCHAR(50))"#);
+        assert_eq!(
+            op.render_sql(),
+            r#"CREATE TABLE "project" ("status" VARCHAR(50))"#
+        );
         assert!(!op.render_sql().contains("UNIQUE"));
     }
 
@@ -630,7 +704,10 @@ mod tests {
         );
         s.search_key = Some("email".into());
         let op = PlanOp::CreateType(s);
-        assert_eq!(op.render_sql(), r#"CREATE TABLE "contact" ("email" VARCHAR(255))"#);
+        assert_eq!(
+            op.render_sql(),
+            r#"CREATE TABLE "contact" ("email" VARCHAR(255))"#
+        );
         assert!(!op.render_sql().contains("SEARCH KEY"));
     }
 
@@ -777,7 +854,10 @@ mod tests {
             table: "contact".into(),
             column: Some("fqn".into()),
         };
-        assert_eq!(op.render_sql(), r#"ALTER TABLE "contact" SET SEARCH KEY "fqn""#);
+        assert_eq!(
+            op.render_sql(),
+            r#"ALTER TABLE "contact" SET SEARCH KEY "fqn""#
+        );
         assert_eq!(op.kind(), "set_search_key");
     }
 
@@ -834,7 +914,10 @@ mod tests {
             table: "contact".into(),
             column: "fax".into(),
         };
-        assert_eq!(op.render_sql(), r#"ALTER TABLE "contact" DROP COLUMN "fax""#);
+        assert_eq!(
+            op.render_sql(),
+            r#"ALTER TABLE "contact" DROP COLUMN "fax""#
+        );
         assert_eq!(op.kind(), "drop_column");
     }
 

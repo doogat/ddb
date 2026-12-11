@@ -352,7 +352,8 @@ mod tests {
     }
 
     fn run(svc: &DoogatService, cmd: SearchCommand) -> AppOutput<AppSearchResult> {
-        svc.search_command(cmd).expect("search_command must return Ok")
+        svc.search_command(cmd)
+            .expect("search_command must return Ok")
     }
 
     fn tags(list: &[&str]) -> Vec<String> {
@@ -374,7 +375,10 @@ mod tests {
         assert_eq!(actual.rank, expected.rank, "rank changed");
         assert_eq!(actual.updated_at, expected.updated_at, "updated_at changed");
         assert_eq!(actual.tags, expected.tags, "tags changed");
-        assert_eq!(actual.doogat_type, expected.doogat_type, "doogat_type changed");
+        assert_eq!(
+            actual.doogat_type, expected.doogat_type,
+            "doogat_type changed"
+        );
         assert_eq!(actual.fields, expected.fields, "fields changed");
         assert_eq!(actual.created_at, expected.created_at, "created_at changed");
     }
@@ -400,8 +404,16 @@ mod tests {
             .search_paginated_filtered("fixtureterm", 10, 0, &SearchFilters::default())
             .expect("direct paginated search");
 
-        assert_eq!(output.value.items.len(), 1, "exactly the fixture must match");
-        assert_eq!(direct.hits.len(), 1, "direct search must also find the fixture");
+        assert_eq!(
+            output.value.items.len(),
+            1,
+            "exactly the fixture must match"
+        );
+        assert_eq!(
+            direct.hits.len(),
+            1,
+            "direct search must also find the fixture"
+        );
         let hit = &output.value.items[0];
 
         // Concrete values from the fixture.
@@ -424,7 +436,10 @@ mod tests {
         assert!(!hit.snippet.is_empty(), "snippet must be populated");
         assert!(!hit.updated_at.is_empty(), "updated_at must be populated");
         assert!(created.meta.date.is_some(), "fixture must carry a date");
-        assert_eq!(hit.created_at, created.meta.date, "created_at must be the doogat's date");
+        assert_eq!(
+            hit.created_at, created.meta.date,
+            "created_at must be the doogat's date"
+        );
 
         // Every field identical to what the index returned.
         assert_hit_unmodified(hit, &direct.hits[0]);
@@ -444,7 +459,11 @@ mod tests {
         let first = run(&svc, cmd("pageterm", 2, 0, None, None));
         let second = run(&svc, cmd("pageterm", 2, 2, None, None));
 
-        assert_eq!(first.value.items.len(), 2, "limit 2 must cap the first page");
+        assert_eq!(
+            first.value.items.len(),
+            2,
+            "limit 2 must cap the first page"
+        );
         assert_eq!(second.value.items.len(), 1, "offset 2 leaves one hit");
         assert_eq!(first.value.total, 3, "total is the full match count");
         assert_eq!(second.value.total, 3, "total is the full match count");
@@ -483,7 +502,12 @@ mod tests {
     /// Returns (soup_id, cake_id, note_id).
     fn seed_filter_fixtures(svc: &DoogatService) -> (String, String, String) {
         let soup = svc
-            .create_doogat("Soup", &tags(&["dinner"]), Some("recipe"), "filterterm soup")
+            .create_doogat(
+                "Soup",
+                &tags(&["dinner"]),
+                Some("recipe"),
+                "filterterm soup",
+            )
             .expect("create soup");
         let cake = svc
             .create_doogat(
@@ -549,7 +573,13 @@ mod tests {
 
         let both = run(
             &svc,
-            cmd("filterterm", 10, 0, Some(vec!["recipe", "dessert"]), Some("dinner")),
+            cmd(
+                "filterterm",
+                10,
+                0,
+                Some(vec!["recipe", "dessert"]),
+                Some("dinner"),
+            ),
         );
         let mut expected = vec![soup.clone(), cake.clone()];
         expected.sort();
@@ -558,7 +588,13 @@ mod tests {
 
         let narrowed = run(
             &svc,
-            cmd("filterterm", 10, 0, Some(vec!["recipe", "dessert"]), Some("sweet")),
+            cmd(
+                "filterterm",
+                10,
+                0,
+                Some(vec!["recipe", "dessert"]),
+                Some("sweet"),
+            ),
         );
         assert_eq!(
             sorted_ids(&narrowed.value.items),

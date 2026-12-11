@@ -62,7 +62,9 @@ impl GitRepo {
                 .chain(binary.iter().map(|(p, _)| *p))
                 .collect();
             if rerun_conflicts.len() != resolved.len()
-                || !rerun_conflicts.iter().all(|p| resolved.contains(p.as_str()))
+                || !rerun_conflicts
+                    .iter()
+                    .all(|p| resolved.contains(p.as_str()))
             {
                 return Err(DoogatError::Conflict(
                     "merge conflict set changed since resolution (HEAD moved during the \
@@ -80,7 +82,8 @@ impl GitRepo {
             // overlay clears every conflict.
             let tree_oid = merge_index.write_tree_to(&self.repo)?;
             let tree = self.repo.find_tree(tree_oid)?;
-            if let Some(theirs_hlc) = crate::hlc::extract_hlc(their_commit.message().unwrap_or("")) {
+            if let Some(theirs_hlc) = crate::hlc::extract_hlc(their_commit.message().unwrap_or(""))
+            {
                 self.hlc_clock.recv(&theirs_hlc);
             }
             let oid = self.create_commit(message, &tree, &[&our_commit, &their_commit])?;
@@ -459,8 +462,11 @@ impl GitRepo {
         if let Some(theirs_hlc) = crate::hlc::extract_hlc(their_commit.message().unwrap_or("")) {
             self.hlc_clock.recv(&theirs_hlc);
         }
-        let oid =
-            self.create_commit(&format!("merge {remote}/{branch}"), &tree, &[&our_commit, &their_commit])?;
+        let oid = self.create_commit(
+            &format!("merge {remote}/{branch}"),
+            &tree,
+            &[&our_commit, &their_commit],
+        )?;
         self.repo
             .checkout_head(Some(git2::build::CheckoutBuilder::new().force()))?;
         Ok(MergeResult::Clean(CommitHash(oid.to_string())))

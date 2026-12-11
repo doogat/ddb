@@ -2665,9 +2665,8 @@ fn unstamped_but_compliant_schema_is_not_dropped_and_gets_stamped() {
     .unwrap();
     // user_version is deliberately left unset — SQLite defaults it to 0.
 
-    let idx = Index::configure_connection(conn, None).expect(
-        "configure_connection should succeed for an unstamped, already-compliant schema",
-    );
+    let idx = Index::configure_connection(conn, None)
+        .expect("configure_connection should succeed for an unstamped, already-compliant schema");
 
     let sentinel_count: i64 = idx
         .conn
@@ -5668,7 +5667,8 @@ fn configure_connection_re_checks_after_the_lock_and_spares_a_peers_finished_upg
     // The upgrade the peer would have performed, out of band on a second
     // connection: recreate the current schema, stamp it, index a sentinel row.
     let peer = Connection::open(&db_path).unwrap();
-    peer.execute_batch("DROP TABLE IF EXISTS _ddb_fts;").unwrap();
+    peer.execute_batch("DROP TABLE IF EXISTS _ddb_fts;")
+        .unwrap();
     peer.execute_batch(Index::SCHEMA_DDL).unwrap();
     peer.pragma_update(None, "user_version", Index::SCHEMA_VERSION)
         .unwrap();
@@ -5963,7 +5963,9 @@ fn explicit_reindex_still_serializes_against_a_held_rebuild_lock() {
     let report = rx
         .recv_timeout(std::time::Duration::from_secs(10))
         .expect("locked_explicit_rebuild never returned after the lock was released")
-        .expect("locked_explicit_rebuild that waited for the lock must then succeed, not error out");
+        .expect(
+            "locked_explicit_rebuild that waited for the lock must then succeed, not error out",
+        );
     assert_eq!(
         report.indexed, 1,
         "the explicit reindex that waited for the lock must still index the repo's doogat"

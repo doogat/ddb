@@ -37,7 +37,12 @@ async fn actor_service_uses_shared_transaction_scope() {
     tokio::time::timeout(Duration::from_secs(30), async {
         let tmp = tempfile::tempdir().unwrap();
         DoogatService::init(tmp.path()).unwrap();
-        let actor = ActorHandle::spawn(tmp.path().to_path_buf(), EventBus::new(), ddb_core::git_ops::DEFAULT_REMOTE_TIMEOUT).unwrap();
+        let actor = ActorHandle::spawn(
+            tmp.path().to_path_buf(),
+            EventBus::new(),
+            ddb_core::git_ops::DEFAULT_REMOTE_TIMEOUT,
+        )
+        .unwrap();
         for sql in ["BEGIN", "COMMIT", "ROLLBACK", "SELECT 1; BEGIN"] {
             let err = actor.execute_sql(sql.into()).await.unwrap_err();
             assert!(
@@ -89,7 +94,12 @@ async fn read_returns_value_and_emits_no_event() {
         let tmp = tempfile::tempdir().unwrap();
         DoogatService::init(tmp.path()).unwrap();
         let bus = EventBus::new();
-        let actor = ActorHandle::spawn(tmp.path().to_path_buf(), bus.clone(), ddb_core::git_ops::DEFAULT_REMOTE_TIMEOUT).unwrap();
+        let actor = ActorHandle::spawn(
+            tmp.path().to_path_buf(),
+            bus.clone(),
+            ddb_core::git_ops::DEFAULT_REMOTE_TIMEOUT,
+        )
+        .unwrap();
 
         // Subscribe BEFORE the call so any emitted event would be observed.
         let mut rx = bus.subscribe();
@@ -130,7 +140,12 @@ async fn mutation_returns_value_and_emits_created_event() {
         let tmp = tempfile::tempdir().unwrap();
         DoogatService::init(tmp.path()).unwrap();
         let bus = EventBus::new();
-        let actor = ActorHandle::spawn(tmp.path().to_path_buf(), bus.clone(), ddb_core::git_ops::DEFAULT_REMOTE_TIMEOUT).unwrap();
+        let actor = ActorHandle::spawn(
+            tmp.path().to_path_buf(),
+            bus.clone(),
+            ddb_core::git_ops::DEFAULT_REMOTE_TIMEOUT,
+        )
+        .unwrap();
 
         // Subscribe BEFORE the call so the emitted event is observed.
         let mut rx = bus.subscribe();
@@ -180,5 +195,10 @@ const ITEM_SCHEMA: &str = "types:\n  - name: item\n    columns:\n      - name: l
 
 fn spawn_actor(dir: &std::path::Path, bus: EventBus) -> ActorHandle {
     DoogatService::init(dir).unwrap();
-    ActorHandle::spawn(dir.to_path_buf(), bus, ddb_core::git_ops::DEFAULT_REMOTE_TIMEOUT).unwrap()
+    ActorHandle::spawn(
+        dir.to_path_buf(),
+        bus,
+        ddb_core::git_ops::DEFAULT_REMOTE_TIMEOUT,
+    )
+    .unwrap()
 }

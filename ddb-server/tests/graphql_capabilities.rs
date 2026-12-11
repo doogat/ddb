@@ -102,7 +102,11 @@ async fn capabilities_query_rejects_unknown_subfield() {
 
 /// Unwrap a `__Type` JSON node, asserting it is NON_NULL, and return its inner type.
 fn expect_non_null<'a>(ty: &'a serde_json::Value, what: &str) -> &'a serde_json::Value {
-    assert_eq!(ty["kind"].as_str(), Some("NON_NULL"), "{what} must be non-null; got: {ty}");
+    assert_eq!(
+        ty["kind"].as_str(),
+        Some("NON_NULL"),
+        "{what} must be non-null; got: {ty}"
+    );
     &ty["ofType"]
 }
 

@@ -5,8 +5,8 @@ use crate::app_contract::{
     AppOutput, AppWarning, CreateCommand, UnregisteredTypePolicy, UpdateCommand,
 };
 use crate::ffi::records::{
-    core_to_field_value, field_value_to_core, fields_to_core, CreateResultRecord,
-    FieldEntryValue, FieldScalar, FieldValue, UpdateResultRecord,
+    core_to_field_value, field_value_to_core, fields_to_core, CreateResultRecord, FieldEntryValue,
+    FieldScalar, FieldValue, UpdateResultRecord,
 };
 use crate::service::DoogatService;
 use crate::types::{ConflictAction, DoogatId, DoogatMeta, ParsedDoogat, Value};
@@ -16,14 +16,20 @@ use std::collections::BTreeMap;
 /// FieldValue -> core and assert nothing changed.
 fn assert_round_trips(fv: FieldValue, expected_core: Value) {
     let core = field_value_to_core(fv);
-    assert_eq!(core, expected_core, "FieldValue must map to the native core Value variant");
+    assert_eq!(
+        core, expected_core,
+        "FieldValue must map to the native core Value variant"
+    );
     let back = field_value_to_core(core_to_field_value(core.clone()));
     assert_eq!(back, core, "core -> FieldValue -> core must be lossless");
 }
 
 #[test]
 fn field_value_scalars_and_mixed_list_round_trip_through_core() {
-    assert_round_trips(FieldValue::Str("hello".into()), Value::String("hello".into()));
+    assert_round_trips(
+        FieldValue::Str("hello".into()),
+        Value::String("hello".into()),
+    );
     assert_round_trips(FieldValue::Num(3.5), Value::Number(3.5));
     assert_round_trips(FieldValue::Bool(true), Value::Bool(true));
     assert_round_trips(FieldValue::Bool(false), Value::Bool(false));
@@ -54,7 +60,11 @@ fn core_map_inside_list_is_dropped_not_panicked() {
 
     match core_to_field_value(core) {
         FieldValue::List(items) => {
-            assert_eq!(items.len(), 2, "the Map element must be dropped, siblings kept");
+            assert_eq!(
+                items.len(),
+                2,
+                "the Map element must be dropped, siblings kept"
+            );
             assert!(matches!(&items[0], FieldScalar::Str(s) if s == "keep"));
             assert!(matches!(items[1], FieldScalar::Num(n) if n == 1.0));
         }
@@ -137,12 +147,19 @@ fn create_with_warning(dir: &std::path::Path) -> (AppOutput<ParsedDoogat>, Expec
         })
         .expect("BaseOnly create of an unregistered type must succeed");
     assert!(
-        out.warnings.iter().any(|w| w.code == "UNREGISTERED_TYPE_BASE_ONLY"),
+        out.warnings
+            .iter()
+            .any(|w| w.code == "UNREGISTERED_TYPE_BASE_ONLY"),
         "precondition: create output must carry the base-only warning"
     );
     let meta = &out.value.meta;
     let expected = Expected {
-        id: meta.id.as_ref().expect("created doogat has an id").0.clone(),
+        id: meta
+            .id
+            .as_ref()
+            .expect("created doogat has an id")
+            .0
+            .clone(),
         title: meta.title.clone(),
         doogat_type: meta.doogat_type.clone(),
         tags: meta.tags.clone(),
@@ -175,7 +192,10 @@ fn create_result_record_copies_meta_and_preserves_warnings() {
         .iter()
         .map(|w| (w.code.clone(), w.message.clone()))
         .collect();
-    assert_eq!(got, exp.warnings, "every warning code/message must be forwarded");
+    assert_eq!(
+        got, exp.warnings,
+        "every warning code/message must be forwarded"
+    );
 }
 
 #[test]
@@ -194,7 +214,10 @@ fn update_result_record_copies_meta_and_preserves_warnings() {
         .iter()
         .map(|w| (w.code.clone(), w.message.clone()))
         .collect();
-    assert_eq!(got, exp.warnings, "every warning code/message must be forwarded");
+    assert_eq!(
+        got, exp.warnings,
+        "every warning code/message must be forwarded"
+    );
 }
 
 /// Strings that a trimming, normalizing, or case-folding conversion would
@@ -267,11 +290,15 @@ const EXACT_NUMBERS: &[f64] = &[
 fn field_value_numbers_are_preserved_bit_exact_in_both_directions() {
     for &n in EXACT_NUMBERS {
         match field_value_to_core(FieldValue::Num(n)) {
-            Value::Number(got) => assert_eq!(got.to_bits(), n.to_bits(), "FieldValue::Num({n:e}) changed"),
+            Value::Number(got) => {
+                assert_eq!(got.to_bits(), n.to_bits(), "FieldValue::Num({n:e}) changed")
+            }
             other => panic!("FieldValue::Num({n:e}) must map to Value::Number, got {other:?}"),
         }
         match core_to_field_value(Value::Number(n)) {
-            FieldValue::Num(got) => assert_eq!(got.to_bits(), n.to_bits(), "core Number({n:e}) changed"),
+            FieldValue::Num(got) => {
+                assert_eq!(got.to_bits(), n.to_bits(), "core Number({n:e}) changed")
+            }
             _ => panic!("core Number({n:e}) must map to FieldValue::Num"),
         }
     }
@@ -289,7 +316,9 @@ fn field_value_numbers_are_preserved_bit_exact_in_both_directions() {
         }
         other => panic!("FieldValue::List must map to Value::List, got {other:?}"),
     }
-    match core_to_field_value(Value::List(EXACT_NUMBERS.iter().map(|&n| Value::Number(n)).collect())) {
+    match core_to_field_value(Value::List(
+        EXACT_NUMBERS.iter().map(|&n| Value::Number(n)).collect(),
+    )) {
         FieldValue::List(items) => {
             assert_eq!(items.len(), EXACT_NUMBERS.len());
             for (item, &n) in items.iter().zip(EXACT_NUMBERS) {
@@ -323,11 +352,18 @@ fn list_conversion_keeps_repeated_items_in_order() {
         Value::Bool(true),
         Value::String("a".into()),
     ]);
-    assert_eq!(core, expected, "repeated list items must be kept, in input order");
+    assert_eq!(
+        core, expected,
+        "repeated list items must be kept, in input order"
+    );
 
     match core_to_field_value(expected) {
         FieldValue::List(items) => {
-            assert_eq!(items.len(), 7, "core -> FieldValue must not dedupe list items");
+            assert_eq!(
+                items.len(),
+                7,
+                "core -> FieldValue must not dedupe list items"
+            );
             assert!(matches!(&items[0], FieldScalar::Str(s) if s == "a"));
             assert!(matches!(&items[1], FieldScalar::Str(s) if s == "a"));
             assert!(matches!(items[2], FieldScalar::Num(n) if n == 1.0));
@@ -344,12 +380,24 @@ fn list_conversion_keeps_repeated_items_in_order() {
 fn core_to_field_value_yields_native_top_level_variants() {
     assert!(matches!(core_to_field_value(Value::Number(3.5)), FieldValue::Num(n) if n == 3.5));
     assert!(matches!(core_to_field_value(Value::Number(-2.0)), FieldValue::Num(n) if n == -2.0));
-    assert!(matches!(core_to_field_value(Value::Bool(true)), FieldValue::Bool(true)));
-    assert!(matches!(core_to_field_value(Value::Bool(false)), FieldValue::Bool(false)));
-    assert!(matches!(core_to_field_value(Value::String("hello".into())), FieldValue::Str(s) if s == "hello"));
+    assert!(matches!(
+        core_to_field_value(Value::Bool(true)),
+        FieldValue::Bool(true)
+    ));
+    assert!(matches!(
+        core_to_field_value(Value::Bool(false)),
+        FieldValue::Bool(false)
+    ));
+    assert!(
+        matches!(core_to_field_value(Value::String("hello".into())), FieldValue::Str(s) if s == "hello")
+    );
     // Strings that look like numbers or booleans stay strings.
-    assert!(matches!(core_to_field_value(Value::String("3.5".into())), FieldValue::Str(s) if s == "3.5"));
-    assert!(matches!(core_to_field_value(Value::String("true".into())), FieldValue::Str(s) if s == "true"));
+    assert!(
+        matches!(core_to_field_value(Value::String("3.5".into())), FieldValue::Str(s) if s == "3.5")
+    );
+    assert!(
+        matches!(core_to_field_value(Value::String("true".into())), FieldValue::Str(s) if s == "true")
+    );
 }
 
 #[test]
@@ -378,14 +426,25 @@ fn field_value_to_core_never_decodes_tagged_looking_strings() {
 #[test]
 fn fields_to_core_keeps_every_distinct_key() {
     let entries: Vec<(&str, FieldValue, Value)> = vec![
-        ("k1", FieldValue::Str("one".into()), Value::String("one".into())),
+        (
+            "k1",
+            FieldValue::Str("one".into()),
+            Value::String("one".into()),
+        ),
         ("k2", FieldValue::Num(2.0), Value::Number(2.0)),
         ("k3", FieldValue::Bool(false), Value::Bool(false)),
-        ("k4", FieldValue::Str(" four ".into()), Value::String(" four ".into())),
+        (
+            "k4",
+            FieldValue::Str(" four ".into()),
+            Value::String(" four ".into()),
+        ),
         ("k5", FieldValue::Num(0.1), Value::Number(0.1)),
         (
             "k6",
-            FieldValue::List(vec![FieldScalar::Str("x".into()), FieldScalar::Str("x".into())]),
+            FieldValue::List(vec![
+                FieldScalar::Str("x".into()),
+                FieldScalar::Str("x".into()),
+            ]),
             Value::List(vec![Value::String("x".into()), Value::String("x".into())]),
         ),
         ("k7", FieldValue::Bool(true), Value::Bool(true)),
@@ -457,14 +516,25 @@ macro_rules! assert_mirrors_hand_built {
     ($rec:expr, $expected_warnings:expr) => {{
         let rec = $rec;
         assert_eq!(rec.id, "20260101000000");
-        assert_eq!(rec.title.as_deref(), Some("  Spaced Title  "), "title must not be trimmed");
-        assert_eq!(rec.doogat_type.as_deref(), Some("MixedCase_Type"), "type must not be case-folded");
+        assert_eq!(
+            rec.title.as_deref(),
+            Some("  Spaced Title  "),
+            "title must not be trimmed"
+        );
+        assert_eq!(
+            rec.doogat_type.as_deref(),
+            Some("MixedCase_Type"),
+            "type must not be case-folded"
+        );
         assert_eq!(
             rec.tags,
             vec!["zeta".to_string(), "alpha".to_string(), "zeta".to_string()],
             "tags must be copied in order, without sorting or deduping"
         );
-        assert_eq!(rec.path, "notes/Custom Path.MD", "path must be copied, not rebuilt from the id");
+        assert_eq!(
+            rec.path, "notes/Custom Path.MD",
+            "path must be copied, not rebuilt from the id"
+        );
         let got: Vec<(String, String)> = rec
             .warnings
             .iter()
@@ -486,20 +556,32 @@ fn warning_pairs(warnings: &[AppWarning]) -> Vec<(String, String)> {
 fn create_result_record_copies_unnormalized_meta_and_all_warnings_in_order() {
     let warnings = three_warnings();
     let expected = warning_pairs(&warnings);
-    assert_mirrors_hand_built!(CreateResultRecord::from_output(hand_built_output(warnings)), expected);
+    assert_mirrors_hand_built!(
+        CreateResultRecord::from_output(hand_built_output(warnings)),
+        expected
+    );
 }
 
 #[test]
 fn update_result_record_copies_unnormalized_meta_and_all_warnings_in_order() {
     let warnings = three_warnings();
     let expected = warning_pairs(&warnings);
-    assert_mirrors_hand_built!(UpdateResultRecord::from_output(hand_built_output(warnings)), expected);
+    assert_mirrors_hand_built!(
+        UpdateResultRecord::from_output(hand_built_output(warnings)),
+        expected
+    );
 }
 
 #[test]
 fn result_records_with_no_warnings_have_empty_warning_lists() {
-    assert_mirrors_hand_built!(CreateResultRecord::from_output(hand_built_output(Vec::new())), Vec::new());
-    assert_mirrors_hand_built!(UpdateResultRecord::from_output(hand_built_output(Vec::new())), Vec::new());
+    assert_mirrors_hand_built!(
+        CreateResultRecord::from_output(hand_built_output(Vec::new())),
+        Vec::new()
+    );
+    assert_mirrors_hand_built!(
+        UpdateResultRecord::from_output(hand_built_output(Vec::new())),
+        Vec::new()
+    );
 }
 
 #[test]
@@ -575,7 +657,10 @@ fn structured_crud_types_are_reexported_from_the_ffi_module_root() {
 fn create_with_rich_payload(dir: &std::path::Path) -> AppOutput<ParsedDoogat> {
     let svc = DoogatService::init(dir).expect("init repo");
     let mut fields = BTreeMap::new();
-    fields.insert("extra_field".to_string(), Value::String("extra_value".into()));
+    fields.insert(
+        "extra_field".to_string(),
+        Value::String("extra_value".into()),
+    );
     svc.create(CreateCommand {
         title: Some("Rich Doogat".into()),
         tags: vec!["one".into()],
@@ -611,19 +696,38 @@ fn create_result_record_mirrors_body_extra_sections_links_and_updated_at() {
     let got_extra: Vec<(String, String)> = rec
         .extra
         .iter()
-        .map(|e| (e.key.clone(), format!("{:?}", field_value_to_core(e.value.clone()))))
+        .map(|e| {
+            (
+                e.key.clone(),
+                format!("{:?}", field_value_to_core(e.value.clone())),
+            )
+        })
         .collect();
 
-    assert_eq!(rec.body, expected_body, "the record must carry the stored body");
+    assert_eq!(
+        rec.body, expected_body,
+        "the record must carry the stored body"
+    );
     assert_eq!(rec.date, expected_date, "the record must carry meta.date");
-    assert_eq!(got_extra, expected_extra, "the record must carry meta.extra");
-    assert_eq!(rec.sections.len(), expected_sections.len(), "section count must match");
+    assert_eq!(
+        got_extra, expected_extra,
+        "the record must carry meta.extra"
+    );
+    assert_eq!(
+        rec.sections.len(),
+        expected_sections.len(),
+        "section count must match"
+    );
     for (got, want) in rec.sections.iter().zip(expected_sections.iter()) {
         assert_eq!(got.heading, want.heading, "section heading must match");
         assert_eq!(got.level, want.level, "section level must match");
         assert_eq!(got.content, want.content, "section content must match");
     }
-    assert_eq!(rec.links.len(), expected_links.len(), "link count must match");
+    assert_eq!(
+        rec.links.len(),
+        expected_links.len(),
+        "link count must match"
+    );
     for (got, want) in rec.links.iter().zip(expected_links.iter()) {
         assert_eq!(got.target, want.target, "link target must match");
         assert_eq!(got.display, want.display, "link display must match");
@@ -679,7 +783,14 @@ fn column_def_record_from_maps_zone_matching_graphql_null_semantics() {
 fn update_result_record_mirrors_body_extra_sections_links_and_updated_at() {
     let tmp = tempfile::tempdir().unwrap();
     let created = create_with_rich_payload(tmp.path());
-    let id = created.value.meta.id.as_ref().expect("created doogat has an id").0.clone();
+    let id = created
+        .value
+        .meta
+        .id
+        .as_ref()
+        .expect("created doogat has an id")
+        .0
+        .clone();
     let svc = DoogatService::open(tmp.path()).expect("open repo");
     let fields = BTreeMap::new();
     let out = svc
@@ -712,19 +823,38 @@ fn update_result_record_mirrors_body_extra_sections_links_and_updated_at() {
     let got_extra: Vec<(String, String)> = rec
         .extra
         .iter()
-        .map(|e| (e.key.clone(), format!("{:?}", field_value_to_core(e.value.clone()))))
+        .map(|e| {
+            (
+                e.key.clone(),
+                format!("{:?}", field_value_to_core(e.value.clone())),
+            )
+        })
         .collect();
 
-    assert_eq!(rec.body, expected_body, "the record must carry the stored body");
+    assert_eq!(
+        rec.body, expected_body,
+        "the record must carry the stored body"
+    );
     assert_eq!(rec.date, expected_date, "the record must carry meta.date");
-    assert_eq!(got_extra, expected_extra, "the record must carry meta.extra");
-    assert_eq!(rec.sections.len(), expected_sections.len(), "section count must match");
+    assert_eq!(
+        got_extra, expected_extra,
+        "the record must carry meta.extra"
+    );
+    assert_eq!(
+        rec.sections.len(),
+        expected_sections.len(),
+        "section count must match"
+    );
     for (got, want) in rec.sections.iter().zip(expected_sections.iter()) {
         assert_eq!(got.heading, want.heading, "section heading must match");
         assert_eq!(got.level, want.level, "section level must match");
         assert_eq!(got.content, want.content, "section content must match");
     }
-    assert_eq!(rec.links.len(), expected_links.len(), "link count must match");
+    assert_eq!(
+        rec.links.len(),
+        expected_links.len(),
+        "link count must match"
+    );
     for (got, want) in rec.links.iter().zip(expected_links.iter()) {
         assert_eq!(got.target, want.target, "link target must match");
         assert_eq!(got.display, want.display, "link display must match");

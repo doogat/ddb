@@ -49,9 +49,7 @@ pub(crate) fn search(
 ) -> ddb_core::error::Result<()> {
     let to_i64 = |n: usize| {
         i64::try_from(n).map_err(|_| {
-            ddb_core::error::DoogatError::Validation(format!(
-                "value {n} does not fit in i64"
-            ))
+            ddb_core::error::DoogatError::Validation(format!("value {n} does not fit in i64"))
         })
     };
     let page = PageRequest::decode(
@@ -199,8 +197,14 @@ mod tests {
         // the old clap default_value of 20/0 must be gone.
         let (query, limit, offset, doogat_type, tag) = parse_search(&["ddb", "search", "foo"]);
         assert_eq!(query, "foo");
-        assert_eq!(limit, None, "an omitted --limit must not get a clap default");
-        assert_eq!(offset, None, "an omitted --offset must not get a clap default");
+        assert_eq!(
+            limit, None,
+            "an omitted --limit must not get a clap default"
+        );
+        assert_eq!(
+            offset, None,
+            "an omitted --offset must not get a clap default"
+        );
         assert_eq!(doogat_type, None);
         assert_eq!(tag, None);
     }

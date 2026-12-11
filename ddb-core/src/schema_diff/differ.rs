@@ -11,7 +11,10 @@ use crate::types::{ColumnDef, TableSchema};
 /// `live[i]` corresponds to `desired.types[i]`; `None` (or an index past the
 /// end of `live`) means the type does not exist yet and must be created.
 pub fn diff(desired: &SchemaDoc, live: &[Option<TableSchema>]) -> SchemaPlan {
-    let mut plan = SchemaPlan { ops: Vec::new(), unsupported: Vec::new() };
+    let mut plan = SchemaPlan {
+        ops: Vec::new(),
+        unsupported: Vec::new(),
+    };
     for (i, desired_type) in desired.types.iter().enumerate() {
         match live.get(i).and_then(Option::as_ref) {
             Some(current) => {
@@ -311,24 +314,27 @@ fn diff_type_attributes(desired: &TableSchema, current: &TableSchema, plan: &mut
 
     // origin is never diffed.
     if desired.title_template != current.title_template {
-        plan.unsupported
-            .push(format!("type {table}: title_template change is unsupported"));
+        plan.unsupported.push(format!(
+            "type {table}: title_template change is unsupported"
+        ));
     }
     if desired.crdt_strategy != current.crdt_strategy {
         plan.unsupported
             .push(format!("type {table}: crdt_strategy change is unsupported"));
     }
     if desired.template_sections != current.template_sections {
-        plan.unsupported
-            .push(format!("type {table}: template_sections change is unsupported"));
+        plan.unsupported.push(format!(
+            "type {table}: template_sections change is unsupported"
+        ));
     }
     if desired.folder != current.folder {
         plan.unsupported
             .push(format!("type {table}: folder change is unsupported"));
     }
     if desired.stale_after_days != current.stale_after_days {
-        plan.unsupported
-            .push(format!("type {table}: stale_after_days change is unsupported"));
+        plan.unsupported.push(format!(
+            "type {table}: stale_after_days change is unsupported"
+        ));
     }
 }
 
@@ -404,7 +410,10 @@ mod tests {
             vec![PlanOp::CreateType(a), PlanOp::CreateType(b)],
             "exactly one CreateType per declared type, in declared order"
         );
-        assert!(plan.unsupported.is_empty(), "create path adds nothing to unsupported");
+        assert!(
+            plan.unsupported.is_empty(),
+            "create path adds nothing to unsupported"
+        );
     }
 
     #[test]
@@ -428,7 +437,10 @@ mod tests {
             plan.ops,
             vec![
                 PlanOp::CreateType(t),
-                PlanOp::SetSearchKey { table: "c".into(), column: Some("name".into()) },
+                PlanOp::SetSearchKey {
+                    table: "c".into(),
+                    column: Some("name".into())
+                },
             ],
             "SetSearchKey must immediately follow the CreateType"
         );
@@ -451,8 +463,14 @@ mod tests {
         let live = tbl("a", vec![col("x", "TEXT"), col("y", "INTEGER")]);
         let plan = diff(&doc(vec![live.clone()]), &[Some(live)]);
 
-        assert!(plan.is_empty(), "identical desired/live contributes zero ops");
-        assert!(plan.unsupported.is_empty(), "identical desired/live contributes zero unsupported");
+        assert!(
+            plan.is_empty(),
+            "identical desired/live contributes zero ops"
+        );
+        assert!(
+            plan.unsupported.is_empty(),
+            "identical desired/live contributes zero unsupported"
+        );
     }
 
     // ---- 4: column added ----
@@ -578,7 +596,10 @@ mod tests {
         let plan = diff(&doc(vec![desired]), &[Some(live)]);
 
         assert!(
-            !plan.ops.iter().any(|op| matches!(op, PlanOp::SetZone { .. })),
+            !plan
+                .ops
+                .iter()
+                .any(|op| matches!(op, PlanOp::SetZone { .. })),
             "equal effective zones must not produce a SetZone, even if raw zone fields differ"
         );
     }
@@ -650,7 +671,10 @@ mod tests {
 
         assert_eq!(
             plan.ops,
-            vec![PlanOp::SetSingleton { table: "a".into(), on: true }],
+            vec![PlanOp::SetSingleton {
+                table: "a".into(),
+                on: true
+            }],
             "differing singleton must yield exactly one SetSingleton with the desired flag"
         );
     }
@@ -690,7 +714,10 @@ mod tests {
         let live = tbl("a", vec![]); // title_template None
         let plan = diff(&doc(vec![desired]), &[Some(live)]);
 
-        assert!(plan.ops.is_empty(), "no op exists for a title_template change");
+        assert!(
+            plan.ops.is_empty(),
+            "no op exists for a title_template change"
+        );
         assert_eq!(
             plan.unsupported.len(),
             1,
@@ -713,7 +740,10 @@ mod tests {
         let plan = diff(&doc(vec![desired]), &[Some(live)]);
 
         assert!(plan.is_empty(), "origin differences must not generate ops");
-        assert!(plan.unsupported.is_empty(), "origin differences must not be flagged unsupported");
+        assert!(
+            plan.unsupported.is_empty(),
+            "origin differences must not be flagged unsupported"
+        );
     }
 
     // ---- 13: renames are never inferred ----
@@ -725,7 +755,10 @@ mod tests {
         let plan = diff(&doc(vec![desired]), &[Some(live)]);
 
         assert!(
-            !plan.ops.iter().any(|op| matches!(op, PlanOp::RenameColumn { .. })),
+            !plan
+                .ops
+                .iter()
+                .any(|op| matches!(op, PlanOp::RenameColumn { .. })),
             "a remove+add must never be collapsed into a RenameColumn"
         );
         assert!(
@@ -858,7 +891,10 @@ mod tests {
         );
 
         assert!(
-            !plan.ops.iter().any(|op| matches!(op, PlanOp::RenameColumn { .. })),
+            !plan
+                .ops
+                .iter()
+                .any(|op| matches!(op, PlanOp::RenameColumn { .. })),
             "a rename whose `from` is absent must not emit a RenameColumn"
         );
         assert_eq!(
@@ -889,7 +925,10 @@ mod tests {
         );
 
         assert!(
-            !plan.ops.iter().any(|op| matches!(op, PlanOp::RenameColumn { .. })),
+            !plan
+                .ops
+                .iter()
+                .any(|op| matches!(op, PlanOp::RenameColumn { .. })),
             "a rename whose target already exists must not emit a RenameColumn"
         );
         assert_eq!(
@@ -1082,8 +1121,16 @@ mod tests {
 
         let ops = unique_ops(&plan.ops);
         assert_eq!(ops.len(), 2, "exactly one add and one drop: {:?}", plan.ops);
-        assert!(ops.contains(&&add_uc("membership", &["person_id", "team"])), "{:?}", ops);
-        assert!(ops.contains(&&drop_uc("membership", &["person", "team"])), "{:?}", ops);
+        assert!(
+            ops.contains(&&add_uc("membership", &["person_id", "team"])),
+            "{:?}",
+            ops
+        );
+        assert!(
+            ops.contains(&&drop_uc("membership", &["person", "team"])),
+            "{:?}",
+            ops
+        );
         assert_eq!(plan.ops.len(), 2, "no phantom ops: {:?}", plan.ops);
         assert!(!mentions_unique_together(&plan.unsupported));
     }
@@ -1094,7 +1141,11 @@ mod tests {
         let live = utbl("membership", MEMBER_COLS, uniq(&[&["person", "team"]]));
         let plan = diff(&doc(vec![desired]), &[Some(live)]);
 
-        assert!(plan.is_empty(), "column order inside a constraint is not a change: {:?}", plan.ops);
+        assert!(
+            plan.is_empty(),
+            "column order inside a constraint is not a change: {:?}",
+            plan.ops
+        );
         assert!(plan.unsupported.is_empty(), "{:?}", plan.unsupported);
     }
 
@@ -1117,7 +1168,11 @@ mod tests {
         assert!(plan.is_empty(), "both None: {:?}", plan.ops);
         assert!(plan.unsupported.is_empty());
 
-        let same = utbl("booking", BOOKING_COLS, uniq(&[&["day", "room"], &["room"]]));
+        let same = utbl(
+            "booking",
+            BOOKING_COLS,
+            uniq(&[&["day", "room"], &["room"]]),
+        );
         let plan = diff(&doc(vec![same.clone()]), &[Some(same)]);
         assert!(plan.is_empty(), "identical constraints: {:?}", plan.ops);
         assert!(plan.unsupported.is_empty());
@@ -1128,7 +1183,11 @@ mod tests {
         let desired = utbl("membership", MEMBER_COLS, Some(vec![vec![]]));
         let live = utbl("membership", MEMBER_COLS, None);
         let plan = diff(&doc(vec![desired]), &[Some(live)]);
-        assert!(plan.is_empty(), "an empty constraint emits no op: {:?}", plan.ops);
+        assert!(
+            plan.is_empty(),
+            "an empty constraint emits no op: {:?}",
+            plan.ops
+        );
         assert!(plan.unsupported.is_empty(), "{:?}", plan.unsupported);
 
         // An empty constraint beside a real one must not swallow the real one.
@@ -1154,8 +1213,17 @@ mod tests {
         );
 
         assert_eq!(plan.ops.len(), 2, "{:?}", plan.ops);
-        assert!(plan.ops.contains(&add_uc("membership", &["person", "team"])), "{:?}", plan.ops);
-        assert!(plan.ops.contains(&drop_uc("booking", &["day", "room"])), "{:?}", plan.ops);
+        assert!(
+            plan.ops
+                .contains(&add_uc("membership", &["person", "team"])),
+            "{:?}",
+            plan.ops
+        );
+        assert!(
+            plan.ops.contains(&drop_uc("booking", &["day", "room"])),
+            "{:?}",
+            plan.ops
+        );
         assert!(plan.unsupported.is_empty());
     }
 
@@ -1164,7 +1232,11 @@ mod tests {
         let t = utbl("membership", MEMBER_COLS, uniq(&[&["person", "team"]]));
         let plan = diff(&doc(vec![t.clone()]), &[None]);
 
-        assert_eq!(plan.ops, vec![PlanOp::CreateType(t)], "create path is unchanged");
+        assert_eq!(
+            plan.ops,
+            vec![PlanOp::CreateType(t)],
+            "create path is unchanged"
+        );
         assert!(plan.unsupported.is_empty());
     }
 
@@ -1176,14 +1248,27 @@ mod tests {
         let live = utbl("membership", MEMBER_COLS, None);
         let plan = diff(&doc(vec![desired]), &[Some(live)]);
 
-        assert!(plan.ops.contains(&PlanOp::SetSearchKey {
-            table: "membership".into(),
-            column: Some("person".into()),
-        }), "{:?}", plan.ops);
-        assert!(plan.ops.contains(&add_uc("membership", &["person", "team"])), "{:?}", plan.ops);
+        assert!(
+            plan.ops.contains(&PlanOp::SetSearchKey {
+                table: "membership".into(),
+                column: Some("person".into()),
+            }),
+            "{:?}",
+            plan.ops
+        );
+        assert!(
+            plan.ops
+                .contains(&add_uc("membership", &["person", "team"])),
+            "{:?}",
+            plan.ops
+        );
         assert_eq!(plan.ops.len(), 2, "{:?}", plan.ops);
         assert_eq!(plan.unsupported.len(), 1, "{:?}", plan.unsupported);
-        assert!(plan.unsupported[0].contains("title_template"), "{:?}", plan.unsupported);
+        assert!(
+            plan.unsupported[0].contains("title_template"),
+            "{:?}",
+            plan.unsupported
+        );
         assert!(!mentions_unique_together(&plan.unsupported));
     }
 
@@ -1196,9 +1281,22 @@ mod tests {
         let live = utbl("booking", cols, uniq(&[&["day", "room"]]));
         let plan = diff(&doc(vec![desired]), &[Some(live)]);
 
-        assert_eq!(plan.ops.len(), 2, "exactly one drop and one add: {:?}", plan.ops);
-        assert!(plan.ops.contains(&add_uc("booking", &["day", "slot"])), "{:?}", plan.ops);
-        assert!(plan.ops.contains(&drop_uc("booking", &["day", "room"])), "{:?}", plan.ops);
+        assert_eq!(
+            plan.ops.len(),
+            2,
+            "exactly one drop and one add: {:?}",
+            plan.ops
+        );
+        assert!(
+            plan.ops.contains(&add_uc("booking", &["day", "slot"])),
+            "{:?}",
+            plan.ops
+        );
+        assert!(
+            plan.ops.contains(&drop_uc("booking", &["day", "room"])),
+            "{:?}",
+            plan.ops
+        );
         assert!(plan.unsupported.is_empty(), "{:?}", plan.unsupported);
     }
 
@@ -1206,7 +1304,11 @@ mod tests {
     fn constraint_on_column_added_in_same_plan_sorts_after_add_column() {
         // `team` is new in desired and the new constraint depends on it: the
         // AddColumn must come first or the constraint has nothing to cover.
-        let desired = utbl("membership", &["person", "team"], uniq(&[&["person", "team"]]));
+        let desired = utbl(
+            "membership",
+            &["person", "team"],
+            uniq(&[&["person", "team"]]),
+        );
         let live = utbl("membership", &["person"], None);
         let plan = diff(&doc(vec![desired]), &[Some(live)]);
 
@@ -1229,7 +1331,11 @@ mod tests {
         // `team` and the constraint covering it both leave desired: the
         // constraint must go before the column it references.
         let desired = utbl("membership", &["person"], None);
-        let live = utbl("membership", &["person", "team"], uniq(&[&["person", "team"]]));
+        let live = utbl(
+            "membership",
+            &["person", "team"],
+            uniq(&[&["person", "team"]]),
+        );
         let plan = diff(&doc(vec![desired]), &[Some(live)]);
 
         assert_eq!(
@@ -1251,7 +1357,11 @@ mod tests {
         let desired = utbl("membership", MEMBER_COLS, None);
         let live = utbl("membership", MEMBER_COLS, Some(vec![vec![]]));
         let plan = diff(&doc(vec![desired]), &[Some(live)]);
-        assert!(plan.is_empty(), "a live empty constraint emits no drop: {:?}", plan.ops);
+        assert!(
+            plan.is_empty(),
+            "a live empty constraint emits no drop: {:?}",
+            plan.ops
+        );
         assert!(plan.unsupported.is_empty(), "{:?}", plan.unsupported);
 
         // A live empty constraint beside a real one drops only the real one.
@@ -1293,7 +1403,11 @@ mod tests {
         let desired = utbl("booking", BOOKING_COLS, dup);
         let live = utbl("booking", BOOKING_COLS, uniq(&[&["day", "room"]]));
         let plan = diff(&doc(vec![desired]), &[Some(live)]);
-        assert!(plan.is_empty(), "duplicate of a present constraint is no change: {:?}", plan.ops);
+        assert!(
+            plan.is_empty(),
+            "duplicate of a present constraint is no change: {:?}",
+            plan.ops
+        );
     }
 
     // ---- 17: unique-constraint PlanOp public methods ----
@@ -1301,28 +1415,52 @@ mod tests {
     #[test]
     fn add_unique_constraint_renders_kind_describes_and_is_not_destructive() {
         let two = add_uc("membership", &["person", "team"]);
-        assert_eq!(two.render_sql(), r#"ALTER TABLE "membership" ADD UNIQUE ("person", "team")"#);
+        assert_eq!(
+            two.render_sql(),
+            r#"ALTER TABLE "membership" ADD UNIQUE ("person", "team")"#
+        );
         let one = add_uc("meeting-minutes", &["long-desc"]);
-        assert_eq!(one.render_sql(), r#"ALTER TABLE "meeting-minutes" ADD UNIQUE ("long-desc")"#);
+        assert_eq!(
+            one.render_sql(),
+            r#"ALTER TABLE "meeting-minutes" ADD UNIQUE ("long-desc")"#
+        );
 
         for op in [&two, &one] {
             assert!(!op.render_sql().ends_with(';'), "{:?}", op);
             assert_eq!(op.kind(), "add_unique_constraint");
-            assert!(!op.is_destructive(), "adding a constraint is not destructive");
+            assert!(
+                !op.is_destructive(),
+                "adding a constraint is not destructive"
+            );
         }
         let d = two.describe();
-        assert!(d.contains("membership") && d.contains("person") && d.contains("team"), "{d}");
+        assert!(
+            d.contains("membership") && d.contains("person") && d.contains("team"),
+            "{d}"
+        );
         let d = one.describe();
-        assert!(d.contains("meeting-minutes") && d.contains("long-desc"), "{d}");
-        assert_ne!(two.describe(), drop_uc("membership", &["person", "team"]).describe());
+        assert!(
+            d.contains("meeting-minutes") && d.contains("long-desc"),
+            "{d}"
+        );
+        assert_ne!(
+            two.describe(),
+            drop_uc("membership", &["person", "team"]).describe()
+        );
     }
 
     #[test]
     fn drop_unique_constraint_renders_kind_describes_and_is_destructive() {
         let two = drop_uc("booking", &["day", "room"]);
-        assert_eq!(two.render_sql(), r#"ALTER TABLE "booking" DROP UNIQUE ("day", "room")"#);
+        assert_eq!(
+            two.render_sql(),
+            r#"ALTER TABLE "booking" DROP UNIQUE ("day", "room")"#
+        );
         let one = drop_uc("membership", &["person_id"]);
-        assert_eq!(one.render_sql(), r#"ALTER TABLE "membership" DROP UNIQUE ("person_id")"#);
+        assert_eq!(
+            one.render_sql(),
+            r#"ALTER TABLE "membership" DROP UNIQUE ("person_id")"#
+        );
 
         for op in [&two, &one] {
             assert!(!op.render_sql().ends_with(';'), "{:?}", op);
@@ -1330,7 +1468,10 @@ mod tests {
             assert!(op.is_destructive(), "dropping a constraint is destructive");
         }
         let d = two.describe();
-        assert!(d.contains("booking") && d.contains("day") && d.contains("room"), "{d}");
+        assert!(
+            d.contains("booking") && d.contains("day") && d.contains("room"),
+            "{d}"
+        );
         let d = one.describe();
         assert!(d.contains("membership") && d.contains("person_id"), "{d}");
     }

@@ -322,7 +322,10 @@ fn lww_pick_cross_magnitude_wall_ms_compares_numerically_not_lexically() {
         counter: 0,
         node: "bbbbbbbb".into(),
     };
-    assert_eq!(lww_pick(Some(&ours), Some(&theirs), "z", "a"), LwwSide::Theirs);
+    assert_eq!(
+        lww_pick(Some(&ours), Some(&theirs), "z", "a"),
+        LwwSide::Theirs
+    );
 }
 
 #[test]
@@ -518,7 +521,8 @@ fn append_log_dedup_same_entry() {
 
 #[test]
 fn append_log_non_log_sections_use_text_crdt() {
-    let ancestor = "---\ntitle: P\n---\n## Description\nOriginal description.\n## Log\n- [x] 2026-01-01 Init";
+    let ancestor =
+        "---\ntitle: P\n---\n## Description\nOriginal description.\n## Log\n- [x] 2026-01-01 Init";
     let ours = "---\ntitle: P\n---\n## Description\nUpdated description from laptop.\n## Log\n- [x] 2026-01-01 Init";
     let theirs = "---\ntitle: P\n---\n## Description\nOriginal description.\n## Log\n- [x] 2026-01-01 Init\n- [x] 2026-02-01 New entry";
 

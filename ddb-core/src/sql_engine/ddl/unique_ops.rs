@@ -51,7 +51,10 @@ impl<'a> SqlEngine<'a> {
         // Bounded by the rename count so a (never-expected) cycle in the
         // buffered renames cannot loop forever.
         for _ in 0..=renames.len() {
-            if live_columns.iter().any(|lc| lc.eq_ignore_ascii_case(&current)) {
+            if live_columns
+                .iter()
+                .any(|lc| lc.eq_ignore_ascii_case(&current))
+            {
                 return Some(current);
             }
             match renames.iter().find(|(t, _, new)| {

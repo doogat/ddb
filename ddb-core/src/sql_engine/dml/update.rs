@@ -241,7 +241,10 @@ impl<'a> SqlEngine<'a> {
         Ok(())
     }
 
-    pub(in crate::sql_engine) fn handle_delete(&mut self, del: &sqlparser::ast::Delete) -> Result<SqlResult> {
+    pub(in crate::sql_engine) fn handle_delete(
+        &mut self,
+        del: &sqlparser::ast::Delete,
+    ) -> Result<SqlResult> {
         let from_tables = match &del.from {
             FromTable::WithFromKeyword(tables) | FromTable::WithoutKeyword(tables) => tables,
         };

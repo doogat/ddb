@@ -75,9 +75,8 @@ fn integration_42b_orderby_base_fields_deterministic_pagination() {
     );
 
     // created_at ASC: date order Jan < Feb < Mar < Apr = [n1, n3, n0e, n2].
-    let ob = server.graphql(
-        "{ obnotes(orderBy: { created_at: ASC }) { items { subject } totalCount } }",
-    );
+    let ob = server
+        .graphql("{ obnotes(orderBy: { created_at: ASC }) { items { subject } totalCount } }");
     assert!(
         ob.get("errors").is_none(),
         "orderBy created_at ASC failed: {ob}"
@@ -134,9 +133,8 @@ fn integration_42b_orderby_base_fields_deterministic_pagination() {
     assert!(p2.get("errors").is_none(), "pagination page2 failed: {p2}");
     assert_eq!(subjects(&p2), vec!["n0e", "n2"]);
 
-    let drop = server.graphql(
-        r#"mutation { executeSql(sql: "DROP TABLE obnote CASCADE") { message } }"#,
-    );
+    let drop =
+        server.graphql(r#"mutation { executeSql(sql: "DROP TABLE obnote CASCADE") { message } }"#);
     assert!(
         drop.get("errors").is_none(),
         "DROP TABLE obnote failed: {drop}"

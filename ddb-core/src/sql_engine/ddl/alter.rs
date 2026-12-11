@@ -381,8 +381,11 @@ impl<'a> SqlEngine<'a> {
                 content,
             });
         } else {
-            self.repo
-                .commit_file(&typedef_path, &content, &format!("alter table {table_name}"))?;
+            self.repo.commit_file(
+                &typedef_path,
+                &content,
+                &format!("alter table {table_name}"),
+            )?;
         }
         self.index.index_doogat(&parsed)?;
         Ok(())

@@ -213,7 +213,9 @@ impl Index {
         // structured SINGLETON message. `with_immediate_transaction` is
         // nesting-tolerant: when a SINGLETON write's BEGIN IMMEDIATE is already
         // open it runs inline and that outer transaction owns the commit.
-        super::super::with_immediate_transaction(&self.conn, || self.materialize_all_types_inner(repo))
+        super::super::with_immediate_transaction(&self.conn, || {
+            self.materialize_all_types_inner(repo)
+        })
     }
 
     fn materialize_all_types_inner(

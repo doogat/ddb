@@ -182,7 +182,10 @@ pub(crate) fn doogat_object(name: &str) -> Object {
 
 /// Determine the GQL type name for a REFERENCES column's target.
 /// Falls back to "Doogat" if the target type isn't in the known set.
-pub(super) fn ref_target_gql_type(col: &ColumnDef, known_types: &HashMap<String, String>) -> String {
+pub(super) fn ref_target_gql_type(
+    col: &ColumnDef,
+    known_types: &HashMap<String, String>,
+) -> String {
     let target = col.references.as_deref().unwrap_or("");
     known_types
         .get(target)

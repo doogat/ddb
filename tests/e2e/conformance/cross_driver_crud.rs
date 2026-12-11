@@ -158,7 +158,11 @@ fn created_ids(
         .collect()
 }
 
-fn search_value<'a>(driver: &str, step: usize, result: &'a super::result::ConformanceResult) -> &'a str {
+fn search_value<'a>(
+    driver: &str,
+    step: usize,
+    result: &'a super::result::ConformanceResult,
+) -> &'a str {
     match result {
         super::result::ConformanceResult::Ok {
             value: super::result::ConformanceValue::String(text),
@@ -250,9 +254,15 @@ fn typed_fields_create_stores_native_boolean_and_number_on_graphql() {
     // SQLite has no boolean storage class: a native boolean is stored as an
     // integer (the SQL engine renders BOOLEAN columns back as "true"); the
     // stringified regression stores text "true", which `typeof` reports.
-    assert_eq!(done_type, "integer", "done stored as {done_type} ({done:?}), not a boolean");
+    assert_eq!(
+        done_type, "integer",
+        "done stored as {done_type} ({done:?}), not a boolean"
+    );
     assert_eq!(done, "true", "done must be boolean true, got {done:?}");
-    assert_eq!(priority_type, "integer", "priority stored as {priority_type} ({priority:?})");
+    assert_eq!(
+        priority_type, "integer",
+        "priority stored as {priority_type} ({priority:?})"
+    );
     assert_eq!(priority, "3");
 
     // The index coerces by column type, so SQL alone cannot tell a native
@@ -266,8 +276,8 @@ fn typed_fields_create_stores_native_boolean_and_number_on_graphql() {
         other => panic!("create should return the id, got {other:?}"),
     };
     let path = driver.repo_path().join(format!("ddb/{id}.md"));
-    let stored = std::fs::read_to_string(&path)
-        .unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+    let stored =
+        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
     let frontmatter: Vec<&str> = stored.lines().map(str::trim_end).collect();
     assert!(
         frontmatter.contains(&"done: true"),

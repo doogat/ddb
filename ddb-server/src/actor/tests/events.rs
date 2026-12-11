@@ -56,7 +56,10 @@ fn drain(rx: &mut broadcast::Receiver<DoogatEvent>) -> Vec<Ev> {
 
 /// Kind and type only, for paths that necessarily touch different ids.
 fn shape(events: &[Ev]) -> Vec<(EventKind, Option<String>)> {
-    events.iter().map(|(k, _, t)| (k.clone(), t.clone())).collect()
+    events
+        .iter()
+        .map(|(k, _, t)| (k.clone(), t.clone()))
+        .collect()
 }
 
 fn id_of(z: &ParsedDoogat) -> String {
@@ -77,13 +80,27 @@ fn item() -> Option<String> {
 /// Fresh actor with the `item` type registered.
 async fn parity_actor(dir: &std::path::Path, bus: EventBus) -> ActorHandle {
     let actor = spawn_actor(dir, bus);
-    assert!(actor.apply_schema(ITEM_SCHEMA.into(), false, false).await.unwrap().value.applied);
+    assert!(
+        actor
+            .apply_schema(ITEM_SCHEMA.into(), false, false)
+            .await
+            .unwrap()
+            .value
+            .applied
+    );
     actor
 }
 
 async fn new_item(actor: &ActorHandle, title: &str) -> String {
     let out = actor
-        .create_doogat(Some(title.into()), Some("body".into()), vec![], item(), Default::default(), ConflictAction::default())
+        .create_doogat(
+            Some(title.into()),
+            Some("body".into()),
+            vec![],
+            item(),
+            Default::default(),
+            ConflictAction::default(),
+        )
         .await
         .unwrap();
     id_of(&out.value)
@@ -121,7 +138,14 @@ async fn create_doogat_emits_one_created_event() {
         let mut rx = bus.subscribe();
 
         let value = actor
-            .create_doogat(Some("intent".into()), Some("body".into()), vec![], item(), Default::default(), ConflictAction::default())
+            .create_doogat(
+                Some("intent".into()),
+                Some("body".into()),
+                vec![],
+                item(),
+                Default::default(),
+                ConflictAction::default(),
+            )
             .await
             .unwrap()
             .value;
@@ -178,7 +202,10 @@ async fn delete_doogat_emits_one_deleted_event_failed_delete_emits_none() {
 
         // A failed delete (doogat already gone) emits nothing.
         assert!(actor.delete_doogat(id).await.is_err());
-        assert!(drain(&mut rx).is_empty(), "a failed delete must emit no event");
+        assert!(
+            drain(&mut rx).is_empty(),
+            "a failed delete must emit no event"
+        );
     })
     .await
     .expect("delete event test timed out");
@@ -249,7 +276,14 @@ async fn create_many_emits_one_created_event_per_doogat() {
 async fn singleton_actor(dir: &std::path::Path, bus: EventBus) -> ActorHandle {
     let actor = parity_actor(dir, bus).await;
     let schema = format!("{ITEM_SCHEMA}    singleton: true\n");
-    assert!(actor.apply_schema(schema, false, false).await.unwrap().value.applied);
+    assert!(
+        actor
+            .apply_schema(schema, false, false)
+            .await
+            .unwrap()
+            .value
+            .applied
+    );
     actor
 }
 
@@ -264,7 +298,10 @@ async fn upsert_singleton_emits_created_then_updated_event() {
         let mut rx = bus.subscribe();
         let mut ids = Vec::new();
         for _ in 0..2 {
-            let outcome = actor.upsert_singleton("item".into(), Default::default()).await.unwrap();
+            let outcome = actor
+                .upsert_singleton("item".into(), Default::default())
+                .await
+                .unwrap();
             ids.push(outcome.id);
         }
         let events = drain(&mut rx);
@@ -302,7 +339,9 @@ where
     ActorResult<T>: IntentEmit + ReloadSignal,
 {
     actor
-        .call(intent, ReloadIntent::None, |_svc| -> ActorResult<T> { panic!("verb crashed") })
+        .call(intent, ReloadIntent::None, |_svc| -> ActorResult<T> {
+            panic!("verb crashed")
+        })
         .await
 }
 
@@ -311,7 +350,10 @@ async fn read_family_dropped_reply_yields_structured_error() {
     tokio::time::timeout(Duration::from_secs(30), async {
         let tmp = tempfile::tempdir().unwrap();
         let actor = spawn_actor(tmp.path(), EventBus::new());
-        assert_actor_error(&crash_verb::<ParsedDoogat>(&actor, EventIntent::None).await, DROPPED);
+        assert_actor_error(
+            &crash_verb::<ParsedDoogat>(&actor, EventIntent::None).await,
+            DROPPED,
+        );
         assert_actor_error(&actor.get_doogat("20250101000000".into()).await, GONE);
     })
     .await
@@ -328,10 +370,20 @@ async fn create_family_dropped_reply_yields_structured_error_and_no_event() {
         let dropped = crash_verb::<AppOutput<ParsedDoogat>>(&actor, EventIntent::Created).await;
         assert_actor_error(&dropped, DROPPED);
         let after = actor
-            .create_doogat(Some("t".into()), None, vec![], None, Default::default(), ConflictAction::default())
+            .create_doogat(
+                Some("t".into()),
+                None,
+                vec![],
+                None,
+                Default::default(),
+                ConflictAction::default(),
+            )
             .await;
         assert_actor_error(&after, GONE);
-        assert!(drain(&mut rx).is_empty(), "a crashed create must emit no event");
+        assert!(
+            drain(&mut rx).is_empty(),
+            "a crashed create must emit no event"
+        );
     })
     .await
     .expect("create-family dropped-reply test timed out");
@@ -347,7 +399,10 @@ async fn list_family_dropped_reply_yields_structured_error_and_no_event() {
         let dropped = crash_verb::<Vec<ParsedDoogat>>(&actor, EventIntent::CreateMany).await;
         assert_actor_error(&dropped, DROPPED);
         assert_actor_error(&actor.create_many(vec![create_input("t")]).await, GONE);
-        assert!(drain(&mut rx).is_empty(), "a crashed create-many must emit no event");
+        assert!(
+            drain(&mut rx).is_empty(),
+            "a crashed create-many must emit no event"
+        );
     })
     .await
     .expect("list-family dropped-reply test timed out");
@@ -358,7 +413,10 @@ async fn sql_family_dropped_reply_yields_structured_error() {
     tokio::time::timeout(Duration::from_secs(30), async {
         let tmp = tempfile::tempdir().unwrap();
         let actor = spawn_actor(tmp.path(), EventBus::new());
-        assert_actor_error(&crash_verb::<SqlResult>(&actor, EventIntent::None).await, DROPPED);
+        assert_actor_error(
+            &crash_verb::<SqlResult>(&actor, EventIntent::None).await,
+            DROPPED,
+        );
         assert_actor_error(&actor.execute_sql("SELECT 1".into()).await, GONE);
     })
     .await

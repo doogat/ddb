@@ -16,9 +16,9 @@ use ddb_core::service::DoogatService;
 use ddb_core::sql_engine::{requires_schema_reload, SqlResult};
 use ddb_core::types::{
     BatchCreateInput, BatchUpdateInput, BrokenSequence, CompactOptions, CompactionReport,
-    ConflictAction, ListFilter, MaintenanceReport, OrphanDoogat, PaginatedSearchResult, ParsedDoogat, QueryValue,
-    SearchFilters, SequenceInfo, SequenceNode, StaleDoogat, Suggestion, SyncReport, TableSchema,
-    UnlinkedMention,
+    ConflictAction, ListFilter, MaintenanceReport, OrphanDoogat, PaginatedSearchResult,
+    ParsedDoogat, QueryValue, SearchFilters, SequenceInfo, SequenceNode, StaleDoogat, Suggestion,
+    SyncReport, TableSchema, UnlinkedMention,
 };
 use tokio::sync::{mpsc, oneshot};
 
@@ -368,8 +368,7 @@ impl ActorHandle {
     }
 
     pub async fn execute_batch(&self, statements: Vec<String>) -> ActorResult<Vec<SqlResult>> {
-        let reload =
-            ReloadIntent::Explicit(statements.iter().any(|s| requires_schema_reload(s)));
+        let reload = ReloadIntent::Explicit(statements.iter().any(|s| requires_schema_reload(s)));
         let combined = statements.join(";\n");
         self.call(EventIntent::None, reload, move |svc| {
             svc.execute_batch(&combined)

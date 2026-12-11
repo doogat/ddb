@@ -14,7 +14,8 @@ use ddb_core::ffi::{DoogatDriver, FieldEntryValue, FieldValue, UpdateStructuredI
 use ddb_core::types::ConflictAction;
 use serde_json::{json, Value};
 
-const CREATE_TASK_TABLE: &str = "CREATE TABLE sfi_task (done BOOLEAN, priority INTEGER, note VARCHAR(100))";
+const CREATE_TASK_TABLE: &str =
+    "CREATE TABLE sfi_task (done BOOLEAN, priority INTEGER, note VARCHAR(100))";
 
 /// A fresh repo carrying the `sfi_task` typedef.
 fn repo_with_task_type() -> DdbTestRepo {
@@ -54,7 +55,9 @@ fn assert_native_types(doc: &str, label: &str) {
     // Core numbers are f64, so an integral value serializes as `3.0`; what
     // matters is that it is an unquoted YAML number, not the string "3".
     assert!(
-        lines.iter().any(|l| l == "priority: 3" || l == "priority: 3.0"),
+        lines
+            .iter()
+            .any(|l| l == "priority: 3" || l == "priority: 3.0"),
         "{label}: priority must be stored as a native number, got: {doc}"
     );
 }
@@ -215,15 +218,25 @@ fn rest_null_field_omits_on_create_and_unsets_on_update() {
     );
     assert_note_present(&doogat_file(&repo, &id));
 
-    let resp = server.rest_put(&format!("/doogats/{id}"), json!({ "fields": { "note": null } }));
-    assert_eq!(resp.status(), 200, "REST update with a null field must succeed");
+    let resp = server.rest_put(
+        &format!("/doogats/{id}"),
+        json!({ "fields": { "note": null } }),
+    );
+    assert_eq!(
+        resp.status(),
+        200,
+        "REST update with a null field must succeed"
+    );
     assert_note_absent(&doogat_file(&repo, &id), "REST update");
 }
 
 #[test]
 fn ffi_unset_field_removes_key_on_update() {
     let repo = repo_with_task_type();
-    let id = ffi_create(&repo, vec![ffi_entry("note", FieldValue::Str("draft".to_string()))]);
+    let id = ffi_create(
+        &repo,
+        vec![ffi_entry("note", FieldValue::Str("draft".to_string()))],
+    );
     assert_note_present(&doogat_file(&repo, &id));
 
     ffi_driver(&repo)
@@ -287,7 +300,9 @@ fn graphql_string_variable_for_fields_is_rejected() {
         response["data"].is_null(),
         "a String-typed fields variable must not execute: {response}"
     );
-    let message = response["errors"][0]["message"].as_str().unwrap_or_default();
+    let message = response["errors"][0]["message"]
+        .as_str()
+        .unwrap_or_default();
     assert!(
         message.contains("migrate the GraphQL variable type to JSON"),
         "a String-typed fields variable must be rejected with the migration hint, got: {response}"
@@ -306,7 +321,9 @@ fn graphql_encoded_string_literal_for_fields_is_rejected() {
     let response = server.graphql(
         r#"mutation { createDoogat(input: { title: "GQL legacy", type: "sfi_task", fields: "{\"done\":true}" }) { id } }"#,
     );
-    let message = response["errors"][0]["message"].as_str().unwrap_or_default();
+    let message = response["errors"][0]["message"]
+        .as_str()
+        .unwrap_or_default();
     assert!(
         message.contains("migrate the GraphQL variable type to JSON"),
         "an encoded-string literal must be rejected with the migration hint, got: {response}"

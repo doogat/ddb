@@ -70,7 +70,9 @@ fn head_content(repo: &Path, id: &str) -> String {
 /// Wait for a spawned `ddb` process and return its trimmed stdout, asserting a
 /// clean exit. `label` names the writer in failure messages.
 fn wait_ok(child: Child, label: &str) -> String {
-    let out = child.wait_with_output().expect("failed to wait on ddb process");
+    let out = child
+        .wait_with_output()
+        .expect("failed to wait on ddb process");
     assert!(
         out.status.success(),
         "{label} failed (status {}): stdout={:?} stderr={:?}",

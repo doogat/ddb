@@ -11,7 +11,9 @@ pub type RawFieldsInput = BTreeMap<String, Option<Value>>;
 
 /// Drop null entries; every present value passes through unchanged.
 pub fn normalize_create_fields(raw: RawFieldsInput) -> BTreeMap<String, Value> {
-    raw.into_iter().filter_map(|(k, v)| v.map(|v| (k, v))).collect()
+    raw.into_iter()
+        .filter_map(|(k, v)| v.map(|v| (k, v)))
+        .collect()
 }
 
 /// Split raw input into sets and unsets. Null entries join `unset_fields`
@@ -137,7 +139,10 @@ mod tests {
     #[test]
     fn create_with_only_nulls_yields_an_empty_map() {
         let out = normalize_create_fields(raw(vec![("a", None), ("b", None)]));
-        assert!(out.is_empty(), "all-null create input must yield no fields, got {out:?}");
+        assert!(
+            out.is_empty(),
+            "all-null create input must yield no fields, got {out:?}"
+        );
     }
 
     #[test]
@@ -165,7 +170,10 @@ mod tests {
             );
         }
         assert_eq!(fields, expected, "update must keep native value variants");
-        assert!(unset.is_empty(), "plain sets must unset nothing, got {unset:?}");
+        assert!(
+            unset.is_empty(),
+            "plain sets must unset nothing, got {unset:?}"
+        );
     }
 
     #[test]
@@ -182,7 +190,10 @@ mod tests {
 
         let mut expected = BTreeMap::new();
         expected.insert("theme".to_string(), Value::String("dark".into()));
-        assert_eq!(fields, expected, "a null key must not appear in the set map");
+        assert_eq!(
+            fields, expected,
+            "a null key must not appear in the set map"
+        );
         assert_eq!(
             sorted(unset),
             vec!["legacy".to_string(), "old_count".to_string()],
@@ -199,7 +210,11 @@ mod tests {
         .expect("disjoint null and explicit unsets must merge");
 
         assert_eq!(fields.get("set"), Some(&Value::Bool(true)));
-        assert_eq!(fields.len(), 1, "only the set key belongs in fields, got {fields:?}");
+        assert_eq!(
+            fields.len(),
+            1,
+            "only the set key belongs in fields, got {fields:?}"
+        );
         assert_eq!(
             sorted(unset),
             vec!["from_list".to_string(), "from_null".to_string()],
@@ -251,7 +266,11 @@ mod tests {
         )
         .expect("disjoint null and explicit unsets must merge");
 
-        assert_eq!(fields.len(), 1, "only the set key belongs in fields, got {fields:?}");
+        assert_eq!(
+            fields.len(),
+            1,
+            "only the set key belongs in fields, got {fields:?}"
+        );
         assert_eq!(
             sorted(unset),
             vec![

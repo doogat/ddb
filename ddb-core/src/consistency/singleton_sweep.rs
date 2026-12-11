@@ -185,8 +185,8 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
-    use crate::hlc::append_hlc_trailer;
     use crate::git_ops::GitRepo;
+    use crate::hlc::append_hlc_trailer;
 
     fn temp_repo() -> (TempDir, GitRepo) {
         let dir = TempDir::new().unwrap();
@@ -603,7 +603,15 @@ Body for 20260601000000
         let report = singleton_sweep(&repo, &index, &resolved_at).unwrap();
 
         assert!(report.conflicts_resolved >= 1);
-        let msg = repo.repo.head().unwrap().peel_to_commit().unwrap().message().unwrap().to_string();
+        let msg = repo
+            .repo
+            .head()
+            .unwrap()
+            .peel_to_commit()
+            .unwrap()
+            .message()
+            .unwrap()
+            .to_string();
         let trailer_count = msg.lines().filter(|l| l.starts_with("HLC: ")).count();
         assert_eq!(
             trailer_count, 1,

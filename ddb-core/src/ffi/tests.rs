@@ -796,10 +796,7 @@ fn apply_schema_adds_unique_together_to_existing_type_and_enforces_it() {
     let report = driver
         .apply_schema(APPLY_WIDGET_UNIQUE_LABEL.into(), false, false)
         .expect("adding a unique_together to an existing type must succeed, not fail mid-plan");
-    assert!(
-        report.applied,
-        "adding a unique_together must apply"
-    );
+    assert!(report.applied, "adding a unique_together must apply");
     assert!(
         report
             .ops
@@ -1895,7 +1892,9 @@ fn ffi_search_filtered_by_tag_returns_only_tagged_hits() {
     assert_eq!(sorted_hit_ids(&page.hits), vec![cake]);
     assert_eq!(page.total_count, 1, "total must respect the tag filter");
     assert!(
-        page.hits.iter().all(|h| h.tags.contains(&"sweet".to_string())),
+        page.hits
+            .iter()
+            .all(|h| h.tags.contains(&"sweet".to_string())),
         "every hit must carry the filtered tag"
     );
 }

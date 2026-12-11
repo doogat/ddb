@@ -306,7 +306,13 @@ pub struct ErrorRendering {
 /// transport (legacy `classify`'s per-variant match used to log on REST/NoSQL
 /// directly; that is now centralized here instead of duplicated per caller).
 pub fn error_rendering(app: AppError) -> ErrorRendering {
-    let AppError { code, message, category, field, details } = app;
+    let AppError {
+        code,
+        message,
+        category,
+        field,
+        details,
+    } = app;
     let policy = policy_for(code);
     let message = match policy.and_then(|p| p.display_prefix) {
         Some(p) => message.strip_prefix(p).unwrap_or(&message).to_string(),
@@ -335,7 +341,15 @@ pub fn error_rendering(app: AppError) -> ErrorRendering {
             ffi_variant,
         }
     } else {
-        ErrorRendering { code, message, http_status, category, field, details, ffi_variant }
+        ErrorRendering {
+            code,
+            message,
+            http_status,
+            category,
+            field,
+            details,
+            ffi_variant,
+        }
     }
 }
 

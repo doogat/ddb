@@ -37,7 +37,13 @@ fn integration_26_reference_section_conflict() {
     let out = setup
         .node1
         .ddb()
-        .args(["create", "--title", "Shared note", "--body", "Original body"])
+        .args([
+            "create",
+            "--title",
+            "Shared note",
+            "--body",
+            "Original body",
+        ])
         .output()
         .unwrap();
     let id = String::from_utf8_lossy(&out.stdout).trim().to_string();
