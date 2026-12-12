@@ -15,6 +15,10 @@ Deferred finding with no PRD owner when this stub was minted: batch `20260716112
 
 Issue: [R3] live_table_columns turns query failures into an empty column list and drops row errors with flatten(), so a failed PRAGMA makes every column look new and silently skips duplicate validation before the typedef is written; it must return and propagate a Result (ddb-core/src/sql_engine/ddl/unique_ops.rs:20)
 
+## Triage decision 2026-12-12
+
+Promoted to backlog PRD 00252. Still present: `live_table_columns` ends in `unwrap_or_default()` and drops row errors with `flatten()`. Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.

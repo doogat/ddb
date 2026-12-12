@@ -17,6 +17,10 @@ Issue: partition_conflicts routes EVERY non-reference/, ancestor-less, both-side
 
 Detail: Raised by Blake (blind lens) alone. Orchestrator-verified against sync_manager/mod.rs:107-117: the partition is exactly `if ours.is_empty() || theirs.is_empty() -> delete_edit; else if path.starts_with("reference/") -> binary_ref; else if ancestor.is_none() -> add_add; else normal` - there is no ddb/ prefix test anywhere in it. Verified PRE-EXISTING and out of 00167 scope: partition_conflicts is untouched by both the cycle-1 and cycle-2 diffs, and the pre-00167 two-commit path relocated a misrouted loser to ddb/{id}.md exactly the same way via reassign_single_loser. 00167 changed only the atomicity of the relocation, not the routing that decides what gets relocated. Deferred as its own backlog PRD (add a ddb/ prefix guard to the add-add arm, route non-doogat add-add conflicts to the normal bucket, regression-test a README.md collision) rather than widening a convergence-phase PRD into the conflict-partitioning logic.
 
+## Triage decision 2026-12-12
+
+Closed: fixed by commit e74cf5e (PRD 00168 work). The add-add bucket now needs a doogat path: `is_doogat_path` (`ddb/**.md`) guards the arm in `partition_conflicts` (`ddb-core/src/sync_manager/mod.rs`), and the test `partition_classifies_ancestorless_conflicts_by_doogat_path_shape` pins it. Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.

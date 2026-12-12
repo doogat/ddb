@@ -15,6 +15,10 @@ Deferred finding with no PRD owner when this stub was minted: batch `20260716112
 
 Issue: R2/R15 not resolved. `probe_overlap_with_burst_gets` computes an overlap flag, and the test discards it as `_observed_overlap`. The test therefore still passes against the pre-change single-actor code whenever compact finishes in milliseconds, which the doc comment itself admits. Burst GETs do not make this deterministic. A deterministic alternative needs no hook in `ddb-core`. Reuse `stalled_remote()` from `integration_sync_decoupling.rs`: start a `sync` that blocks the maintenance worker for the libgit2 timeout, assert `!sync.is_finished()`, issue the NoSQL GET, and assert it returns well before the sync ends. At minimum, assert the overlap flag, or rename the test so it does not claim to prove decoupling.
 
+## Triage decision 2026-12-12
+
+Still present; 00233 is a duplicate of this stub. The test still discards the overlap flag. Owned by PRD 00249 as a nice-to-have (the deterministic version reuses its stalled-remote helper). The backlog review of 2026-12-13 moved 00249 to hold for a rewrite; the rewrite must keep this item. Applied on 2026-12-12: the module doc of `tests/e2e/integration_nosql_during_compact.rs` no longer claims that the test proves the decoupling. Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.

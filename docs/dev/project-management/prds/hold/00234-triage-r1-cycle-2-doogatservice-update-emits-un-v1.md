@@ -15,6 +15,10 @@ Deferred finding with no PRD owner when this stub was minted: batch `20260716112
 
 Issue: R1 (cycle 2): DoogatService::update emits UNREGISTERED_TYPE_BASE_ONLY on every transport (CLI stderr, GraphQL/REST warnings), ungated by any policy, while the PRD Transport Impact says CLI/GraphQL/REST are unchanged. No CHANGELOG entry, docs still call the warning create-only, no service-level or non-FFI test pins it.
 
+## Triage decision 2026-12-12
+
+Closed: fixed directly on 2026-12-12. The behavior stays: the warning is emitted only when the update sets an unregistered `type`. It is now documented (`docs/src/guide/building-apps.md`, stable warning codes), in the CHANGELOG, and pinned by the service-level test `update_warns_only_when_it_sets_an_unregistered_type`. Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.

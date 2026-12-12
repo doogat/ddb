@@ -15,6 +15,10 @@ Deferred finding with no PRD owner when this stub was minted: batch `20260716112
 
 Detail: cap 2 reached with 5 unresolved HIGH findings, all classified as regressions introduced by this PRD's own rework: R1 c40ef4f, R2 784fce4, R3 784fce4, R4 784fce4, R5 34c5488
 
+## Triage decision 2026-12-12
+
+Closed as a duplicate: this stub is the umbrella for the five findings R1-R5, which stubs 00239-00243 hold one by one. All five were checked against the code on 2026-12-12 and are still present. Backlog PRD 00252 (harden unique_together evolution) owns them. Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.

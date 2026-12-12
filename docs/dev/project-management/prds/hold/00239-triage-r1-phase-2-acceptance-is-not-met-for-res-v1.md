@@ -15,6 +15,10 @@ Deferred finding with no PRD owner when this stub was minted: batch `20260716112
 
 Issue: [R1] Phase 2 acceptance is not met for REST: both index-evolution conformance fixtures run only Cli and Graphql, there is no REST driver and no REST test for unique_together evolution, while Transport Impact marks REST Guaranteed (tests/e2e/conformance/workflows.rs:349)
 
+## Triage decision 2026-12-12
+
+Promoted to backlog PRD 00252 (Phase 2, REST leg of the two index-evolution fixtures). Still present: both fixtures list only `InterfaceId::Cli` and `InterfaceId::Graphql`. The REST conformance driver does not exist yet; backlog PRD 00175 builds it, and the 00252 task skips with a report if the driver is absent. Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.

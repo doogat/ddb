@@ -15,6 +15,10 @@ Deferred finding with no PRD owner when this stub was minted: batch `20260716112
 
 Issue: [R5] Rename resolution checks live column names before replaying rename history, so a reused name probes the wrong data (b->c, then a->b, then ADD UNIQUE(b) checks original b instead of original a); renames must be replayed backwards chronologically, with a regression test (ddb-core/src/sql_engine/ddl/unique_ops.rs:53)
 
+## Triage decision 2026-12-12
+
+Promoted to backlog PRD 00252, with the regression test the finding asks for (`add_unique_after_chained_renames_checks_the_renamed_data`). Still present: `live_probe_column` tests the live name before it replays the renames. Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.

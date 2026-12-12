@@ -17,6 +17,10 @@ Issue: The promised structured malformed-node warning has no propagation plan: D
 
 Detail: Raised by Bob (codex, doubt lens) at HIGH. Orchestrator-verified against source: DoogatService::unique_id (ddb-core/src/service/write_helpers.rs:244-247) returns Result<DoogatId> and SqlEngine::unique_ids (ddb-core/src/sql_engine/mod.rs:126-150) returns Result<Vec<DoogatId>>; neither carries a warning channel of any kind. PRD 00201:56 promises to 'surface a structured warning naming .git/ddb-node on the create path's existing warning channel' but names no channel, defines no AppWarning code or result shape, and adds no task threading it out to the service, SQL, raw-create or the six transports. As written the warning has nowhere to go, so the Success Metric at 00201:25 that depends on it cannot be met. Same regression-against-the-rework class as the entry above, and the same materiality: a plan-document gap in a held PRD, nothing shipped. FOURTH-CONSECUTIVE-PRD PATTERN: this is the same shape as the 00167 prd-transport-impact-overclaim, 00168 ffi-import-bundle-discards-syncreport and 00169 skip-warning-never-reaches-read-verbs entries above - a PRD asserting a warning/transport surface that does not exist. It now recurs INSIDE a rework that was itself correcting overclaims. This strongly reinforces the standing batch-end request for ONE decision about how Transport Impact and warning-carrying acceptance criteria are authored. Note the fix here is partly blocked on the same backlog work: routing warnings out of read/write verbs is 00175/00176's subject.
 
+## Triage decision 2026-12-12
+
+Still present in the plan text of hold PRD 00201; no code has shipped. Now recorded in 00201 itself (section "Open review findings") as work to do before that PRD leaves hold. No new PRD. Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.

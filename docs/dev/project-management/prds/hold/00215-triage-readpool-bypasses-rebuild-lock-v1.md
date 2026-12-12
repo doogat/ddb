@@ -17,6 +17,10 @@ Issue: ReadPool readers set skip_stale_check, so they never enter the rebuild-lo
 
 Detail: Raised by Bob. Already an explicitly accepted residual gap: named in the design doc's Risks section before implementation, listed in docs/src/technical/invariants.md I10, and independently placed in KNOWN by Eve. Not a regression - ReadPool has always trusted WAL visibility. Recorded here so the gap stays visible at batch end rather than living only in an invariants footnote.
 
+## Triage decision 2026-12-12
+
+Still present, accepted at design time: `docs/src/technical/invariants.md` (I10, gap b) records it. Backlog PRD 00190 replaces the blanket `skip_stale_check=true` on pool readers with a probe and gives rebuilds to the single rebuild owner; check gap b again when 00190 ships. No new PRD. Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.

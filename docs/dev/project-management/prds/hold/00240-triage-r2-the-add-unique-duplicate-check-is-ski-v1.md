@@ -15,6 +15,10 @@ Deferred finding with no PRD owner when this stub was minted: batch `20260716112
 
 Issue: [R2] The add-unique duplicate check is skipped whenever any tuple column is genuinely new (live_probe_column returns None); the typedef is then committed to git before the unique index is built at commit-time rematerialize, so a failing rebuild leaves git declaring a constraint the index does not enforce, surfacing as a raw SQLite error rather than UNIQUE_VIOLATION (ddb-core/src/sql_engine/ddl/unique_ops.rs:86)
 
+## Triage decision 2026-12-12
+
+Promoted to backlog PRD 00252. Still present: the check is skipped when any tuple column is not on the live table (`ddb-core/src/sql_engine/ddl/unique_ops.rs`), and `handle_commit` writes git before it rebuilds the table (`ddb-core/src/sql_engine/transaction.rs`). Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.

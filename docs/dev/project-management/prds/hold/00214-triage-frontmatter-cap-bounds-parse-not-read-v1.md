@@ -17,6 +17,10 @@ Issue: MAX_FRONTMATTER_BYTES bounds serde_yaml parse cost but not read cost: git
 
 Detail: Raised by Bob at HIGH, Alice at MEDIUM, and placed in KNOWN by Eve, who identified the reason it cannot be fixed cheaply: the blob is fully in memory from git2 before any ddb code sees it, so a parse-boundary cap structurally cannot bound read cost. The implementor flagged this as an open question during task 10 and it was never resolved either way - deferring it now is the first time it has been decided rather than left hanging. A real fix needs a streaming blob reader and is its own PRD.
 
+## Triage decision 2026-12-12
+
+Still present, accepted as a known limit: the cap bounds parse cost only, because git2 loads the whole blob before any ddb code sees it. Recorded in `docs/src/technical/invariants.md` (I5) on 2026-12-12. No PRD: the fix is a streaming blob reader or a blob-size guard, and no workflow needs it today. Reopen with a PRD if a large synced file becomes a real cost. Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.

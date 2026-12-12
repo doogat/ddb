@@ -17,6 +17,10 @@ Issue: The malformed-node fallback creates a second node-identity rendering: IDs
 
 Detail: Raised by Bob (codex, doubt lens) at HIGH; Alice, Blake and Carl did not raise it. Orchestrator-verified against source: HlcClock::load (ddb-core/src/git_ops/hlc_clock.rs:42-46) stores the RAW trimmed non-empty .git/ddb-node value as node_id, and the HLC's node field is truncate_node(raw). PRD 00201 lists hlc_clock.rs as 'Read-only: the node-id source reused by the discriminator' (:108), so HlcClock keeps emitting truncate_node(raw) - while 00201's new 'Validated node field' feature (:52-57) HASHES a non-conforming raw value into a different 8-hex string. For a malformed node file (short, non-hex, dash-only) the ID's node field and the HLC trailer's node field would therefore disagree. docs/src/architecture/design-decisions.md:52 rejects a wider discriminator precisely to avoid 'two different renderings of node identity - the ID's and HlcClock's'. The fallback reintroduces on the malformed path the exact drift the decision's own rationale rejects. NOTE: this is a regression finding against the CYCLE-1 REWORK - cycle 1 asked for node-file validation, task 4 added it, and this is a gap in the thing that was added. Materiality: it is a gap in a PLAN DOCUMENT held in dev/local/prds/hold/, which autopilot never drains and which a maintainer must clear via /review-prd-backlog before any batch picks it up. Nothing ships from it today. Fix direction (Bob's): extract one shared node-field resolver used by BOTH HlcClock and ID minting, or explicitly document and justify the divergence in 00201.
 
+## Triage decision 2026-12-12
+
+Still present in the plan text of hold PRD 00201; no code has shipped. Now recorded in 00201 itself (section "Open review findings") as work to do before that PRD leaves hold. No new PRD. Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.

@@ -15,6 +15,10 @@ Deferred finding with no PRD owner when this stub was minted: batch `20260716112
 
 Issue: R2 (cycle 2): the result records extra field is not lossless and nothing documents the limit - a frontmatter map becomes FieldValue::List([]) and nested list/map items are dropped with only a tracing::warn!, so update_structured reports a wrong value rather than an omitted one.
 
+## Triage decision 2026-12-12
+
+Still present, accepted as a known limit: the degrade is deliberate (`core_to_field_value`, pinned by `core_top_level_map_degrades_without_panicking`). `docs/src/technical/ffi.md` now states the limit. Residual: a map still arrives as an empty list (a wrong value, not an omitted one) with a log line only; no PRD. Reopen with a PRD if an FFI app stores map-valued frontmatter. Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.

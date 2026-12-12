@@ -15,6 +15,10 @@ Deferred finding with no PRD owner when this stub was minted: batch `20260716112
 
 Issue: NoSQL docs and code comment describe a mechanism that does not exist. docs/src/technical/server.md:36 and ddb-core/src/nosql.rs:232 say NoSQL reads are serialized against mirror writes via `NoSqlMirrorPort::lock_for_read`. That method exists nowhere (rg finds only those two comments); the trait at ddb-core/src/traits.rs:352 has only the two mirror methods. Commit 92571f5 replaced it with a bounded retry (20 x 10 ms) on the read side only (ddb-core/src/service/utility.rs:121); docs were not updated. The "never two opens competing" claim is false
 
+## Triage decision 2026-12-12
+
+Duplicate of 00229; fixed with it on 2026-12-12. Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.

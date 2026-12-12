@@ -15,6 +15,10 @@ Deferred finding with no PRD owner when this stub was minted: batch `20260716112
 
 Issue: [R4] A column absent from SQLite is not data-free: existing documents can already carry its frontmatter key, so adding that column plus uniqueness skips validation entirely and lets duplicates reach rematerialization after the git commit; effective document values must be validated pre-commit (ddb-core/src/sql_engine/ddl/unique_ops.rs:105)
 
+## Triage decision 2026-12-12
+
+Promoted to backlog PRD 00252. Still present: the duplicate check reads only the live SQLite table, so it does not see a value that exists only in frontmatter. Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.

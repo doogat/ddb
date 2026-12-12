@@ -207,6 +207,13 @@ No dependencies - built first.
 - **Edge case**: the sub-second field overflows within one second → Expected: the mint waits for the next second rather than emitting a duplicate or a malformed ID.
 - **Error case**: a 15-digit or 28-character non-hex ID reaches `DoogatId::is_valid_shape` → Expected: rejected, with the caller surfacing a structured error rather than persisting it.
 
+## Open review findings (resolve before this PRD leaves hold)
+
+Recorded 2026-12-12 from the hold-stub triage. Both are gaps in this plan text; no code has shipped.
+
+- **One node-identity rendering (hold stub 00217).** The "Validated node field" feature hashes a malformed `.git/ddb-node` value, but `HlcClock` stays read-only and keeps `truncate_node(raw)`. For a malformed node file the ID's node field and the HLC trailer's node field then differ, which `docs/src/architecture/design-decisions.md` rejects ("two different renderings of node identity"). Fix the plan: one shared node-field resolver for `HlcClock` and ID minting, or a written reason for the divergence.
+- **Malformed-node warning has no channel (hold stub 00218).** The plan promises a structured warning "on the create path's existing warning channel", but `DoogatService::unique_id` and `SqlEngine::unique_ids` return IDs only. Fix the plan: name the `AppWarning` code and add the tasks that carry it to each create path and transport, or drop the promise and the success metric that depends on it.
+
 ## Risks
 
 - **Sort discontinuity at the switchover**: on a machine east of UTC, the first UTC-minted ID can be numerically lower than the last local-time ID, so a strict "IDs increase over time" assumption breaks once, at upgrade. Mitigation: state it in `data-model.md`; nothing in the codebase may depend on cross-mint monotonicity for correctness — the Phase 0 audit checks for such an assumption and Phase 1 removes any found.

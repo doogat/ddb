@@ -15,6 +15,10 @@ Deferred finding with no PRD owner when this stub was minted: batch `20260716112
 
 Issue: Spec violation: the apply path routes the new ops through new public raw-SQL grammar (`ALTER TABLE x ADD UNIQUE (...)` and `DROP UNIQUE (...)`). The PRD says PgWire has no SQL surface for this and that the constraint execution is internal. These statements are now intercepted by `try_custom_ddl`, so they are reachable from `ddb query`, GraphQL `executeSql` and PgWire. A raw `DROP UNIQUE` skips the `allow_destructive` gate that only `apply_schema` enforces. `docs/src/technical/sql-engine.md` and the CHANGELOG describe it only as apply output, not as user-callable SQL.
 
+## Triage decision 2026-12-12
+
+Promoted to backlog PRD 00252. Decision recorded there: `ALTER TABLE ... ADD UNIQUE` and `ALTER TABLE ... DROP UNIQUE` are imperative DDL, like `SET SINGLETON` and `DROP COLUMN`, and the PRD documents them. The destructive gate belongs to the declarative apply; raw SQL has no such gate for any statement. Rejected: hiding the grammar, and gating only the raw drop. The maintainer can change this decision before PRD 00252 runs. Keep as history; do not un-park.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.
