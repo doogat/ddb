@@ -2,7 +2,7 @@
 
 Verdict: GO (0 Blocking open after the apply pass). 20 PRDs stay in `backlog/`, all READY. 00249 moved to `hold/`.
 
-Start condition: PRD 00252 and two hunks of 00192 are uncommitted work of another session (`Ddb CRLF fix follow-ups`). Start `/run-autopilot` after that session commits them.
+Start condition (measured 2026-12-13 00:24 CET, HEAD `cac9407`): two hunks of 00192 are uncommitted work of another session (`Ddb CRLF fix follow-ups`). Start `/run-autopilot` after that session commits them, when `git status --short docs/dev/project-management/prds/backlog` prints nothing. That session committed 00252 with the review edits in `1f17f7a`.
 
 Scope: `docs/dev/project-management/prds/backlog/` (21 PRDs at the start: 00175, 00187-00199, 00205, 00247-00251, and 00252 which another session added during the apply pass). Context: wip 00186, hold (51 files), previous review `backlog-review-2026-12-10.md`. Law read: `create-prd` SKILL and templates, `ground_prd.py`, autopilot 0.10.0 `cli/policy.py` (plan-expansion gate), `cli/lane.py`, `plan-tasks` steps 4-4.7. The review started 2026-12-12; the apply pass ended 2026-12-13 00:16 CET. All measurements below are from that time unless a line says otherwise.
 
@@ -152,4 +152,4 @@ All are reversible PRD text. None was asked; each follows the standing authoriza
 - 00247: the CI "Dependency policy" result is pending Tier 2 evidence; a red result is a follow-up.
 - 00252: typed creates in the REST fixture; the CLI smoke test asserts the message.
 
-Commit scope: the commit that adds this report holds my edits to 19 backlog PRDs, the 00249 move, and this file. For 00192 it holds only my five changed lines; the two hunks of the other session stay in the work tree. 00252 is not in the commit; the other session commits it with my edits in it.
+Commit scope: `cac9407` (pushed) holds my edits to 19 backlog PRDs, the 00249 move, and this file. For 00192 it holds only my five changed lines; the two hunks of the other session stay in the work tree. 00252 is in `1f17f7a` (the other session's commit), with my edits in it.
