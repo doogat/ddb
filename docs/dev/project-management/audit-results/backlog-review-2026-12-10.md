@@ -227,4 +227,11 @@ Done 2026-12-11, while jink ran its PRD 00040.
   - 00216: already superseded by backlog 00205.
   - Not triaged (outside the list; still hold): 00227 (named as a nice-to-have in 00249), 00208 to 00215, 00217 to 00221, 00229 to 00243.
 - **jink effect.** jink PRD 00033 waits on ddb 00250 and 00251 (and hold 00184 for `unique_together`), not on the hold stubs 00244 and 00245 named in the jink report.
-- **Still open.** wip 00186 review, 00204 FT-8b, 00206 split (after 00180), jink SET ZONE note (after 00198).
+- **00204 FT-8b shipped** (fast-track, 2026-12-11/12; tests c5ff1fc, feature 0b5ebf9, follow-ups c667deb; PRD moved to done/). Eight gates green. Roster: alice, blake, eve and gemini reported, no CRITICAL or HIGH, so no verify or rework. Codex failed twice (`sandbox_apply: Operation not permitted`), so that lens is missing. Report: `docs/dev/tmp/sync-render-kept-verbatim-fast-track-review.md` (gitignored). Eve's open items:
+  - `docs/src/guide/sync.md:63-67` still shows no kept-verbatim sample lines.
+  - `tests/e2e/collision.rs` helper `git_push_master` duplicates `MultiNodeSetup::push`.
+  - `sdl_type_members` in `ddb-server/src/schema/mod.rs` filters line shapes that never occur.
+  - `ddb-server/src/schema/mod.rs` is 824 lines and `build_sync_field` is 105 lines (gemini; both over the repo's soft limits).
+  - Untracked walkthrough `00002-offline-schema-sdl.md` records the SDL without the new field; re-record it through the showboat CLI.
+  - Known limits: the record is one-shot if a later step of the run fails (needs a core change); FFI `import_bundle` gets no signal (PRD 00191); `data-model.md` and `walkthrough.md` `SyncReport` listings predate this diff.
+- **Still open.** wip 00186 review, 00206 split (after 00180), jink SET ZONE note (after 00198), the 00204 items above.
