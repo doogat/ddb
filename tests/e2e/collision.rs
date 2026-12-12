@@ -545,4 +545,13 @@ fn graphql_sync_reports_the_same_kept_verbatim_record_as_the_cli() {
     assert_eq!(records[0]["oldId"], id, "oldId is the colliding id");
     assert_eq!(records[0]["oldPath"], cli_records[0].0.as_str());
     assert_eq!(records[0]["newPath"], cli_records[0].1.as_str());
+
+    // A sync with nothing kept verbatim returns an empty list, never null or a missing key.
+    let again = server
+        .graphql(r#"mutation { sync { collisionLosersKeptVerbatim { oldId oldPath newPath } } }"#);
+    assert_eq!(
+        again["data"]["sync"]["collisionLosersKeptVerbatim"],
+        serde_json::json!([]),
+        "second sync must report an empty list: {again}"
+    );
 }
