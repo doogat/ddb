@@ -9,6 +9,7 @@ use crate::error::to_graphql_error;
 use crate::read_pool::ReadPool;
 use crate::schema::base_types::*;
 use crate::schema::input::decode_fields_value;
+use crate::warning_extension::forward_warnings;
 
 /// Build the per-singleton `update_*` and `upsert_*` mutation fields for one
 /// singleton typedef. Returned in registration order (update first, upsert
@@ -42,7 +43,7 @@ pub(super) fn build_singleton_fields(schema: &TableSchema) -> (Field, Field) {
                 // typedef mutations stay aligned with updateDoogat without
                 // generating per-typedef input objects.
                 let raw = decode_fields_value(Some(ctx.args.try_get("input")?.as_value()))
-                    .map_err(|msg| async_graphql::ServerError::new(msg, None))?;
+                    .map_err(|msg| to_graphql_error(DoogatError::Validation(msg)))?;
                 let (fields, unset_fields) =
                     ddb_core::app_contract::normalize_update_fields(raw, vec![])
                         .map_err(to_graphql_error)?;
@@ -75,6 +76,7 @@ pub(super) fn build_singleton_fields(schema: &TableSchema) -> (Field, Field) {
                     })
                     .await
                     .map_err(to_graphql_error)?;
+                forward_warnings(&ctx, &output.warnings);
                 Ok(Some(FieldValue::owned_any(typed_doogat_to_value(
                     &output.value,
                     &schema,
@@ -97,7 +99,7 @@ pub(super) fn build_singleton_fields(schema: &TableSchema) -> (Field, Field) {
             FieldFuture::new(async move {
                 let a = ctx.data::<ActorHandle>()?;
                 let raw = decode_fields_value(Some(ctx.args.try_get("input")?.as_value()))
-                    .map_err(|msg| async_graphql::ServerError::new(msg, None))?;
+                    .map_err(|msg| to_graphql_error(DoogatError::Validation(msg)))?;
                 let fields = ddb_core::app_contract::normalize_create_fields(raw);
                 let outcome = a
                     .upsert_singleton(table_name.clone(), fields)

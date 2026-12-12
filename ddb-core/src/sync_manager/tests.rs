@@ -2051,6 +2051,20 @@ fn add_add_collision_resolution_is_independent_of_push_direction() {
         "a real reassignment must have happened: the other filename must not equal \
          the colliding id: {universe_1:?}"
     );
+
+    // Pin the loser id to its content-derived value. A wall-clock minter passes
+    // every check above when both universes resolve inside the same second. B
+    // commits later, so A's document (same bytes as in the helper) is the loser.
+    let losing_doc = format!("---\nid: {id}\ntitle: From A\n---\nA body\n");
+    let losing_blob_oid = git2::Oid::hash_object(git2::ObjectType::Blob, losing_doc.as_bytes())
+        .unwrap()
+        .to_string();
+    let loser_id = crate::id_minting::derive_content_id(id, &losing_blob_oid, |_| false);
+    assert!(
+        universe_1.contains(&format!("{}.md", loser_id.0)),
+        "the loser id must derive from the losing blob, expected {}: {universe_1:?}",
+        loser_id.0
+    );
 }
 
 /// A both-sides-present conflict with no merge base, i.e. the shape every

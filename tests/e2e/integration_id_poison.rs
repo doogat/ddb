@@ -164,3 +164,43 @@ fn integration_63_poison_file_graphql_warning() {
         "the skipped file must be named in the warning message: {message:?}"
     );
 }
+
+/// The singleton `update_<type>` mutation runs the same core update as
+/// `updateDoogat`, so it must forward the same warnings (hold stub 00236).
+/// The poison file is planted after the upsert, so the update is the first
+/// mutation that sees it.
+#[test]
+fn singleton_update_forwards_the_reindex_warning() {
+    let repo = DdbTestRepo::init();
+    repo.ddb()
+        .args(["query", "CREATE TABLE poison_cfg (theme TEXT) SINGLETON"])
+        .assert()
+        .success();
+    let server = ServerGuard::start(&repo);
+    let upsert = server.graphql(r#"mutation { upsert_poison_cfg(input: {theme: "dark"}) { id } }"#);
+    assert!(
+        upsert.get("errors").is_none(),
+        "the seed upsert must succeed: {upsert}"
+    );
+
+    std::fs::write(
+        repo.path().join(POISON_PATH),
+        "---\n: invalid yaml [\n---\nbody\n",
+    )
+    .expect("failed to write poison file");
+    git(repo.path(), &["add", "-A"]);
+    git(repo.path(), &["commit", "-m", "add poison doogat"]);
+
+    let update =
+        server.graphql(r#"mutation { update_poison_cfg(input: {theme: "light"}) { theme } }"#);
+    assert_eq!(
+        update["data"]["update_poison_cfg"]["theme"].as_str(),
+        Some("light"),
+        "the update must land despite the poison file: {update}"
+    );
+    assert_eq!(
+        update["extensions"]["warnings"][0]["code"].as_str(),
+        Some("REINDEX_SKIPPED_FILES"),
+        "the singleton update must forward the reindex warning: {update}"
+    );
+}

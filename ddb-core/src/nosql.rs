@@ -225,15 +225,17 @@ impl RedbIndex {
 /// Production `NoSqlMirrorPort` backed by the redb index.
 ///
 /// Opens the database per call because redb holds an exclusive file lock while
-/// a handle is open. `open_lock` serializes those opens, so services sharing
-/// one mirror (behind an `Arc`) never collide on `DatabaseAlreadyOpen` —
-/// including a NoSQL read (`nosql_get`, `nosql_scan_type`, `nosql_scan_tag`,
-/// `nosql_backlinks`) that opens its own handle outside this type via
-/// `NoSqlMirrorPort::lock_for_read`, which `DoogatService` holds for the
-/// read's full duration (not just its own opens): since 00174 split the
-/// write actor and maintenance worker onto separate threads sharing one
-/// mirror, a read racing a maintenance-thread mirror write is a real window,
-/// not a hypothetical one.
+/// a handle is open. `open_lock` serializes the opens made through this type,
+/// so services sharing one mirror (behind an `Arc`) never collide with each
+/// other's mirror writes on `DatabaseAlreadyOpen`. A NoSQL read (`nosql_get`,
+/// `nosql_scan_type`, `nosql_scan_tag`, `nosql_backlinks`) opens its own
+/// handle outside this type and does NOT take `open_lock`: it retries the
+/// open instead (`DoogatService::open_nosql`). A mirror write that finds the
+/// file held by a read fails, and its caller logs the error. The next read
+/// repairs a lost upsert (it re-indexes all documents) but not a lost delete
+/// (`rebuild` only upserts; backlog PRD 00192 closes this). The collision
+/// needs a second process: in one server process, mirror writes and NoSQL
+/// reads both run on the write-actor thread.
 ///
 /// This exclusive-open constraint is also why NoSQL reads stay on the
 /// write-actor's dispatch channel instead of fanning out onto `ReadPool`: a

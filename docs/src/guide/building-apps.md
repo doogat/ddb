@@ -365,7 +365,7 @@ The remaining interfaces defer structured warnings:
 
 **Stable warning codes:**
 
-- `UNREGISTERED_TYPE_BASE_ONLY` — a create named a `type` with no registered `_typedef`, so a base doogat (no typed validation) was created instead of rejecting. Emitted only on the lenient create path (CLI), surfaced on stderr.
+- `UNREGISTERED_TYPE_BASE_ONLY` — a create named a `type` with no registered `_typedef`, so a base doogat (no typed validation) was created instead of rejecting. Emitted on the lenient create path (CLI on stderr, FFI in `CreateResultRecord.warnings`). Also emitted by an update that sets `type` to a name with no registered `_typedef`, on every interface with update: CLI on stderr, GraphQL in `extensions.warnings`, REST in `warnings`, FFI in `UpdateResultRecord.warnings`. The update still lands.
 
 **Unregistered-type create policy** (PRD 00155) — create strictness is an explicit per-caller policy, so the response to an unregistered `type` differs by interface:
 

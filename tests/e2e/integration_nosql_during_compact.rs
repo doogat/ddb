@@ -1,9 +1,12 @@
 //! NoSQL reads must stay responsive while a compact runs. Task 2 moved
 //! `compact` to a dedicated maintenance worker thread, separate from the
 //! write-actor thread that `nosql_get` still dispatches on (00174). This test
-//! proves THAT decoupling is what keeps a NoSQL GET bounded during compact,
-//! not anything added in this task (task 3 only documents the redb
-//! exclusive-open constraint).
+//! checks that a NoSQL GET stays bounded while a compact request is in
+//! flight. It does not prove the decoupling: compact usually ends within
+//! milliseconds, so the GETs may never overlap it, and the test then also
+//! passes against a single-actor server (hold stub 00227). PRD 00249
+//! names the deterministic version (a sync blocked on a stalled remote) as a
+//! nice-to-have.
 
 use crate::common::{DdbTestRepo, ServerGuard};
 use serde_json::json;

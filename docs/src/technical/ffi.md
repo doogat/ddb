@@ -121,6 +121,13 @@ is no `message` argument: the service writes the commit message itself.
 no maps. On update, a `None` member leaves the stored value unchanged and
 `unset_fields` removes frontmatter keys.
 
+Known limit: `FieldValue` has no map variant, and its lists hold scalars only.
+When a stored frontmatter value crosses the boundary outward, a map arrives as
+an empty list, and a list or map nested inside a list is dropped. Each case
+logs a `tracing::warn!` and adds no entry to `warnings`. The same holds for the
+`extra` values on the result records. An app that stores such values must read
+the doogat's raw content for them.
+
 `on_conflict: ConflictActionRecord` (`Error` or `Ignore`) makes
 duplicate-identity handling an explicit caller input instead of a hidden
 default. `create_structured` passes `UnregisteredTypePolicy::BaseOnly`, so an

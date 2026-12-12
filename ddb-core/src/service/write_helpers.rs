@@ -246,12 +246,15 @@ impl<G: GitBackend, I: IndexPort> DoogatService<G, I> {
         Ok(parser::generate_unique_id(exists))
     }
 
-    /// Best-effort dual-write to the NoSQL mirror via the injected port.
-    /// Mirror failures are swallowed (silent best-effort), preserving the prior
-    /// behavior; the production Redb mirror opens the database per call and the
+    /// Best-effort dual-write to the NoSQL mirror via the injected port. A
+    /// mirror failure never fails the write: the mirror is derived, and every
+    /// NoSQL read re-indexes all documents. The failure is logged, not
+    /// dropped. The production Redb mirror opens the database per call and the
     /// no-op mirror does nothing when the `nosql` feature is disabled.
     pub(super) fn nosql_index_doogat(&self, doogat: &ParsedDoogat) {
-        let _ = self.nosql.mirror_index_doogat(doogat);
+        if let Err(e) = self.nosql.mirror_index_doogat(doogat) {
+            tracing::warn!(error = %e, "nosql mirror write failed; the next NoSQL read re-indexes it");
+        }
     }
 }
 

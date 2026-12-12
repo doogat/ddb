@@ -307,6 +307,10 @@ fn graphql_string_variable_for_fields_is_rejected() {
         message.contains("migrate the GraphQL variable type to JSON"),
         "a String-typed fields variable must be rejected with the migration hint, got: {response}"
     );
+    assert_eq!(
+        response["errors"][0]["extensions"]["code"], "VALIDATION_ERROR",
+        "the rejection must carry the invalid-input code, got: {response}"
+    );
     let count = server.graphql(r#"{ search(query: "legacy") { totalCount } }"#);
     assert_eq!(
         count["data"]["search"]["totalCount"], 0,
@@ -332,5 +336,44 @@ fn graphql_encoded_string_literal_for_fields_is_rejected() {
     assert_eq!(
         count["data"]["search"]["totalCount"], 0,
         "a rejected create must write nothing, got: {count}"
+    );
+    assert_eq!(
+        response["errors"][0]["extensions"]["code"], "VALIDATION_ERROR",
+        "the rejection must carry the invalid-input code, got: {response}"
+    );
+}
+
+/// The singleton mutations decode `input` through the same fields decoder, so
+/// the encoded-string shape must fail with the same code (hold stub 00236).
+#[test]
+fn graphql_singleton_encoded_string_input_is_rejected_as_invalid_input() {
+    let repo = DdbTestRepo::init();
+    repo.ddb()
+        .args(["query", "CREATE TABLE sfi_config (theme TEXT) SINGLETON"])
+        .assert()
+        .success();
+    let server = ServerGuard::start(&repo);
+    for mutation in [
+        r#"mutation { upsert_sfi_config(input: "{\"theme\":\"dark\"}") { id } }"#,
+        r#"mutation { update_sfi_config(input: "{\"theme\":\"dark\"}") { id } }"#,
+    ] {
+        let response = server.graphql(mutation);
+        let error = &response["errors"][0];
+        assert!(
+            error["message"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("migrate the GraphQL variable type to JSON"),
+            "an encoded-string input must be rejected with the migration hint, got: {response}"
+        );
+        assert_eq!(
+            error["extensions"]["code"], "VALIDATION_ERROR",
+            "the rejection must carry the invalid-input code, got: {response}"
+        );
+    }
+    let row = server.graphql(r#"{ sfi_config { id } }"#);
+    assert!(
+        row["data"]["sfi_config"].is_null(),
+        "a rejected upsert must write nothing, got: {row}"
     );
 }

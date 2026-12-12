@@ -86,8 +86,12 @@ impl<G: GitBackend, I: IndexPort> DoogatService<G, I> {
         })?;
         // The mirror is derived; update it only after the authoritative write
         // succeeds, so a refused delete cannot remove live mirror records.
+        // A failed mirror delete leaves a stale NoSQL record: the per-read
+        // rebuild only upserts (backlog PRD 00192 makes it remove such records).
         for (id, _) in &plan {
-            let _ = self.nosql.mirror_remove_doogat(id);
+            if let Err(e) = self.nosql.mirror_remove_doogat(id) {
+                tracing::warn!(error = %e, id = %id, "nosql mirror delete failed; the record stays readable over NoSQL");
+            }
         }
         Ok(broken)
     }
