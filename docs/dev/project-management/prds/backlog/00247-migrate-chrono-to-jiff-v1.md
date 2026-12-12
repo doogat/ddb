@@ -27,7 +27,7 @@ ddb maintainers (CI policy) and every downstream app that reads ddb IDs and time
 ### Success Metrics
 
 - `chrono` is not a direct dependency of any workspace crate: `cargo tree -i chrono --workspace -e normal,dev --depth 1` lists only `pgwire` and `postgres-types` as dependents.
-- The `RUSTSEC-2026-0543` ignore entry is gone from `deny.toml`, and the CI "Dependency policy" step passes on the push of this PRD (Tier 2 evidence).
+- The `RUSTSEC-2026-0543` ignore entry is gone from `deny.toml`. Tier 2 evidence, pending after the PRD-end push: the CI "Dependency policy" step passes. The loop records it as pending and does not wait for it.
 - Every pinned format test passes before and after the swap with unchanged expected strings.
 
 ## Functional Decomposition
@@ -60,7 +60,7 @@ ddb maintainers (CI policy) and every downstream app that reads ddb IDs and time
 - **Description**: delete the `RUSTSEC-2026-0543` entry from `deny.toml` once no workspace crate depends on `chrono` directly.
 - **Inputs**: the migrated workspace.
 - **Outputs**: `deny.toml` without the ignore.
-- **Behavior**: if CI's cargo-deny still flags the transitive `chrono`, keep the entry and record the reason in its `reason` text and in this PRD's completion notes.
+- **Behavior**: delete the entry. cargo-deny is not installed on this host (checked 2026-12-12), so the loop runs no local cargo-deny check. The CI result arrives after the PRD-end push. If CI's cargo-deny then flags the transitive `chrono`, restoring the entry with a `reason` that names the transitive path is a follow-up outside this PRD's loop.
 
 ## Structural Decomposition
 
@@ -88,6 +88,7 @@ ddb-core/src/service/
 ddb-core/tests/id_mint_collision.rs            # Maps to: jiff at every call site
 ddb-core/tests/raw_create_mint_collision.rs    # Maps to: jiff at every call site
 ddb-core/Cargo.toml                            # Maps to: jiff at every call site
+ddb-server/tests/graphql_orderby_base_fields_t158.rs  # Maps to: jiff at every call site (a comment names the old crate; reword it)
 ddb-server/src/events.rs                       # Maps to: jiff at every call site
 ddb-server/src/actor/event.rs                  # Maps to: jiff at every call site
 ddb-server/Cargo.toml                          # Maps to: jiff at every call site
@@ -110,6 +111,7 @@ deny.toml                                      # Maps to: Remove the advisory ig
 - **Maps to capability**: Library swap
 - **Responsibility**: ID minting (`ddb-core/src/parser/mod.rs:317`, `ddb-core/src/sql_engine/mod.rs:137`), date math (`ddb-core/src/indexer/graph/health.rs:219`, `ddb-core/src/sync_manager/mod.rs:711`), commit time (`ddb-core/src/git_ops/read.rs:264`), compaction name (`ddb-core/src/compaction/mod.rs:11`), server events (`ddb-server/src/events.rs:18`).
 - **Exports**: none new; signatures change only where a `chrono` type was in a private signature (`parse_date_to_naive`, `doogat_event`).
+- **Call-site list**: grounded 2026-12-10. Earlier PRDs in this backlog can add or move a use (00199 changes the index stamp). The list that counts is what `rg "chrono::|use chrono" --glob "*.rs"` finds at execution.
 
 ### Module: deny policy (deny.toml)
 - **Maps to capability**: Policy cleanup
@@ -145,7 +147,7 @@ No dependencies - built first.
 **Goal**: every direct `chrono` use replaced by `jiff`.
 
 **Tasks**:
-- [ ] Add `jiff` to the three crates, replace every `chrono` use in production and test code (including the `time_fmt` internals), and remove `chrono` from the three `Cargo.toml` files (depends on: Phase 0) - Acceptance: every Phase 0 pin passes with its expected string unchanged; `cargo build`, `cargo clippy --workspace --all-targets` and `cargo test-ci` pass; `rg "chrono::|use chrono" --glob "*.rs"` finds nothing; `cargo tree -i chrono --workspace -e normal,dev --depth 1` lists only `pgwire` and `postgres-types`.
+- [ ] Add `jiff` to the three crates, replace every `chrono` use in production and test code (including the `time_fmt` internals), and remove `chrono` from the three `Cargo.toml` files (depends on: Phase 0) - Acceptance: every Phase 0 pin passes with its expected string unchanged; `cargo build`, `cargo clippy --workspace --all-targets` and `cargo test-ci` pass; `cargo test -p ddb-core --test id_mint_collision --test raw_create_mint_collision` passes (`cargo test-ci` does not run these two integration tests); `rg "chrono::|use chrono" --glob "*.rs"` finds nothing, comments included; `cargo tree -i chrono --workspace -e normal,dev --depth 1` lists only `pgwire` and `postgres-types`.
 - [ ] Check the local-time ID against the system clock (depends on: Phase 0) - Acceptance: in a temp directory (never the project root), the first 10 digits of an ID that `target/debug/ddb create` mints equal the output of `date +%Y%m%d%H` read in the same minute; the commands and both values are recorded in the task's completion notes.
 
 **Exit Criteria**: no direct `chrono` use; every pin unchanged and green.
@@ -154,9 +156,9 @@ No dependencies - built first.
 **Goal**: the deny policy back to no ignore entries.
 
 **Tasks**:
-- [ ] Delete the `RUSTSEC-2026-0543` ignore entry from `deny.toml` (depends on: Phase 1) - Acceptance: `deny.toml` has no `ignore` entry under `[advisories]`; the CI "Dependency policy" step passes on the push of this PRD; if it does not, the entry is restored with a `reason` that names the transitive path, and the completion notes record the CI run id.
+- [ ] Delete the `RUSTSEC-2026-0543` ignore entry from `deny.toml` (depends on: Phase 1) - Acceptance: `deny.toml` has no `ignore` entry under `[advisories]`; `cargo tree -i chrono --workspace -e normal,dev --depth 1` lists only `pgwire` and `postgres-types`; the completion notes say that the CI "Dependency policy" step is pending Tier 2 evidence.
 
-**Exit Criteria**: CI "Dependency policy" green with no ignore, or the restored entry explained.
+**Exit Criteria**: no ignore entry and no direct `chrono` dependency. The CI "Dependency policy" result after the push is Tier 2 evidence; a red result is a follow-up, not a reason to keep this PRD open.
 
 ## Test Strategy
 
@@ -169,7 +171,7 @@ No dependencies - built first.
 
 ## Risks
 
-- **Local time zone lookup differs**: `jiff` finds the system zone in its own way; where it fails it may fall back to UTC (unverified library claim), which would shift new IDs by the UTC offset. Mitigation: the Phase 1 clock check, and CI's Linux, macOS and Windows jobs run the ID tests.
+- **Local time zone lookup differs**: `jiff` finds the system zone in its own way; where it fails it may fall back to UTC (unverified library claim), which would shift new IDs by the UTC offset. Mitigation: the Phase 1 clock check on this host; the per-push CI job runs the ID tests on Linux, and the nightly full-validation jobs run them on macOS and Windows.
 - **RFC 3339 shape drift**: `jiff` writes `Z` for UTC by default (unverified library claim), while today's stored stamps use `+00:00`. Mitigation: `rfc3339_utc` writes the pinned shape explicitly; readers keep accepting both forms.
 - **Transitive chrono stays**: `pgwire` and `postgres-types` still pull `chrono`. This PRD does not remove it; the Phase 2 task handles a CI policy that still flags it.
 

@@ -1,5 +1,5 @@
 ---
-design: skip
+design: run
 catchup: force
 default_model: sonnet
 model_tier_rationale: deletions and a gated migration with named regression tests; the classifier escalates contract edits; catchup forced because 00183 splits crdt_resolver.rs and git_ops/mod.rs
@@ -7,7 +7,7 @@ model_tier_rationale: deletions and a gated migration with named regression test
 
 # Prune dead abstractions and close small fail-loud gaps
 
-**Priority:** hygiene · **Roadmap:** appended 2026-07-16 (last) · **Depends on:** none (each requirement independent; 00183 is done and the line refs below were re-grounded 2026-12-10). (`design: skip`: independent micro-fixes; a design doc adds only ceremony.)
+**Priority:** hygiene · **Roadmap:** appended 2026-07-16 (last) · **Depends on:** none (each requirement independent; 00183 is done and the line refs below were re-grounded 2026-12-10). (`design: run` since the 2026-12-12 backlog review: the `updated_at` item needs a named mechanism, see its Module block. The other items are independent micro-fixes; the design gives each one line.)
 
 Source: `docs/dev/project-management/audit-results/evolution-assessment-2026-07-16.md` F13, L4-L9 (lenses 1, 2, 6).
 
@@ -34,12 +34,13 @@ One pass of independent, individually-tested fixes: gate the auto-migration on p
   - trait: `ddb-core/src/traits.rs:397-404`
   - struct and impl: `ddb-core/src/crdt_resolver/mod.rs:23-34`
   - docs rows to update: `docs/src/architecture/modules.md:13,74,79`
+  - also grounded 2026-12-12: the trait bullet in docs/src/technical/walkthrough.md and the module comment at the top of ddb-core/src/indexer/ports.rs name the removed traits; update both. Remove the imports that the deletions orphan (the clippy gate shows them).
   - The sole production caller uses the free function `resolve_conflicts` (`ddb-core/src/sync_manager/mod.rs:551`).
 - `set_auto_maintenance` stops silently replacing a corrupt config (`ddb-core/src/service/ops.rs:62-63`): the default-on-error config load there propagates the TOML parse error instead. Unit test with malformed TOML.
 - `SearchResult.updated_at` DECIDED (2026-09-05 backlog review): derive it from the git commit time of the file's last change, resolved at index time. A unit test pins that an externally committed edit sets the value to that commit's time; document the semantic and the reindex cost (one revwalk per file) in `docs/src/technical/indexer.md` + `docs/src/guide/building-apps.md`; CHANGELOG `Changed` (public field semantic on every hit-serving transport). Current state (re-grounded 2026-12-10):
   - The index stamps the current time at index time (`ddb-core/src/indexer/mod.rs:287`).
   - It stores that value in the `updated_at` column (`ddb-core/src/indexer/mod.rs:292`).
-  - Search reads it back (`ddb-core/src/indexer/search/mod.rs:457`).
+  - Search reads it back (`ddb-core/src/indexer/search/mod.rs:460`).
   - The reusable building block is `revision_date` (`ddb-core/src/git_ops/read.rs:214`).
   - `resolve_last_date` (`ddb-core/src/indexer/graph/staleness.rs:24-39`) is NOT reusable for this: it is private to the graph module and takes the stored value as its last fallback.
   - The same stored value also feeds the materialized type tables (`ddb-core/src/indexer/materialize/rows.rs:126-135`).
@@ -72,8 +73,9 @@ One pass of independent, individually-tested fixes: gate the auto-migration on p
 - **Exports**: `set_auto_maintenance` (error-propagating).
 
 ### Module: updated_at derivation (ddb-core/src/indexer/mod.rs)
-- **Location**: `ddb-core/src/indexer/mod.rs`, `ddb-core/src/indexer/tests.rs`, `ddb-core/src/service/write_helpers.rs` (only if the index call needs the repo handle)
+- **Location**: `ddb-core/src/indexer/mod.rs`, `ddb-core/src/indexer/rebuild.rs`, `ddb-core/src/indexer/tests/mod.rs`, `ddb-core/src/service/write_helpers.rs` (only if the index call needs the repo handle)
 - **Responsibility**: stamp the stored value from the git commit time, with the index-time fallback.
+- **Mechanism facts (grounded 2026-12-12)**: `index_doogat` takes the parsed doogat only; it has no repo handle. It is a trait method with an implementation in ddb-core/src/indexer/ports.rs, a mock in ddb-core/src/service/mock_index_tests.rs and about 30 production call sites. On the write paths the file was committed just before the index call, so the index time already equals the commit time to the second. The paths that index a file committed earlier are the rebuild and reindex paths in ddb-core/src/indexer/rebuild.rs, and they hold the repo. The design names the mechanism; the candidate is to look up the commit time on those paths only and leave the trait method unchanged. If the design changes the trait method, it lists every caller and adds those files to this Location.
 - **Exports**: no new public symbol.
 
 ### Module: micro-dedupe and e2e (optional items and scenarios)
@@ -103,7 +105,7 @@ One pass of independent, individually-tested fixes: gate the auto-migration on p
 
 ## Success Criteria
 
-**Validation:** per-task local gates are `cargo build`, `cargo clippy --workspace --all-targets`, and `cargo test-ci`, including colocated unit regressions. Author required e2e/integration/conformance scenarios and executable walkthroughs; their heavy execution belongs to Tier 2 CI, not the per-task gate. Retain only CLAUDE.md's conditional e2e run for Claude-routed tasks deleting/replacing code paths. Walkthrough creation uses showboat; any verification uses `dev/bin/safe-showboat-verify`, never the project root. This backlog assumes 00171 has completed the shell-to-Rust harness migration.
+**Validation:** per-task local gates are `cargo build`, `cargo clippy --workspace --all-targets`, and `cargo test-ci`, including colocated unit regressions. `cargo test-ci` runs lib and bin targets only: a test that a task adds or changes under `ddb-server/tests/` or `ddb-core/tests/` is run by name in that task (`cargo test -p ddb-server --test NAME`, the same form for ddb-core). Author required e2e/integration/conformance scenarios and executable walkthroughs; their heavy execution belongs to Tier 2 CI, not the per-task gate. Retain only CLAUDE.md's conditional e2e run for Claude-routed tasks deleting/replacing code paths. Walkthrough creation uses showboat; any verification uses `dev/bin/safe-showboat-verify`, never the project root. This backlog assumes 00171 has completed the shell-to-Rust harness migration.
 
 - Opening a non-ddb repo never writes; the stray `.ddb-version` is gone and stays gone.
 - Two dead traits removed with zero behavior change; corrupt config fails loud; `updated_at` derived from git commit time and documented; optional micro-dedupe and lock/dependency work completed or explicitly skipped with rationale.

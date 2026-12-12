@@ -84,7 +84,7 @@ Downstream apps (jink) whose repos take externally-authored markdown over sync, 
 - **Description**: `describe_consistency_warning` gets rustdoc stating it is the single core definition transports render.
 - **Inputs**: none (docs only).
 - **Outputs**: rustdoc on `describe_consistency_warning` (`ddb-core/src/app_contract/mod.rs:22`).
-- **Behavior**: names the callers so no transport re-invents the text: the CLI (`ddb-cli/src/commands/maintenance.rs:68`), FFI (`ddb-core/src/ffi/driver.rs:222`) and the envelope summary.
+- **Behavior**: names the callers so no transport re-invents the text: the CLI (`ddb-cli/src/commands/maintenance.rs:72`), FFI (`ddb-core/src/ffi/driver.rs:222`) and the envelope summary.
 
 ## Structural Decomposition
 
@@ -172,7 +172,7 @@ No dependencies - built first.
 
 **Tasks**:
 - [ ] Author `tests/e2e/index_eviction_identity.rs` (raw-git commit of `ddb/{stem}.md` whose frontmatter id differs, then modify it into poison and query the survivors) and register the module in `tests/e2e/main.rs` beside the poison_file_reindex module (line 69 of that file) (depends on: Phase 1) - Acceptance: the file defines `stale_row_is_evicted_when_frontmatter_id_differs_from_file_stem` and `cargo build -p ddb-cli` then `cargo test -p ddb-e2e index_eviction_identity` passes (this task replaces an existing code path, so CLAUDE.md's conditional e2e run applies).
-- [ ] Rewrite the eviction paragraph in `docs/src/technical/indexer.md` (line 134) and the I5 "Current state" text in `docs/src/technical/invariants.md` (line 46) to state that eviction keys off the indexed `(id, type)` captured per path, and add a `### Fixed` CHANGELOG entry (depends on: Phase 1) - Acceptance: `rg -n "indexed identity" docs/src/technical/indexer.md docs/src/technical/invariants.md CHANGELOG.md` matches in all three files and `rg -n "00205" CHANGELOG.md` matches under `### Fixed`. Premise: line 134 of the indexer doc still describes poison eviction without naming the indexed identity, and line 46 of the invariants doc still closes I5 on 00169 alone; if either already states identity-true eviction, edit only what remains and report.
+- [ ] Rewrite the eviction paragraph in `docs/src/technical/indexer.md` (line 134) and the I5 "Current state" text in `docs/src/technical/invariants.md` (find it under the I5 heading; line 48 on 2026-12-12, and the file changes often) to state that eviction keys off the indexed `(id, type)` captured per path, and add a `### Fixed` CHANGELOG entry (depends on: Phase 1) - Acceptance: `rg -n "indexed identity" docs/src/technical/indexer.md docs/src/technical/invariants.md CHANGELOG.md` matches in all three files and `rg -n "00205" CHANGELOG.md` matches under `### Fixed`. Premise: line 134 of the indexer doc still describes poison eviction without naming the indexed identity, and the I5 "Current state" paragraph of the invariants doc still closes I5 on 00169 alone; if either already states identity-true eviction, edit only what remains and report.
 - [ ] Add rustdoc to `describe_consistency_warning` (`ddb-core/src/app_contract/mod.rs:22`) naming it the single core warning rendering transports consume (no deps) - Acceptance: `rg -n -B3 "^pub fn describe_consistency_warning" ddb-core/src/app_contract/mod.rs` shows a `///` line. Premise: the function is still undocumented at that line; if rustdoc is already present, skip and report.
 
 **Exit Criteria**: docs, CHANGELOG and an e2e scenario describe and pin identity-true eviction.
@@ -197,7 +197,7 @@ The test-ci alias skips integration targets, so each task's named `cargo test -p
 
 ## Risks
 
-- **The fallback re-opens the bug**: a permissive stem fallback would evict an unrelated row exactly as today. Mitigation: the fallback fires only when `doogats` holds that id at a path normalizing to the changed path, and the added-poison-file test fails if it widens.
+- **The fallback re-opens the bug**: a permissive stem fallback would evict an unrelated row exactly as today. Mitigation: the fallback fires only when `doogats` holds that id at a path that is byte-equal to the changed path (no normalization, see the fallback feature), and the added-poison-file test fails if it widens.
 - **Capture snapshot goes stale mid-pass**: identities captured before indexing could disagree with rows written during it. Mitigation: capture covers only pre-existing rows, the delete leg still runs before indexing, and the rename-shaped test pins that ordering.
 - **Propagating eviction errors turns a warn into a hard failure**: a repo with a broken type table would start erroring where it used to continue. Mitigation: a genuinely absent type table stays a skip (the existence probe's `false` branch), and only real SQLite failures propagate.
 - **Moving `evict_doogats` churns the 00169 regressions**: those tests start at line 6247 of the indexer unit-test file and exercise the private path. Mitigation: the move keeps the method on `Index`, so call sites and existing tests compile unchanged.

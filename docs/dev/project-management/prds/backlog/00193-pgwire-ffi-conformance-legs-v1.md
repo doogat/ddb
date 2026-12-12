@@ -27,9 +27,9 @@ The maintainer (parity drift becomes a CI failure instead of an audit finding) a
 ### Success Metrics
 
 - All six transports (CLI, GraphQL, REST, PgWire, FFI, NoSQL HTTP) run the same golden CRUD and validation workflows through the comparator.
-- A parity divergence on the PgWire or FFI leg fails `cargo test -p ddb-e2e` (rides the blocking gate 00192 establishes).
+- A parity divergence on the PgWire or FFI leg fails `cargo test -p ddb-e2e` (the e2e job that blocks every push in CI, .github/workflows/test.yml; no separate gate exists).
 - The verb-disposition registry covers every app-contract command struct × six transports; a new command without disposition entries fails the e2e suite by construction.
-- Zero remaining pre-decision promise-level labels in the docs; every deliberate divergence is an explicit comparator allowance citing a design decision.
+- Zero remaining pre-decision promise-level labels in the docs; every deliberate divergence is an explicit comparator allowance citing a design decision. Scope of the label rule: the interface-level promise table in transport-policy-inventory.md, its source anchor in building-apps.md, the CRUD-baseline rows, and the paragraph under the interface matrix in building-apps.md that calls FFI and PgWire coverage a conformance downgrade. A `Specialized` label on a capability outside the CRUD baseline (validation error shape, search, attachments, bundles) is a current promise and stays.
 
 ## Functional Decomposition
 
@@ -154,7 +154,7 @@ No dependencies - built first.
 **Goal**: Six-legged comparison with explicit allowances.
 
 **Tasks**:
-- [ ] Wire both drivers into `cross_driver_crud` and `cross_driver_validation` (depends on: Phase 0) - Acceptance: comparisons run all available legs; every deliberate divergence is an explicit allowance entry citing a policy-map row or design decision; no silent skips.
+- [ ] Wire both drivers into `cross_driver_crud` and `cross_driver_validation` (depends on: Phase 0) - Acceptance: comparisons run all available legs; every deliberate divergence is an explicit allowance entry citing a policy-map row or design decision; no silent skips. The comparator has no allowance concept today (grounded 2026-12-12): this task adds it in tests/e2e/conformance/comparator.rs as one named list, where each entry holds the transport, the step or field that it covers, and the cited row or decision.
 - [ ] Allowance load-bearing test (depends on: Phase 0) - Acceptance: a test proves that removing an allowance turns the comparison red.
 - [ ] Build the verb-disposition registry: one table mapping each app-contract command struct → disposition per six transports, with a completeness test that fails when any command lacks entries; non-Guaranteed rows cite their policy-map row or design decision (depends on: Phase 0) - Acceptance: the registry covers every command struct present in ddb-core/src/app_contract/commands.rs at execution, explicitly including the five remote/sync command structs from 00191 (SetRemoteCommand, GetRemoteCommand, SyncCommand, FetchCommand, PushCommand). IndexHealthCommand belongs to 00181, which is parked in hold: it gets its rows when 00181 ships, and the completeness test then forces them. Deleting a row or adding a new command struct without entries fails `cargo test -p ddb-e2e`; the table is mirrored into `transport-policy-inventory.md`.
 
@@ -165,13 +165,13 @@ No dependencies - built first.
 
 **Tasks**:
 - [ ] Re-sync promise-level docs, including `docs/src/technical/conformance-harness.md` (module-structure table gains the two driver rows; the "FFI driver — deferred" / "PgWire driver — deferred" bullets near line 138 of that file are resolved) (depends on: Phase 1) - Acceptance: all six interfaces read CRUD `Guaranteed`; PgWire states FT-6's Shared cross-request transaction rejection and autocommit behavior, while embedded FFI retains Exclusive transactions. PRD 00206 (transaction sessions) and PRD 00180 are parked in hold: describe the current FT-6 behavior only, and do not describe session support. `conformance-harness.md` lists both drivers and no longer defers them; premise re-checked per row (already-correct rows are skipped and reported).
-- [ ] Confirm blocking behavior (depends on: Phase 1) - Acceptance: an injected PgWire/FFI divergence fails `cargo test -p ddb-e2e` under the 00192 gate; revert the injection.
+- [ ] Confirm blocking behavior (depends on: Phase 1) - Acceptance: an injected PgWire/FFI divergence fails `cargo test -p ddb-e2e conformance` locally; revert the injection before the commit. That command is part of the e2e job that blocks every push in CI.
 
 **Exit Criteria**: Same downstream workflow passes conformance on each of the six transports, per the AGENTS.md equivalence rule.
 
 ## Test Strategy
 
-**Validation:** per-task local gates are `cargo build`, `cargo clippy --workspace --all-targets`, and `cargo test-ci`, including colocated unit regressions. Author required e2e/integration/conformance scenarios and executable walkthroughs; their heavy execution belongs to Tier 2 CI, not the per-task gate. Retain only CLAUDE.md's conditional e2e run for Claude-routed tasks deleting/replacing code paths. Walkthrough creation uses showboat; any verification uses `dev/bin/safe-showboat-verify`, never the project root. This backlog assumes 00171 has completed the shell-to-Rust harness migration.
+**Validation:** per-task local gates are `cargo build`, `cargo clippy --workspace --all-targets`, and `cargo test-ci`, including colocated unit regressions. `cargo test-ci` runs lib and bin targets only: a test that a task adds or changes under `ddb-server/tests/` or `ddb-core/tests/` is run by name in that task (`cargo test -p ddb-server --test NAME`, the same form for ddb-core). Author required e2e/integration/conformance scenarios and executable walkthroughs; their heavy execution belongs to Tier 2 CI, not the per-task gate. Retain only CLAUDE.md's conditional e2e run for Claude-routed tasks deleting/replacing code paths. Walkthrough creation uses showboat; any verification uses `dev/bin/safe-showboat-verify`, never the project root. This backlog assumes 00171 has completed the shell-to-Rust harness migration. Every test of this PRD lives in the e2e crate, which `cargo test-ci` excludes: each task runs `cargo build -p ddb-cli` and then `cargo test -p ddb-e2e conformance` as its own gate, and registers its new test module in tests/e2e/conformance/mod.rs.
 
 ### Critical Scenarios
 - **Happy path**: golden CRUD workflow across six legs → Expected: identical canonical outcomes (modulo explicit allowances).

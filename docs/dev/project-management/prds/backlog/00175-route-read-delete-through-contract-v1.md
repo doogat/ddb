@@ -23,7 +23,7 @@ The app contract already defines the read and delete commands and their result D
   - FFI `read_doogat` returns a bare String (`ddb-core/src/ffi/driver.rs:101-103`).
   - FFI `delete_doogat` returns unit and discards the backlinks (`ddb-core/src/ffi/driver.rs:135-140`).
   - GraphQL delete returns Boolean and discards the backlinks (`ddb-server/src/schema/mutations/operations.rs:178-189`).
-  - REST delete returns 204 and discards them (`ddb-server/src/rest.rs:549-555`).
+  - REST delete returns 204 and discards them (`ddb-server/src/rest.rs:557-563`).
   - The actor closure for delete drops them (`ddb-server/src/actor/mod.rs:340-362`).
   - Only the CLI prints a warning line (`ddb-cli/src/commands/crud.rs:124-137`, pinned by `tests/e2e/delete_backlinks.rs`), and it renders the bare tuple list, not the contract shape.
 - Read and delete also drop the reindex warnings that `ensure_fresh` returns (`ddb-core/src/service/mod.rs:161`).
@@ -44,7 +44,7 @@ Downstream apps (jink) that read and delete doogats across transports and need o
 
 ### Contracts (exact, from the reviewed design)
 - New symbols: `raw_content`, `BROKEN_BACKLINK`, `ReadResultRecord`, `DeleteResultRecord`, `BrokenBacklinkRecord`, `brokenBacklinks`, `sourceId`, `sourcePath`, `DeleteResponse`, `driver_rest`, `integration_read_delete_contract`
-- Service: `read` takes a `ReadCommand` and returns the contract output of `ReadResult`; `delete` takes a `DeleteCommand` and returns the contract output of `DeleteResult`. Both attach the reindex warnings from `ensure_fresh`.
+- Service: `read` takes a `ReadCommand` and returns the contract output of `ReadResult`; `delete` takes a `DeleteCommand` and returns the contract output of `DeleteResult`. Both attach the reindex warnings from `ensure_fresh`. Grounded 2026-12-12: pooled server readers skip the stale check (`set_skip_stale_check` in ddb-server/src/read_pool.rs), so a GraphQL or REST read carries no reindex warning until 00190 changes that. Assert the reindex warning on read in core unit tests only; no transport test requires one on a server read.
 - `ReadResult` gains the field `raw_content` (a String): the exact bytes of the one file read that also produced the parsed doogat. No second read.
 - `DeleteCommand` gains the field `message` (an optional String). When it is absent, the commit message is "delete doogat" followed by the id.
 - `DeleteResult` keeps the typed list `broken_backlinks`. Each entry also becomes one warning with the stable code `BROKEN_BACKLINK` and the message "SOURCE_ID (SOURCE_PATH) still references the deleted doogat".
@@ -199,14 +199,14 @@ Depends on 00172 (closure actor, done).
 **Goal**: pin parity, cover, document.
 
 **Tasks**:
-- [ ] Extend the conformance harness's existing `StepOp::ReadDoogat`/`StepOp::DeleteDoogat` (`tests/e2e/conformance/fixture.rs:59,61`; a CLI↔GraphQL not-found read is already asserted in `tests/e2e/conformance/cross_driver_crud.rs:101-129`) into a read + delete parity step (shape + warnings) across CLI+GraphQL+REST. NOTE: the harness currently ships CLI + GraphQL drivers only. Building its REST driver (driver_rest, mirroring driver_graphql over the REST routes) is IN SCOPE for this task; later PRDs reuse it (depends on: Phase 1) - Acceptance: driver_rest exists and the harness asserts identical `ReadResult` fields and the same broken-backlink warning across the three.
+- [ ] Extend the conformance harness's existing `StepOp::ReadDoogat`/`StepOp::DeleteDoogat` (`tests/e2e/conformance/fixture.rs:59,61`; a CLI↔GraphQL not-found read is already asserted in `tests/e2e/conformance/cross_driver_crud.rs:101-129`) into a read + delete parity step (shape + warnings) across CLI+GraphQL+REST. NOTE: the harness currently ships CLI + GraphQL drivers only. Building its REST driver (driver_rest, mirroring driver_graphql over the REST routes) is IN SCOPE for this task; later PRDs reuse it (depends on: Phase 1) - Acceptance: driver_rest exists and the harness asserts identical `ReadResult` fields and the same broken-backlink warning across the three. Each driver maps its own response to one normalized outcome before the comparison: for read, the doogat id, title, type and body; for delete, the list of broken-backlink source ids; for both, the warning codes that the transport returned. The CLI and GraphQL drivers fill the outcome warnings from the response (today they hardcode an empty list for these two steps).
 - [ ] Author the scenarios in the Rust e2e harness (`tests/e2e/`; the shell harness was removed by 00171) — read shape, delete-with-broken-backlink warning — update `docs/src/technical/app-contract.md` + `server.md` + `rest-api.md` + `ffi.md` + `conformance-harness.md` + CHANGELOG, and add a showboat walkthrough for delete-surfaces-warnings under `docs/dev/project-management/walkthroughs/` (depends on: Phase 1) - Acceptance: e2e scenarios green; docs match; walkthrough authored through showboat; CI verification uses `dev/bin/safe-showboat-verify`.
 
 **Exit Criteria**: conformance + scenarios + docs + walkthrough landed.
 
 ## Test Strategy
 
-**Validation:** per-task local gates are `cargo build`, `cargo clippy --workspace --all-targets`, and `cargo test-ci`, including colocated unit regressions. Author required e2e/integration/conformance scenarios and executable walkthroughs; their heavy execution belongs to Tier 2 CI, not the per-task gate. Retain only CLAUDE.md's conditional e2e run for Claude-routed tasks deleting/replacing code paths. Walkthrough creation uses showboat; any verification uses `dev/bin/safe-showboat-verify`, never the project root. This backlog assumes 00171 has completed the shell-to-Rust harness migration.
+**Validation:** per-task local gates are `cargo build`, `cargo clippy --workspace --all-targets`, and `cargo test-ci`, including colocated unit regressions. `cargo test-ci` runs lib and bin targets only: a test that a task adds or changes under `ddb-server/tests/` or `ddb-core/tests/` is run by name in that task (`cargo test -p ddb-server --test NAME`, the same form for ddb-core). Author required e2e/integration/conformance scenarios and executable walkthroughs; their heavy execution belongs to Tier 2 CI, not the per-task gate. Retain only CLAUDE.md's conditional e2e run for Claude-routed tasks deleting/replacing code paths. Walkthrough creation uses showboat; any verification uses `dev/bin/safe-showboat-verify`, never the project root. This backlog assumes 00171 has completed the shell-to-Rust harness migration.
 
 ### Critical Scenarios
 - **Happy path**: read an existing doogat via each transport → Expected: identical `ReadResult`; no warnings.

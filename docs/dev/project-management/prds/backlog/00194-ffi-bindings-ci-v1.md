@@ -24,6 +24,12 @@ Trigger facts (grounded 2026-12-10): `full-validation.yml` has no schedule of it
 
 Script fact (grounded 2026-12-10): line 48 of dev/bin/build-android passes the macOS library name (libddb_core.dylib) to the binding generator. On the Linux runner the host library is libddb_core.so. Make the script pick the host library name; keep the local macOS behavior.
 
+CI prerequisites (grounded 2026-12-12; each one is a job step, not an assumption):
+- dev/bin/build-android needs cargo-ndk, kotlinc and bash 4 or later (it uses an associative array). Install kotlinc on the Linux runner.
+- The kotlinc step of dev/bin/build-android hides a compile failure and falls back to a sources-only jar. In CI a kotlinc failure must fail the job; the local fallback stays.
+- tests/swift resolves the XCFramework at out/swift/DoogatDB.xcframework (tests/swift/Package.swift). The Swift test step runs after the XCFramework build, on the same runner or from its uploaded artifact.
+- tests/kotlin uses the Kotlin JVM plugin 2.3.10 (tests/kotlin/build.gradle.kts). The job installs a JDK that this plugin supports and puts the generated Kotlin sources and the host library where tests/kotlin/README.md says; generated bindings are not in git.
+
 ## Requirements
 
 ### Must have
@@ -53,15 +59,15 @@ Script fact (grounded 2026-12-10): line 48 of dev/bin/build-android passes the m
 - [ ] Pin toolchains (Xcode version on macOS runner; NDK + cargo-ndk on Linux) - Acceptance: versions recorded in the workflow, not floating.
 
 ### Phase 1: Core
-- [ ] XCFramework + .aar build jobs via `dev/bin/build-xcframework` / `dev/bin/build-android` (depends on: Phase 0) - Acceptance: both artifacts produced and uploaded with short retention; the new jobs are added to `mark-validated.needs` (`.github/workflows/full-validation.yml:98-104`) so a red bindings leg blocks the validated stamp. These CI builds are the ONLY verification of the platform artifacts: 00191 verifies bindgen locally and defers the xcframework/.aar builds here (decided 2026-09-05 — this host has no Xcode/NDK/cargo-ndk/kotlinc).
+- [ ] XCFramework + .aar build jobs via `dev/bin/build-xcframework` / `dev/bin/build-android` (depends on: Phase 0) - Acceptance: both artifacts produced and uploaded with short retention; the new jobs are added to `mark-validated.needs` (the job near the end of .github/workflows/full-validation.yml; find it by name, the line numbers move) so a red bindings leg blocks the validated stamp. These CI builds are the ONLY verification of the platform artifacts: 00191 verifies bindgen locally and defers the xcframework/.aar builds here (decided 2026-09-05 — this host has no Xcode/NDK/cargo-ndk/kotlinc).
 - [ ] Run `tests/swift` and `tests/kotlin` suites against generated bindings (depends on: Phase 0) - Acceptance: suites execute and pass in CI, or the premise-reduction path is taken and reported.
 - [ ] Docs note in `docs/src/technical/ffi.md` (depends on: Phase 1 builds) - Acceptance: states that CI guards binding generation and platform builds nightly.
 
 ## Success Criteria
 
-**Validation:** per-task local gates are `cargo build`, `cargo clippy --workspace --all-targets`, and `cargo test-ci`, including colocated unit regressions. Author required e2e/integration/conformance scenarios and executable walkthroughs; their heavy execution belongs to Tier 2 CI, not the per-task gate. Retain only CLAUDE.md's conditional e2e run for Claude-routed tasks deleting/replacing code paths. Walkthrough creation uses showboat; any verification uses `dev/bin/safe-showboat-verify`, never the project root. This backlog assumes 00171 has completed the shell-to-Rust harness migration.
+**Validation:** per-task local gates are `cargo build`, `cargo clippy --workspace --all-targets`, and `cargo test-ci`, including colocated unit regressions. `cargo test-ci` runs lib and bin targets only: a test that a task adds or changes under `ddb-server/tests/` or `ddb-core/tests/` is run by name in that task (`cargo test -p ddb-server --test NAME`, the same form for ddb-core). Author required e2e/integration/conformance scenarios and executable walkthroughs; their heavy execution belongs to Tier 2 CI, not the per-task gate. Retain only CLAUDE.md's conditional e2e run for Claude-routed tasks deleting/replacing code paths. Walkthrough creation uses showboat; any verification uses `dev/bin/safe-showboat-verify`, never the project root. This backlog assumes 00171 has completed the shell-to-Rust harness migration.
 
-- Headless acceptance for the unattended loop (it cannot wait for a GitHub runner): the workflow file parses as YAML, each new job name is in the needs list of mark-validated, and the local binding generation command (`cargo run -p ddb-uniffi-bindgen --bin uniffi-bindgen -- generate`) succeeds for Swift and Kotlin. Where a task says "in CI", the first CI run after the push is the platform proof; the loop records that this run is pending and does not block on it.
+- Headless acceptance for the unattended loop (it cannot wait for a GitHub runner): (1) the workflow file parses as YAML: `ruby -ryaml -e "YAML.load_file('.github/workflows/full-validation.yml')"` exits 0 (system ruby; checked on this host 2026-12-12); (2) each new job name is in the needs list of mark-validated: one `rg -n` call per job name on the workflow file shows the name both as a job key and inside that needs list; (3) local binding generation succeeds for Swift and Kotlin: run `cargo build -p ddb-core`, then `cargo run -p ddb-uniffi-bindgen --bin uniffi-bindgen -- generate --library target/debug/libddb_core.dylib --language swift --out-dir DIR`, then the same command with `--language kotlin`, where DIR is a scratch directory outside the repo (the form in docs/src/technical/ffi.md). Where a task says "in CI", the first CI run after the push is the platform proof; the loop records that this run is pending and does not block on it.
 - Nightly CI fails when binding generation, the XCFramework build, or the .aar build breaks.
 - The existing Swift/Kotlin test suites run in CI (or the documented smoke fallback per the premise re-check).
 - No publishing side effects: release artifacts unchanged.

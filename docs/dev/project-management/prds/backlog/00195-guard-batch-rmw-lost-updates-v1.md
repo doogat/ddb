@@ -44,7 +44,7 @@ Anyone running `ddb fix` / migrations / renames while a server or second process
 - **Description**: guarded variants of commit_batch and commit_files validate complete logical units under the repo write lock before applying any unit's writes/deletions.
 - **Inputs**: logical units containing writes, deletions, and expected path entries (present OID or expected absence), plus a commit message. Capture source bytes and OIDs from the same read snapshot; guard every source that determined the unit, including a quarantine winner/destination.
 - **Outputs**: a GuardedCommitResult with commit: Option<CommitHash>, applied units, and skipped-unit details. No applied change means no commit.
-- **Behavior**: under with_write_lock, compare each unit's expected entries with fresh HEAD; any mismatch skips the entire unit. Apply accepted writes/deletions together using a fresh tree, preserving concurrent changes. A quarantine source deletion and destination write are inseparable and guard expected destination absence. A migration version's rewrites and version marker form one unit: on any stale input defer that version and all dependent later versions without advancing the marker.
+- **Behavior**: under with_write_lock, compare each unit's expected entries with fresh HEAD; any mismatch skips the entire unit. Apply accepted writes/deletions together using a fresh tree, preserving concurrent changes. A quarantine source deletion and destination write are inseparable and guard expected destination absence. A migration version's rewrites and version marker form one unit: on any stale input defer that version and all dependent later versions without advancing the marker. Grounded 2026-12-12: `migrate_all` applies every pending version to each file in one pass and writes one marker (the highest pending version) in the same batch commit, with a marker-only commit when no file changed. So the unit of a migration run is the whole run (all rewrites plus the marker): a stale input skips the run, writes nothing, and a later retry completes it.
 
 #### Feature: Call-site adoption with structured warnings
 - **Description**: the five operations capture coherent read snapshots, declare logical units, and surface skipped operations as structured warnings.
@@ -62,7 +62,7 @@ ddb-core/src/git_ops/
 ├── rename.rs              # Maps to: Call-site adoption (backlink rewrite, via commit_files_guarded)
 ├── trait_impls.rs         # Maps to: trait wiring for the guarded variants
 └── tests.rs               # Maps to: guard unit tests
-ddb-core/src/traits.rs     # Maps to: trait method declarations, if the guarded variants join the git trait
+ddb-core/src/traits.rs     # Maps to: guarded variants declared on DoogatStore (the four consistency operations take a DoogatStore, so the variants are trait methods; the mock store in ddb-core/tests/property_tests.rs implements them too)
 ddb-core/src/consistency/
 ├── mod.rs                 # Maps to: Call-site adoption (fix_all)
 ├── migrations.rs          # Maps to: Call-site adoption (migrate_all, both commit paths)
@@ -100,7 +100,7 @@ CHANGELOG.md
 ### Module: consistency + rename (ddb-core/src/consistency/, git_ops/rename.rs)
 - **Maps to capability**: OID-guarded batch commit
 - **Responsibility**: capture read-time OIDs; adopt the guard; surface drops as `CONCURRENT_EDIT_SKIPPED` warnings.
-- **Exports**: the operation function signatures stay. Three report types gain a warnings list, because none has one today (grounded 2026-12-10): `FixReport` (`ddb-core/src/types/schema.rs:313-317`), `RenameReport` (`ddb-core/src/types/doogat.rs:417-420`) and `SingletonSweepReport` (`ddb-core/src/consistency/singleton_sweep.rs:12-16`). The two migration operations surface the same warnings through their existing return value; the design pins that shape.
+- **Exports**: the operation function signatures stay. Three report types gain a warnings list, because none has one today (grounded 2026-12-10): `FixReport` (`ddb-core/src/types/schema.rs:309-314`), `RenameReport` (`ddb-core/src/types/doogat.rs:417-420`) and `SingletonSweepReport` (`ddb-core/src/consistency/singleton_sweep.rs:12-16`). The two migration operations surface the same warnings through their existing return value; the design pins that shape.
 
 ### Module: warning contract and guarantee documentation (ddb-core/src/app_contract/output.rs; docs/src/technical/git-ops.md)
 - **Maps to capability**: OID-guarded batch commit
@@ -149,7 +149,7 @@ No dependencies - built first (00162's lock already shipped).
 
 ## Test Strategy
 
-**Validation:** per-task local gates are `cargo build`, `cargo clippy --workspace --all-targets`, and `cargo test-ci`, including colocated unit regressions. Author required e2e/integration/conformance scenarios and executable walkthroughs; their heavy execution belongs to Tier 2 CI, not the per-task gate. Retain only CLAUDE.md's conditional e2e run for Claude-routed tasks deleting/replacing code paths. Walkthrough creation uses showboat; any verification uses `dev/bin/safe-showboat-verify`, never the project root. This backlog assumes 00171 has completed the shell-to-Rust harness migration.
+**Validation:** per-task local gates are `cargo build`, `cargo clippy --workspace --all-targets`, and `cargo test-ci`, including colocated unit regressions. `cargo test-ci` runs lib and bin targets only: a test that a task adds or changes under `ddb-server/tests/` or `ddb-core/tests/` is run by name in that task (`cargo test -p ddb-server --test NAME`, the same form for ddb-core). Author required e2e/integration/conformance scenarios and executable walkthroughs; their heavy execution belongs to Tier 2 CI, not the per-task gate. Retain only CLAUDE.md's conditional e2e run for Claude-routed tasks deleting/replacing code paths. Walkthrough creation uses showboat; any verification uses `dev/bin/safe-showboat-verify`, never the project root. This backlog assumes 00171 has completed the shell-to-Rust harness migration.
 
 ### Critical Scenarios
 - **Happy path**: `ddb fix` with no concurrent writes → Expected: identical behavior and commit content to today.
@@ -164,4 +164,4 @@ No dependencies - built first (00162's lock already shipped).
 
 ## Transport Impact
 
-The new structured warning is a public warning-contract addition: update developer guidance, CHANGELOG, and warning-parity fixtures through the compatibility checklist; the reports of these five operations have no warnings field today, so the warning travels on the new warnings list of the three report types, and each transport that already renders one of those reports renders the list (the CLI for fix, migrate and rename; the sync report path for the singleton sweep; any other renderer found at execution). No new transport surface is added. PgWire/NoSQL HTTP: no fix/migrate/rename surface — Intentionally absent. Cross-interface conformance plan: the class is transport-neutral core behavior; the five regression tests + the e2e scenario pin it; the warning shape rides the already-tracked warning-parity work.
+The new structured warning is a public warning-contract addition: update developer guidance, CHANGELOG, and warning-parity fixtures through the compatibility checklist; the reports of these five operations have no warnings field today, so the warning travels on the new warnings list of the three report types, and each transport that already renders one of those reports renders the list (the CLI for fix, migrate and rename; any other renderer found at execution). The singleton sweep runs inside sync, and `SyncReport` gains no field in this PRD (00191 mirrors its eight fields in the FFI record and 00197 derives renders from them): a skipped sweep unit reaches the caller through the warnings of the sync command output that 00191 adds, where the caller uses that output, and through a tracing warning elsewhere. The next sync runs the sweep again, so the skip heals without a caller action. No new transport surface is added. PgWire/NoSQL HTTP: no fix/migrate/rename surface — Intentionally absent. Cross-interface conformance plan: the class is transport-neutral core behavior; the five regression tests + the e2e scenario pin it; the warning shape rides the already-tracked warning-parity work.

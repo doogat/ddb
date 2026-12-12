@@ -26,7 +26,7 @@ Traced paths (re-grounded 2026-12-10):
 - `extract_default` handles the DDL default (`ddb-core/src/sql_engine/helpers/types.rs:152-197`).
 - GraphQL decodes the fields argument in `decode_fields_value` (`ddb-server/src/schema/input.rs:68`).
 - The create rule for a null field is in `normalize_create_fields` (`ddb-core/src/app_contract/fields_normalize.rs:13`).
-- Tests already pin the 00178 null rule at lines 174, 201 and 224 of tests/e2e/integration_structured_fields_input.rs, and line 61 of docs/src/technical/data-model.md documents it.
+- Tests already pin the 00178 null rule in tests/e2e/integration_structured_fields_input.rs (`graphql_null_field_omits_on_create_and_unsets_on_update`, `rest_null_field_omits_on_create_and_unsets_on_update`, `ffi_unset_field_removes_key_on_update`), and line 61 of docs/src/technical/data-model.md documents it.
 - Lead for the matrix: `value_to_sql` renders a NULL literal as the SQL text NULL (`ddb-core/src/sql_engine/helpers/eval.rs:23-36`). That text is input for SQL evaluation. The matrix must show whether it can reach a written document.
 
 ### Target Users
@@ -78,6 +78,8 @@ ddb-core/src/sql_engine/dml/
 └── update.rs               # Maps to: Verdict-driven resolution (only if REAL)
 ddb-core/src/sql_engine/helpers/
 └── eval.rs                 # Maps to: Verdict-driven resolution (only if REAL)
+ddb-core/src/sql_engine/builders/
+└── data_doogat.rs          # Maps to: Verdict-driven resolution (only if REAL; it places column values into document zones)
 ddb-core/src/app_contract/fields_normalize.rs  # Maps to: Verdict-driven resolution (only if REAL)
 ddb-server/src/schema/input.rs                 # Maps to: Verdict-driven resolution (only if REAL)
 docs/src/technical/data-model.md               # Maps to: Conformance pin (absent/null rule)
@@ -129,13 +131,13 @@ No dependencies - built first.
 **Goal**: pinned forever.
 
 **Tasks**:
-- [ ] Add the `typed_create_null_handling` conformance fixture (the drivers present at execution; absent + explicit-null cases per zone using each interface's supported contract) and confirm that `docs/src/technical/data-model.md` states the intended semantics for both the absent and the null case (line 61 already states the 00178 null rule; extend it only if the absent case is missing) (depends on: Phase 1) - Acceptance: `cargo test -p ddb-e2e typed_create_null_handling` passes on the drivers present; docs state the absent/null rule.
+- [ ] Add the `typed_create_null_handling` conformance fixture (the drivers present at execution; absent + explicit-null cases per zone using each interface's supported contract) and confirm that `docs/src/technical/data-model.md` states the intended semantics for both the absent and the null case (line 61 already states the 00178 null rule; extend it only if the absent case is missing) (depends on: Phase 1) - Acceptance: after `cargo build -p ddb-cli`, `cargo test -p ddb-e2e typed_create_null_handling` passes on the drivers present and its summary reports at least one test run (a filter that matches no test also exits 0, so the test function name must contain typed_create_null_handling); docs state the absent/null rule.
 
 **Exit Criteria**: fixture in tree; Tier 1 green.
 
 ## Test Strategy
 
-**Validation:** per-task local gates are `cargo build`, `cargo clippy --workspace --all-targets`, and `cargo test-ci`, including colocated unit regressions. Author required e2e/integration/conformance scenarios and executable walkthroughs; their heavy execution belongs to Tier 2 CI, not the per-task gate. Retain only CLAUDE.md's conditional e2e run for Claude-routed tasks deleting/replacing code paths. Walkthrough creation uses showboat; any verification uses `dev/bin/safe-showboat-verify`, never the project root. This backlog assumes 00171 has completed the shell-to-Rust harness migration.
+**Validation:** per-task local gates are `cargo build`, `cargo clippy --workspace --all-targets`, and `cargo test-ci`, including colocated unit regressions. `cargo test-ci` runs lib and bin targets only: a test that a task adds or changes under `ddb-server/tests/` or `ddb-core/tests/` is run by name in that task (`cargo test -p ddb-server --test NAME`, the same form for ddb-core). Author required e2e/integration/conformance scenarios and executable walkthroughs; their heavy execution belongs to Tier 2 CI, not the per-task gate. Retain only CLAUDE.md's conditional e2e run for Claude-routed tasks deleting/replacing code paths. Walkthrough creation uses showboat; any verification uses `dev/bin/safe-showboat-verify`, never the project root. This backlog assumes 00171 has completed the shell-to-Rust harness migration.
 
 ### Critical Scenarios
 - **Happy path**: typed create with all values present → document unchanged from today (regression net: existing typed-create suites).

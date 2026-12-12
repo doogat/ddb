@@ -142,7 +142,7 @@ No dependencies - built first.
 **Goal**: OS-assigned ports, read back.
 
 **Tasks**:
-- [ ] Extend `run()` so HTTP + pg port `0` binds an ephemeral port and the resolved `local_addr()` numbers are reported back to the caller (no deps) - Acceptance: `run()` with port `0` yields non-zero resolved HTTP + pg ports; an integration test asserts both are bound and distinct.
+- [ ] Extend `run()` so HTTP + pg port `0` binds an ephemeral port and the resolved `local_addr()` numbers are reported back to the caller (no deps) - Acceptance: `run()` with port `0` yields non-zero resolved HTTP + pg ports; a tokio test in the lib tests of the server crate (it runs under `cargo test-ci`) asserts both are bound and distinct.
 
 **Exit Criteria**: the server can bind free ports and surface them.
 
@@ -150,7 +150,7 @@ No dependencies - built first.
 **Goal**: the `--ephemeral` mode end to end.
 
 **Tasks**:
-- [ ] Add `ephemeral` to `Command::Serve` → `maintenance::serve`; on `--ephemeral` create a tempdir, init it, run with port `0`, print the JSON connection block on stdout, and drop the tempdir on SIGINT/SIGTERM (depends on: Phase 0) - Acceptance: `ddb serve --ephemeral` prints a single parseable `{ url, pg_port, token, data_dir }` block; SIGTERM removes the tempdir.
+- [ ] Add `ephemeral` to `Command::Serve` → `maintenance::serve`; on `--ephemeral` create a tempdir, init it, run with port `0`, print the JSON connection block on stdout, and drop the tempdir on SIGINT/SIGTERM (depends on: Phase 0) - Acceptance: `ddb serve --ephemeral` prints a single parseable `{ url, pg_port, token, data_dir }` block; SIGTERM removes the tempdir (asserted on Unix only, see Risks: Windows signals).
 
 **Exit Criteria**: ephemeral boot + connection block + teardown work.
 
@@ -159,13 +159,13 @@ No dependencies - built first.
 
 **Tasks**:
 - [ ] `tests/e2e/` test: spawn `--ephemeral`, parse the block, run a CRUD round-trip on the printed url/token, assert the tempdir is gone after teardown (depends on: Phase 1) - Acceptance: spawn → parse → CRUD → teardown all pass.
-- [ ] Add e2e scenarios in the Rust harness (`tests/e2e/`; the shell harness was removed by 00171) beyond the Phase-2 CRUD round-trip (concurrent double-spawn distinct ports; teardown) + a walkthrough (new CLI mode) + docs (`docs/src/technical/server.md` ephemeral mode, `docs/src/guide/building-apps.md` testing section) + CHANGELOG (depends on: Phase 1) - Acceptance: e2e scenarios green; docs describe the connection-block contract. Include the `ephemeral_serve` registry addition (appended, see Capability registry) and update the three pinned-order tests; Acceptance also requires the flag to match compiled availability and the implemented workflow.
+- [ ] Add e2e scenarios in the Rust harness (`tests/e2e/`; the shell harness was removed by 00171) beyond the Phase-2 CRUD round-trip (concurrent double-spawn distinct ports; teardown) + a walkthrough (new CLI mode) + docs (`docs/src/technical/server.md` ephemeral mode, `docs/src/guide/building-apps.md` testing section) + CHANGELOG (depends on: Phase 1) - Acceptance: e2e scenarios green; docs describe the connection-block contract. Include the `ephemeral_serve` registry addition (appended, see Capability registry) and update the two literal pinned-order tests (see Capability registry); Acceptance also requires the flag to match compiled availability and the implemented workflow.
 
 **Exit Criteria**: e2e + scenarios + docs landed.
 
 ## Test Strategy
 
-**Validation:** per-task local gates are `cargo build`, `cargo clippy --workspace --all-targets`, and `cargo test-ci`, including colocated unit regressions. Author required e2e/integration/conformance scenarios and executable walkthroughs; their heavy execution belongs to Tier 2 CI, not the per-task gate. Retain only CLAUDE.md's conditional e2e run for Claude-routed tasks deleting/replacing code paths. Walkthrough creation uses showboat; any verification uses `dev/bin/safe-showboat-verify`, never the project root. This backlog assumes 00171 has completed the shell-to-Rust harness migration.
+**Validation:** per-task local gates are `cargo build`, `cargo clippy --workspace --all-targets`, and `cargo test-ci`, including colocated unit regressions. `cargo test-ci` runs lib and bin targets only: a test that a task adds or changes under `ddb-server/tests/` or `ddb-core/tests/` is run by name in that task (`cargo test -p ddb-server --test NAME`, the same form for ddb-core). Author required e2e/integration/conformance scenarios and executable walkthroughs; their heavy execution belongs to Tier 2 CI, not the per-task gate. Retain only CLAUDE.md's conditional e2e run for Claude-routed tasks deleting/replacing code paths. Walkthrough creation uses showboat; any verification uses `dev/bin/safe-showboat-verify`, never the project root. This backlog assumes 00171 has completed the shell-to-Rust harness migration.
 
 ### Critical Scenarios
 - **Happy path**: spawn `ddb serve --ephemeral`, parse the block, `createDoogat` + read back on the printed url/token → success.
@@ -174,15 +174,15 @@ No dependencies - built first.
 
 ## Risks
 
-- **Port read-back plumbing**: `run()` today takes `Option<u16>` and binds `cfg.port`; port `0` requires reading `local_addr()` and threading both the HTTP and pgwire resolved ports back to the CLI. Mitigation: expose the resolved ports from the bind step; test both.
+- **Port read-back plumbing**: `run()` today takes `Option<u16>` and binds `cfg.port`; port `0` requires reading `local_addr()` and threading both the HTTP and pgwire resolved ports back to the CLI. Mitigation: expose the resolved ports from the bind step; test both. Grounded 2026-12-12: `run()` returns only when the server stops, so its return value cannot carry the ports; the design names the hand-off (for example a split into a bind step and a serve step). The stderr banner prints the configured port before the bind, so with port `0` it must print the resolved port (the e2e `ServerGuard` reads that banner). `ServerConfig::load` always reads the user's config directory and has no token-file override; the ephemeral branch needs one (ddb-server/src/config.rs is in scope) so the token stays inside the tempdir.
 - **Stdout hygiene**: any stray stdout line breaks block parsing. Mitigation: stdout is ALREADY clean (re-grounded 2026-12-10) — "auth token:" (`ddb-server/src/lib.rs:52`), "listening on" (`ddb-server/src/lib.rs:86`), and "pgwire listening on" (`ddb-server/src/pgwire.rs:348`) are all `eprintln!`, and tracing is stderr-bound — so the work is only ADDING the one JSON stdout write, not relocating existing output; the test parses stdout strictly.
 - **Teardown on hard kill**: SIGKILL cannot run cleanup and leaks the tempdir. Mitigation: use an OS temp path (reaped by the OS) with a `ddb-ephemeral-*` prefix; document that SIGKILL leaks; rely on SIGINT/SIGTERM/ctrl-c.
-- **Windows signals**: SIGTERM semantics differ on Windows. Mitigation: use the cross-platform `tokio::signal::ctrl_c` (unverified library claim) plus the Unix SIGTERM handler; the Windows stop path is exercised by the e2e teardown scenario on CI's windows leg (the shell harness is gone by this PRD's slot — 00171).
+- **Windows signals**: SIGTERM semantics differ on Windows. Mitigation: use the cross-platform `tokio::signal::ctrl_c` (unverified library claim) plus the Unix SIGTERM handler; the e2e teardown assertions (signal sent, tempdir gone) are Unix-only, behind `#[cfg(unix)]`. On Windows the scenario asserts spawn, connection block and CRUD, then ends the child with kill; a test process cannot send ctrl-c to a child there without extra tooling. The Windows ctrl-c path ships untested and the docs say so.
 - **pgwire port read-back**: the pgwire listener starts separately from the axum listener (line 89 of ddb-server/src/lib.rs), so both resolved ports must be surfaced, not just HTTP. Mitigation: read `local_addr()` from each listener and include both in the connection block; test that the printed `pg_port` is reachable.
 - **Init cost per spawn**: auto-`ddb init` on every ephemeral boot adds startup latency to a downstream suite. Mitigation: keep init minimal (empty repo, no bundled types unless requested) and document the per-spawn cost.
 - **The e2e `ServerGuard` cannot exercise SIGTERM teardown as-is**: it probes ports from a counter (19100+), scrapes stderr banners for readiness, and tears down with `child.kill()` (`tests/e2e/common.rs:34-56,81-102,329-333`). Mitigation: the Phase 2 e2e spawns `--ephemeral` directly and sends SIGTERM itself; swapping `ServerGuard` onto `--ephemeral` is optional follow-up work, not this PRD's scope.
 
-**Capability registry (from 00186, on master):** append ephemeral_serve to the FLAGS list in `ddb-server/src/capabilities.rs:3-11`. The list is in stable insertion order, not sorted, and three tests pin the exact order: `ddb-server/src/capabilities.rs:27-43`, `tests/e2e/health_capabilities.rs:4-13`, `ddb-server/tests/graphql_capabilities.rs:54-57`. Extend all three. Publish the flag only with this implemented surface; document the applicable interface/workflow and compile-time availability. Internal refactors and tests are not separate flags.
+**Capability registry (from 00186, on master):** append ephemeral_serve to the FLAGS list in `ddb-server/src/capabilities.rs`, after the last flag present at execution (earlier PRDs in this backlog also append flags; do not hard-code a count or a line number). The list is in stable insertion order, not sorted. Two tests pin the exact order with a literal `EXPECTED_FLAGS` list: the unit test in `ddb-server/src/capabilities.rs` and `tests/e2e/health_capabilities.rs`. Extend both. `ddb-server/tests/graphql_capabilities.rs` compares the served flags with the registry and needs no edit (grounded 2026-12-12). Publish the flag only with this implemented surface; document the applicable interface/workflow and compile-time availability. Internal refactors and tests are not separate flags.
 
 ## Transport Impact
 

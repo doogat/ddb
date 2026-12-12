@@ -29,6 +29,10 @@ Current write legs (re-grounded 2026-12-10; the divergence is real):
 - That function calls `materialize_single` for edited referrers and commits with `commit_batch` (`ddb-core/src/sql_engine/delete.rs:45-97`).
 - Delete planning is already shared: the service path and the SQL path call the same cascade planner (`ddb-core/src/cascade_delete.rs:19`). Only the execution forks.
 - No SQL DML leg writes the NoSQL mirror. SQL INSERT and SQL UPDATE do not call the shared materialize helper.
+- SQL UPDATE commits with `commit_files` inside `handle_update`.
+- The service side has no single plan today (grounded 2026-12-12). ddb-core/src/service/write_helpers.rs holds one shared step (`reindex_and_rematerialize`: parse, index, mirror, materialize), used by the update and batch verbs. The create and delete verbs call `materialize_single` and `nosql_index_doogat` directly. So the plan is a consolidation of several call sites, not a move of one existing body.
+
+Decided 2026-12-12 (backlog review): the shared plan writes the NoSQL mirror for SQL DML too, best-effort, as the service path does. This is the one accepted difference. NoSQL reads already rebuild the mirror on each call, so read results do not change. Any other divergence that the inventory finds keeps the service-path behavior if the existing SQL tests stay green; if they do not, the task stops and writes the divergence in the inventory note.
 
 ### Target Users
 
@@ -38,7 +42,7 @@ Platform maintainers (every write-semantic feature currently costs N implementat
 
 - One core write plan (validate → git write → materialize → junctions) executed by BOTH `DoogatService` verbs and `sql_engine` DML handlers.
 - A new write-semantic rule added in one place is enforced on service create, SQL INSERT, and SQL UPDATE by construction — pinned by one three-entry test.
-- No public behavior change: existing sql_engine tests and e2e stay green; the DML files shed their duplicated write legs (measurable line-count drop against the 2026-12-10 baseline in Risks).
+- No public behavior change except the decided mirror write (see Problem Statement): existing sql_engine tests and e2e stay green; the DML files shed their duplicated write legs (measurable line-count drop against the baseline in Risks).
 
 ## Functional Decomposition
 
@@ -48,7 +52,7 @@ Platform maintainers (every write-semantic feature currently costs N implementat
 - **Description**: the shared write sequence (validate → git write → materialize → junctions → singleton enforcement) extracted into one core function/struct consumed by the service verbs.
 - **Inputs**: the validated column values / parsed content the service write helpers already produce.
 - **Outputs**: the committed doogat + index/materialization side effects, identical to today's service-verb behavior.
-- **Behavior**: pure refactor inside `ddb-core/src/service/write_helpers.rs` (the plan lives there; no new file): the existing service verbs (create, update, delete, batch) consume the extracted plan; behavior byte-identical, existing tests are the oracle.
+- **Behavior**: behavior-preserving consolidation into `ddb-core/src/service/write_helpers.rs` (the plan lives there; no new file): the existing service verbs (create, update, delete, batch) consume the plan; observable behavior is identical, and the existing tests are the oracle.
 
 #### Feature: DML compiles into the plan
 - **Description**: the SQL INSERT/UPDATE/DELETE handlers execute their post-validation legs through the shared plan instead of their own copies.
@@ -90,7 +94,7 @@ docs/src/technical/
 └── walkthrough.md
 docs/src/architecture/modules.md
 docs/dev/project-management/audit-results/00196-write-semantics-inventory.md  # NEW: Divergence inventory table
-CHANGELOG.md               # only if behavior changed (target: none)
+CHANGELOG.md               # only if a test shows a visible behavior change (target: none)
 ```
 
 ### Module: write plan (ddb-core/src/service/write_helpers.rs)
@@ -135,8 +139,8 @@ Depends on 00175-00178 (contract block landed).
 **Goal**: one plan; INSERT rides it.
 
 **Tasks**:
-- [ ] Extract the shared write plan from the service write helpers (pure refactor); route `service/{create,update,delete,batch}` through it (depends on: Phase 0) - Acceptance: existing service tests green, including delete-specific backlink/report behavior and transaction boundaries; moved logic diffed the 00156 way (byte-equivalent bodies).
-- [ ] Route `handle_insert`'s post-validation legs (git write, materialize, junctions, singleton) through the plan; delete the superseded copies in `ddb-core/src/sql_engine/dml/insert.rs` (depends on: extraction) - Acceptance: existing INSERT tests green; a new three-entry test proves one added rule fires on service create AND SQL INSERT; the line count of that file drops below its 2026-12-10 baseline of 325.
+- [ ] Consolidate the shared write plan in the service write helpers (behavior-preserving); route `service/{create,update,delete,batch}` through it (depends on: Phase 0) - Acceptance: existing service tests green with no test edit, including delete-specific backlink/report behavior and transaction boundaries; a body that moves without a change is diffed the 00156 way (byte-equivalent); each call site that the plan replaces is listed in the inventory note with its old order of steps.
+- [ ] Route `handle_insert`'s post-validation legs (git write, materialize, junctions, singleton) through the plan; delete the superseded copies in `ddb-core/src/sql_engine/dml/insert.rs` (depends on: extraction) - Acceptance: existing INSERT tests green; a new three-entry test proves one added rule fires on service create AND SQL INSERT; the line count of that file drops below the count it has when the task starts (328 on 2026-12-12; measure with `wc -l` before the first edit and put both numbers in the completion notes).
 
 **Exit Criteria**: INSERT and service writes share one plan; three-entry test green for create+INSERT.
 
@@ -151,7 +155,7 @@ Depends on 00175-00178 (contract block landed).
 
 ## Test Strategy
 
-**Validation:** per-task local gates are `cargo build`, `cargo clippy --workspace --all-targets`, and `cargo test-ci`, including colocated unit regressions. Author required e2e/integration/conformance scenarios and executable walkthroughs; their heavy execution belongs to Tier 2 CI, not the per-task gate. Retain only CLAUDE.md's conditional e2e run for Claude-routed tasks deleting/replacing code paths. Walkthrough creation uses showboat; any verification uses `dev/bin/safe-showboat-verify`, never the project root. This backlog assumes 00171 has completed the shell-to-Rust harness migration.
+**Validation:** per-task local gates are `cargo build`, `cargo clippy --workspace --all-targets`, and `cargo test-ci`, including colocated unit regressions. `cargo test-ci` runs lib and bin targets only: a test that a task adds or changes under `ddb-server/tests/` or `ddb-core/tests/` is run by name in that task (`cargo test -p ddb-server --test NAME`, the same form for ddb-core). Author required e2e/integration/conformance scenarios and executable walkthroughs; their heavy execution belongs to Tier 2 CI, not the per-task gate. Retain only CLAUDE.md's conditional e2e run for Claude-routed tasks deleting/replacing code paths. Walkthrough creation uses showboat; any verification uses `dev/bin/safe-showboat-verify`, never the project root. This backlog assumes 00171 has completed the shell-to-Rust harness migration.
 
 ### Critical Scenarios
 - **Happy path**: existing sql_engine INSERT/UPDATE/DELETE suites pass unchanged against the plan-routed handlers.
@@ -160,7 +164,7 @@ Depends on 00175-00178 (contract block landed).
 
 ## Risks
 
-- **DML size**: baseline 2026-12-10 is 1465 lines across the five files under ddb-core/src/sql_engine/dml/ (mod 102, insert 325, update 551, validate 212, materialize_row 275) plus 116 in ddb-core/src/sql_engine/delete.rs. Mitigation: 00183 (done) already split the file; one handler per task keeps each diff reviewable.
+- **DML size**: baseline 2026-12-12 is 1471 lines across the five files under ddb-core/src/sql_engine/dml/ (mod 102, insert 328, update 554, validate 212, materialize_row 275) plus 116 in ddb-core/src/sql_engine/delete.rs. Earlier PRDs in this backlog can change these numbers; measure again at execution. Mitigation: 00183 (done) already split the file; one handler per task keeps each diff reviewable.
 - **Transactional DDL interaction**: the buffer boundary around the plan's commit step must stay explicit. Mitigation: the existing 00161 transaction tests are the oracle; the boundary is named in the plan's design.
 - **Hidden semantic differences between the legs**: the Phase 0 inventory exists precisely to surface them before unification; any genuine behavioral divergence found becomes a named decision, not a silent pick.
 
