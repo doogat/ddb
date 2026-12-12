@@ -80,6 +80,8 @@ jobs:
 
   windows-full:
     runs-on: windows-latest
+    # Bounds a hang: WinHTTP ignores libgit2's remote timeout (PRD 00249).
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
@@ -93,7 +95,10 @@ jobs:
       - name: Full cargo test suite
         env:
           PROPTEST_CASES: 50
-        run: cargo test-full
+        # --no-fail-fast: the remote-timeout tests in ddb-core fail on Windows
+        # until PRD 00249 ships. Without the flag, cargo stops there and the
+        # server, integration and e2e test binaries never run on Windows.
+        run: cargo test-full --no-fail-fast
 
   mark-validated:
     needs:
