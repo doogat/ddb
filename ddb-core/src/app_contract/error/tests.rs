@@ -678,10 +678,20 @@ fn internal_rendering_logs_unredacted_message_once_and_non_internal_logs_nothing
         String::from_utf8(bytes).unwrap()
     }
 
-    let logged = capture(structured(
-        codes::SCHEMA_APPLY_PARTIAL,
-        "halted after 2 of 3",
-    ));
+    // Callsite interest is process-global: a parallel test's subscriber change
+    // can land between `rebuild_interest_cache` and `render` and cache "never"
+    // (seen under llvm-cov). Retry only the zero-event case; the exact-once
+    // assertion below still holds for the attempt that is kept.
+    let mut logged = String::new();
+    for _ in 0..10 {
+        logged = capture(structured(
+            codes::SCHEMA_APPLY_PARTIAL,
+            "halted after 2 of 3",
+        ));
+        if logged.contains("ERROR") {
+            break;
+        }
+    }
     assert_eq!(
         logged.matches("ERROR").count(),
         1,

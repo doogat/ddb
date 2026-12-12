@@ -66,6 +66,15 @@ The sync cycle:
 sync: bidirectional | commits: 1 | conflicts resolved: 0
 ```
 
+When two devices add the same id and the losing file has no frontmatter block, sync keeps that file as written and lists it (`ddb bundle import` prints the same lines):
+
+```text
+  collision losers kept verbatim: 1
+    ddb/20260101120000.md -> ddb/20260101120001.md
+```
+
+Such a file is not indexed until you add a frontmatter block to it and commit. See [Sync](../technical/sync.md) for the steps.
+
 ## Conflict Resolution
 
 When both devices edit the same doogat between syncs, Doogat DB resolves conflicts automatically:

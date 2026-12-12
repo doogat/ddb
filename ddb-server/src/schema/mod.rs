@@ -208,7 +208,7 @@ mod tests {
         }
     }
 
-    /// Body lines of `type <name> {` in `sdl`, trimmed, without description lines.
+    /// Body lines of `type <name> {` in `sdl`, trimmed.
     fn sdl_type_members(sdl: &str, name: &str) -> Vec<String> {
         let header = format!("type {name} {{");
         let start = sdl
@@ -220,7 +220,7 @@ mod tests {
         body[..end]
             .lines()
             .map(str::trim)
-            .filter(|l| !l.is_empty() && !l.starts_with('"') && !l.starts_with('#'))
+            .filter(|l| !l.is_empty())
             .map(str::to_string)
             .collect()
     }

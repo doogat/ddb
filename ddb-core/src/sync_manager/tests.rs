@@ -904,8 +904,15 @@ fn sync_report_lists_every_verbatim_folded_collision_loser() {
     );
     // One input landed unchanged at each path: the loser at `new_path`, the
     // winner at the contested `path`.
-    let at_new = std::fs::read(dir_b.path().join(&kept.new_path)).unwrap();
-    let at_old = std::fs::read(dir_b.path().join(&path)).unwrap();
+    // Windows checkouts may translate LF to CRLF; compare line-ending-neutral.
+    let lf = |bytes: Vec<u8>| {
+        String::from_utf8(bytes)
+            .unwrap()
+            .replace("\r\n", "\n")
+            .into_bytes()
+    };
+    let at_new = lf(std::fs::read(dir_b.path().join(&kept.new_path)).unwrap());
+    let at_old = lf(std::fs::read(dir_b.path().join(&path)).unwrap());
     let inputs = [body_a.as_bytes(), body_b.as_bytes()];
     assert!(inputs.contains(&at_new.as_slice()), "{at_new:?}");
     assert!(inputs.contains(&at_old.as_slice()), "{at_old:?}");

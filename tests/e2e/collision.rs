@@ -424,15 +424,10 @@ fn commit_raw(node: &std::path::Path, path: &str, content: &str) {
     }
 }
 
-fn git_push_master(node: &std::path::Path, set_upstream: bool) {
-    let mut args = vec!["push"];
-    if set_upstream {
-        args.push("-u");
-    }
-    args.extend(["origin", "master"]);
+fn git_push_master(node: &std::path::Path) {
     let out = std::process::Command::new("git")
         .current_dir(node)
-        .args(&args)
+        .args(["push", "-u", "origin", "master"])
         .output()
         .unwrap();
     assert!(
@@ -446,10 +441,10 @@ fn git_push_master(node: &std::path::Path, set_upstream: bool) {
 /// `ddb/{id}.md`; node 1 commits a frontmatter winner there, unsynced.
 fn frontmatterless_collision(id: &str, loser: &str) -> TwoNodeSetup {
     let setup = TwoNodeSetup::new();
-    git_push_master(setup.node1.path(), true);
+    git_push_master(setup.node1.path());
     let node2 = setup.clone_node2();
     commit_raw(&node2, &format!("ddb/{id}.md"), loser);
-    git_push_master(&node2, false);
+    git_push_master(&node2);
     commit_doogat(setup.node1.path(), id, "Winner", "Winner body");
     setup
 }
@@ -505,8 +500,11 @@ fn add_add_collision_with_frontmatterless_loser_converges_in_one_sync() {
     assert!(node.join(old_path).exists(), "winner file must exist");
     assert!(node.join(new_path).exists(), "loser file must exist");
     assert_eq!(
-        std::fs::read(node.join(new_path)).unwrap(),
-        loser.as_bytes(),
+        // Windows checkouts may translate LF to CRLF.
+        std::fs::read_to_string(node.join(new_path))
+            .unwrap()
+            .replace("\r\n", "\n"),
+        loser,
         "loser bytes at the new path must equal its input"
     );
     assert!(
