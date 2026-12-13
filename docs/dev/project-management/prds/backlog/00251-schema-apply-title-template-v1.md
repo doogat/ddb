@@ -30,6 +30,8 @@ Add two `PlanOp` variants beside `SetSearchKey` and `SetSingleton`: `SetTitleTem
 - For a new type with a template, the create branch of `diff` pushes `SetTitleTemplate` after `CreateType`, the way it pushes `SetSearchKey`. The `CreateType` render does not change.
 - The engine statement accepts a doubled quote: the regex allows `''` inside the template and the handler turns `''` into `'` before it stores the template.
 
+Confirmed by the maintainer on 2026-12-13: two operations, the doubled quote, and a missing key removes the live template.
+
 Pinned strings:
 
 | Variant | `render_sql` | `kind` | `describe` | destructive |

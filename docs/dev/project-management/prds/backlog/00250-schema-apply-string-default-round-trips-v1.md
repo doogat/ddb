@@ -24,7 +24,7 @@ Cause (grounded 2026-12-12; lines move, the names are stable):
 
 Compare defaults in the stored form. Before the comparison, reduce the desired default with the same reduction that the writer applies: parse it as a `DEFAULT` expression and apply `extract_default`. Then compare the result with the live stored value as strings. Reuse the writer's function; do not copy its rules.
 
-Writers, stored typedefs and rendering do not change, and there is no migration. A default that apply itself wrote compares equal by construction. A stored string `0` and a stored number `0` have the same stored form, so desired `'0'` and desired `0` both equal live `0`. That is correct: typed insert cannot tell them apart either.
+Writers, stored typedefs and rendering do not change, and there is no migration (confirmed by the maintainer on 2026-12-13: repair the comparison, not the writer). A default that apply itself wrote compares equal by construction. A stored string `0` and a stored number `0` have the same stored form, so desired `'0'` and desired `0` both equal live `0`. That is correct: typed insert cannot tell them apart either.
 
 ## Requirements
 

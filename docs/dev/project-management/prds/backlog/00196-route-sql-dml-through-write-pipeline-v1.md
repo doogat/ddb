@@ -32,7 +32,7 @@ Current write legs (re-grounded 2026-12-10; the divergence is real):
 - SQL UPDATE commits with `commit_files` inside `handle_update`.
 - The service side has no single plan today (grounded 2026-12-12). ddb-core/src/service/write_helpers.rs holds one shared step (`reindex_and_rematerialize`: parse, index, mirror, materialize), used by the update and batch verbs. The create and delete verbs call `materialize_single` and `nosql_index_doogat` directly. So the plan is a consolidation of several call sites, not a move of one existing body.
 
-Decided 2026-12-12 (backlog review): the shared plan writes the NoSQL mirror for SQL DML too, best-effort, as the service path does. This is the one accepted difference. NoSQL reads already rebuild the mirror on each call, so read results do not change. Any other divergence that the inventory finds keeps the service-path behavior if the existing SQL tests stay green; if they do not, the task stops and writes the divergence in the inventory note.
+Decided 2026-12-12 (backlog review), confirmed by the maintainer on 2026-12-13: the shared plan writes the NoSQL mirror for SQL DML too, best-effort, as the service path does. This is the one accepted difference. NoSQL reads already rebuild the mirror on each call, so read results do not change. Any other divergence that the inventory finds keeps the service-path behavior if the existing SQL tests stay green; if they do not, the task stops and writes the divergence in the inventory note.
 
 ### Target Users
 

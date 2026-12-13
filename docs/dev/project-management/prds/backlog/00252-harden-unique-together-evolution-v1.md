@@ -50,7 +50,7 @@ The duplicate check must use the same values the rebuilt table will hold, and it
 - **Behavior**: The check above runs inside the handler, before `update_typedef`. So the commit-time rebuild cannot fail on a constraint that this transaction added.
 
 ### Capability: Raw unique DDL as a documented surface
-Decided at triage, 2026-12-12: the two statements are imperative DDL, like `ALTER TABLE ... SET SINGLETON` and `ALTER TABLE ... DROP COLUMN`. The destructive gate belongs to the declarative apply and does not apply to raw SQL. Rejected: hiding the grammar (the apply path executes rendered SQL, so this needs a second execution route) and gating a raw drop (raw SQL has no flag to carry the consent, and a raw `DROP COLUMN` is not gated).
+Decided at triage, 2026-12-12, and confirmed by the maintainer on 2026-12-13: the two statements are imperative DDL, like `ALTER TABLE ... SET SINGLETON` and `ALTER TABLE ... DROP COLUMN`. The destructive gate belongs to the declarative apply and does not apply to raw SQL. Rejected: hiding the grammar (the apply path executes rendered SQL, so this needs a second execution route) and gating a raw drop (raw SQL has no flag to carry the consent, and a raw `DROP COLUMN` is not gated).
 
 #### Feature: Document and pin the raw statements
 - **Description**: The docs list both statements, and tests pin their behavior for a raw SQL caller.
