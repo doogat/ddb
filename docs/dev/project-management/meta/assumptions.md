@@ -8,3 +8,17 @@
 - Devon: The intended field types are non-null (`String!`, `[String!]!`); the tests themselves never state so directly.
 - Tess (strengthen): The resolver calls the qualified paths `capabilities::version()` and `capabilities::capabilities()`; a bare `use` plus unqualified call would fail the source-scan assertions.
 - Ivan: `capabilities()` returns items that can be turned into strings via `.to_string()`; `version()` returns `&str`.
+
+## Task 4 - Conformance test: offline SDL equals served SDL
+
+- Ivan: `SchemaReloader::new(ActorHandle, ReadPool)` signature used as the dispatch described, confirmed by compilation.
+- Ivan: "Normalized equality" satisfied by exact string equality on the two `.sdl()` outputs (stricter than normalization).
+- Ivan: "Valid base SDL" means both `type Query {` and `type Mutation {` are present.
+- Reviewer finding dismissed: Pat flagged that the new unit test builds the "offline" side via `build_schema(..., None)` rather than calling the real `render_sdl` function. Dismissed because the task's own Contract text says "render_sdl-equivalent offline construction", every other colocated unit test in this file follows the same `build_schema(None)` convention, and the real `render_sdl` path is independently covered end-to-end by the pre-existing integration test `ddb-server/tests/render_sdl_offline.rs::render_sdl_matches_live_server_schema_for_all_typedefs` (added by task 2).
+
+## Task 5 - e2e coverage, docs, CHANGELOG, walkthrough
+
+- The e2e scenarios this task's acceptance criteria named (ddb schema sdl CLI, /health capabilities, GraphQL capabilities) were already authored and registered by tasks 2 and 3 (tests/e2e/schema_sdl.rs, tests/e2e/health_capabilities.rs); no new e2e scenario files were added.
+- Ivan: the walkthrough calls the freshly built target/debug/ddb binary by absolute path rather than the PATH ddb, which may be an older install.
+- Ivan: the schema-apply YAML shape used in the walkthrough (types: -> name/columns: -> name/data_type) was discovered by trial against the CLI's own error messages, not by reading schema-apply source (out of allowlist).
+- dev/local/walkthroughs/ is globally gitignored in this environment (00001-structured-fields-input.md is also untracked), so the new walkthrough file is a local artifact, not committed.

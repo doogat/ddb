@@ -708,3 +708,12 @@
 {"id":"fbfd7b8e","ended_at":1792567305,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
 {"id":"610ab0f5","ended_at":1792567305,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
 {"kind":"handoff","site":"build","edge":"leave","at":1792567305,"phase":"build","prd":"00186-offline-sdl-export-and-capability-handshake-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1792567330,"phase":"build","prd":"00186-offline-sdl-export-and-capability-handshake-v1.md"}
+{"id":"8e6195e9","kind":"ivan","task":"4","queued_at":1792567426,"prompt_bytes":24766}
+{"id":"1bb621cf","kind":"ivan","task":"4","queued_at":1792567444,"prompt_bytes":24766}
+{"id":"1bb621cf","ended_at":1792568368,"elapsed_s":924,"outcome":"ok","detail":null}
+{"id":"050ac163","kind":"pat","task":"4","queued_at":1792568425,"prompt_bytes":6915}
+{"id":"050ac163","ended_at":1792568493,"elapsed_s":68,"outcome":"ok","detail":null}
+{"id":"193dc440","kind":"ivan","task":"5","queued_at":1792568646,"prompt_bytes":26047}
+{"id":"de53dc4f","kind":"ivan","task":"5","queued_at":1792568649,"prompt_bytes":26047}
+{"id":"de53dc4f","ended_at":1792568909,"elapsed_s":260,"outcome":"ok","detail":null}
