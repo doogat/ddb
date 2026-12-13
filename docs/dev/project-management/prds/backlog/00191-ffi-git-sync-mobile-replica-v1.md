@@ -8,7 +8,7 @@ model_tier_rationale: cross-cutting shape change - GitRemote and sync_manager to
 
 **Priority:** P1 · **Roadmap:** Phase 3 (purpose gaps) · **Depends on:** 00163/00165/00167 (merge-path data safety — mobile sync exercises exactly those paths; all done), 00174 (done; it installed `FetchOptions` with deadline callbacks for fetch only, so this PRD adds the credentials callback and the push options), 00177 (done; FFI outputs on the app contract), 00186 (capability registry, on master) · **Source:** maintainer decision 2026-07-13 ("FFI git sync, full replica"), `docs/dev/project-management/audit-results/2026-07-12-purpose-fit-critique.md` §3e
 
-- New symbols: `SyncReportRecord`, `SetRemoteCommand`, `GetRemoteCommand`, `SyncCommand`, `FetchCommand`, `PushCommand`, `set_remote`, `get_remote`, `ffi_git_sync`, `PushOptions`, `integration_ffi_sync`, `REMOTE_AUTH_REJECTED`, `REMOTE_SCHEME_UNSUPPORTED`
+- New symbols: `SyncReportRecord`, `SetRemoteCommand`, `GetRemoteCommand`, `SyncCommand`, `FetchCommand`, `PushCommand`, `set_remote`, `get_remote`, `ffi_git_sync`, `PushOptions`, `integration_ffi_sync`, `REMOTE_AUTH_REJECTED`, `REMOTE_SCHEME_NOT_SUPPORTED`
 
 ## Overview
 
@@ -174,7 +174,7 @@ No dependencies within this PRD - built first (external deps: 00163/00165/00167 
 **Goal**: contract-true FFI shapes for sync.
 
 **Tasks**:
-- [ ] Define `SyncReportRecord` in `records.rs` as a lossless mirror of core `SyncReport`'s eight fields (plus any new error variants from the unified error policy — no hand-rolled subsets); document the decided credential contract (per-call token, host-owned storage/refresh, mid-sync expiry fails that sync, callback interface deferred to v2) in the driver doc comment (no deps) - Acceptance: unit test maps a core `SyncReport` to the FFI record losslessly (all eight fields); error variants come from the 00173 policy surface; the credential contract is stated in the exported API docs. This task owns the two new error codes: `REMOTE_AUTH_REJECTED` (the remote refused the token) and `REMOTE_SCHEME_UNSUPPORTED` (a remote URL that is not HTTPS or a local path). Each gets a core variant in ddb-core/src/error.rs and one row in the single policy table in ddb-core/src/app_contract/error.rs, modeled on the existing `REMOTE_TIMEOUT` row; a unit test pins both rows.
+- [ ] Define `SyncReportRecord` in `records.rs` as a lossless mirror of core `SyncReport`'s eight fields (plus any new error variants from the unified error policy — no hand-rolled subsets); document the decided credential contract (per-call token, host-owned storage/refresh, mid-sync expiry fails that sync, callback interface deferred to v2) in the driver doc comment (no deps) - Acceptance: unit test maps a core `SyncReport` to the FFI record losslessly (all eight fields); error variants come from the 00173 policy surface; the credential contract is stated in the exported API docs. This task owns the two new error codes: `REMOTE_AUTH_REJECTED` (the remote refused the token) and `REMOTE_SCHEME_NOT_SUPPORTED` (a remote URL that is not HTTPS or a local path; the wording follows the existing `TRANSACTION_NOT_SUPPORTED`, maintainer decision 2026-12-13). Each gets a core variant in ddb-core/src/error.rs and one row in the single policy table in ddb-core/src/app_contract/error.rs, modeled on the existing `REMOTE_TIMEOUT` row; a unit test pins both rows.
 
 **Exit Criteria**: FFI shapes exist; the credential contract (per-call token — decided 2026-08-14) is documented on the surface.
 
