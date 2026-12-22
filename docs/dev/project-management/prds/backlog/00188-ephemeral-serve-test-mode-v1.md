@@ -82,7 +82,7 @@ ddb-cli/src/main.rs             # Maps to: Command::Serve gains ephemeral
 ddb-cli/src/commands/
 ├── maintenance.rs              # Maps to: serve() ephemeral branch (tempdir, init, block, teardown)
 └── mod.rs                      # Maps to: serve dispatch passes the flag
-ddb-cli/Cargo.toml              # Maps to: tempfile as a runtime dependency, tokio signal feature
+ddb-cli/Cargo.toml              # Maps to: tempfile as a runtime dependency, tokio signal feature (plus `macros` if the code uses `tokio::select!`; the CLI has only `rt-multi-thread` today)
 ddb-server/src/
 ├── lib.rs                      # Maps to: run() binds port 0, reads back both ports
 ├── config.rs                   # Maps to: ephemeral token-file placement (inside tempdir)
@@ -182,7 +182,7 @@ No dependencies - built first.
 - **Init cost per spawn**: auto-`ddb init` on every ephemeral boot adds startup latency to a downstream suite. Mitigation: keep init minimal (empty repo, no bundled types unless requested) and document the per-spawn cost.
 - **The e2e `ServerGuard` cannot exercise SIGTERM teardown as-is**: it probes ports from a counter (19100+), scrapes stderr banners for readiness, and tears down with `child.kill()` (`tests/e2e/common.rs:34-56,81-102,329-333`). Mitigation: the Phase 2 e2e spawns `--ephemeral` directly and sends SIGTERM itself; swapping `ServerGuard` onto `--ephemeral` is optional follow-up work, not this PRD's scope.
 
-**Capability registry (from 00186, on master):** append ephemeral_serve to the FLAGS list in `ddb-server/src/capabilities.rs`, after the last flag present at execution (earlier PRDs in this backlog also append flags; do not hard-code a count or a line number). The list is in stable insertion order, not sorted. Two tests pin the exact order with a literal `EXPECTED_FLAGS` list: the unit test in `ddb-server/src/capabilities.rs` and `tests/e2e/health_capabilities.rs`. Extend both. `ddb-server/tests/graphql_capabilities.rs` compares the served flags with the registry and needs no edit (grounded 2026-12-12). Publish the flag only with this implemented surface; document the applicable interface/workflow and compile-time availability. Internal refactors and tests are not separate flags.
+**Capability registry (from 00186, on master):** append ephemeral_serve to the FLAGS list in `ddb-server/src/capabilities.rs`, after the last flag present at execution (earlier PRDs in this backlog also append flags; do not hard-code a count or a line number). The list is in stable insertion order, not sorted. Two tests pin the exact order with a literal `EXPECTED_FLAGS` list: the unit test in `ddb-server/src/capabilities.rs` and `tests/e2e/health_capabilities.rs`. Extend both. `ddb-server/tests/graphql_capabilities.rs` compares the served flags with the registry and needs no edit (grounded 2026-12-12). Also append the flag to the literal example in `docs/src/technical/server.md` (the paragraph that starts with `Ready response includes`); no test pins that example. Publish the flag only with this implemented surface; document the applicable interface/workflow and compile-time availability. Internal refactors and tests are not separate flags.
 
 ## Transport Impact
 

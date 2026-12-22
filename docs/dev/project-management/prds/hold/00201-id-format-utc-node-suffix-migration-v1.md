@@ -212,6 +212,7 @@ No dependencies - built first.
 Recorded 2026-12-12 from the hold-stub triage. Both are gaps in this plan text; no code has shipped.
 
 - **One node-identity rendering (hold stub 00217).** The "Validated node field" feature hashes a malformed `.git/ddb-node` value, but `HlcClock` stays read-only and keeps `truncate_node(raw)`. For a malformed node file the ID's node field and the HLC trailer's node field then differ, which `docs/src/architecture/design-decisions.md` rejects ("two different renderings of node identity"). Fix the plan: one shared node-field resolver for `HlcClock` and ID minting, or a written reason for the divergence.
+- **Rebase on PRD 00247 (backlog review 2026-12-12, verified 2026-12-13).** This plan names `chrono`. Backlog PRD 00247 replaces the direct `chrono` use with jiff and pins today's ID strings with tests (local time, one ID per second). After 00247 ships, write this plan against jiff, list the 00247 pin tests that this PRD replaces, and ground each citation again.
 - **Malformed-node warning has no channel (hold stub 00218).** The plan promises a structured warning "on the create path's existing warning channel", but `DoogatService::unique_id` and `SqlEngine::unique_ids` return IDs only. Fix the plan: name the `AppWarning` code and add the tasks that carry it to each create path and transport, or drop the promise and the success metric that depends on it.
 
 ## Risks

@@ -111,6 +111,7 @@ tests/e2e/
 docs/src/SUMMARY.md        # Maps to: link to the contract page
 docs/src/technical/
 ├── consistency.md         # NEW. Maps to: Per-transport consistency contract doc
+├── invariants.md          # Maps to: I10 gap (b), its state after this PRD
 ├── server.md
 ├── indexer.md
 └── errors.md
@@ -185,7 +186,7 @@ No dependencies - built first.
 **Goal**: contract published, scenarios authored, deliverables complete.
 
 **Tasks**:
-- [ ] Write `docs/src/technical/consistency.md` (per-transport guarantees, each citing its pinning test; subscription drop caveat; uncommitted-edit stance); link from `SUMMARY.md`, `server.md`, `indexer.md` (depends on: Phase 1) - Acceptance: page exists; every stated guarantee names a test landed in this PRD.
+- [ ] Write `docs/src/technical/consistency.md` (per-transport guarantees, each citing its pinning test; subscription drop caveat; uncommitted-edit stance); link from `SUMMARY.md`, `server.md`, `indexer.md` (depends on: Phase 1) - Acceptance: page exists; every stated guarantee names a test landed in this PRD. Also update gap (b) of I10 in `docs/src/technical/invariants.md` to the state after this PRD: say if a `ReadPool` reader can still run a query while another connection rebuilds the index, and name the code that decides it (hold stub 00215, maintainer decision 2026-12-13).
 - [ ] Author the scenarios in the Rust e2e harness (`tests/e2e/`; the shell harness was removed by 00171): external commit visible; watch absorb; sync typedef reload; plus the `--watch` e2e, a showboat walkthrough for watch mode in `docs/dev/project-management/walkthroughs/`, and a CHANGELOG entry (depends on: Phase 1) - Acceptance: e2e scenarios authored; walkthrough executes; CHANGELOG updated. Include the `read_freshness` registry addition (appended, see Capability registry) and update the two literal pinned-order tests (see Capability registry); Acceptance also requires the flag to match compiled availability and the implemented workflow.
 
 **Exit Criteria**: contract page + scenarios + e2e + walkthrough + CHANGELOG landed; push `master`.
@@ -208,7 +209,7 @@ No dependencies - built first.
 - **Platform fs-event differences (macOS/Linux/Windows)**: use the notify crate's cross-platform backends; integration scenarios run in CI's cross-platform matrix (Tier 2).
 - **Typedef catalog lag for write-side validators (deferred from FT-5 review, 2026-09-14, FT5-BOB-01 / Victor LOW)**: typedef registration commits to Git then indexes as a separate unlocked step (`handle_create_table`, `ddb-core/src/sql_engine/ddl/create.rs:23`: `commit_file` then `index_doogat`). `DoogatService::list_type_schemas` discovers typedefs through `SELECT path FROM doogats WHERE type = '_typedef'`, so a writer whose `ensure_fresh` ran before that commit can validate against a catalog missing a just-committed SINGLETON/UNIQUE typedef. Pre-existing on every create/update validator; FT-5 narrowed, not widened, it. The consistency contract page must state this window, and closing it means making typedef registration atomic with indexing or discovering typedefs from the Git tree; neither fits a write-path item's allowlist.
 
-**Capability registry (from 00186, on master):** append read_freshness to the FLAGS list in `ddb-server/src/capabilities.rs`, after the last flag present at execution (earlier PRDs in this backlog also append flags; do not hard-code a count or a line number). The list is in stable insertion order, not sorted. Two tests pin the exact order with a literal `EXPECTED_FLAGS` list: the unit test in `ddb-server/src/capabilities.rs` and `tests/e2e/health_capabilities.rs`. Extend both. `ddb-server/tests/graphql_capabilities.rs` compares the served flags with the registry and needs no edit (grounded 2026-12-12). Publish the flag only with this implemented surface; document the applicable interface/workflow and compile-time availability. Internal refactors and tests are not separate flags.
+**Capability registry (from 00186, on master):** append read_freshness to the FLAGS list in `ddb-server/src/capabilities.rs`, after the last flag present at execution (earlier PRDs in this backlog also append flags; do not hard-code a count or a line number). The list is in stable insertion order, not sorted. Two tests pin the exact order with a literal `EXPECTED_FLAGS` list: the unit test in `ddb-server/src/capabilities.rs` and `tests/e2e/health_capabilities.rs`. Extend both. `ddb-server/tests/graphql_capabilities.rs` compares the served flags with the registry and needs no edit (grounded 2026-12-12). Also append the flag to the literal example in `docs/src/technical/server.md` (the paragraph that starts with `Ready response includes`); no test pins that example. Publish the flag only with this implemented surface; document the applicable interface/workflow and compile-time availability. Internal refactors and tests are not separate flags.
 
 ## Transport Impact
 

@@ -90,7 +90,7 @@ ddb-core/src/ffi/
 ddb-core/src/ffi/tests/
 ├── structured_crud_tests.rs    # FFI read/delete record tests
 └── records_tests.rs            # from_output tests
-ddb-core/src/ddb.udl            # UniFFI interface, if the records need a declaration there
+ddb-core/src/ddb.udl            # UniFFI interface text. Documentation only: the build ignores it (`uniffi::setup_scaffolding!()`). Mirror the records; an edit here cannot repair a binding error
 ddb-server/src/
 ├── rest.rs                     # REST read/delete handlers render the contract output
 └── read_pool.rs                # get_doogat returns the contract output
@@ -221,7 +221,7 @@ Depends on 00172 (closure actor, done).
 
 ## Transport Impact
 
-- **CLI**: Guaranteed — `ddb read`/`ddb delete` decode into the command and print `value` + any broken-backlink warning.
+- **CLI**: Guaranteed — `ddb read`/`ddb delete` decode into the command and print `value` + any broken-backlink warning. `ddb get` makes the same direct `read_doogat` call (`ddb-cli/src/commands/query.rs:99-104`, verified 2026-12-13) and moves to the command with them.
 - **GraphQL**: Guaranteed — the read query and delete mutation render `AppOutput`; warnings in the response envelope.
 - **REST**: Guaranteed — `GET`/`DELETE` document routes render `AppOutput` with warnings.
 - **FFI**: Guaranteed — `read_doogat`/`delete_doogat` return records embedding warnings (mirroring `from_output`).

@@ -82,7 +82,7 @@ ddb-core/src/ffi/
 └── tests.rs           # Maps to: FFI-level sync tests (local remote, two replicas)
 ddb-core/src/ffi/tests/
 └── records_tests.rs   # Maps to: SyncReport to record mapping test
-ddb-core/src/ddb.udl   # Maps to: UniFFI interface, if the new surface needs a declaration there
+ddb-core/src/ddb.udl   # Maps to: UniFFI interface text. Documentation only: the build ignores it (`uniffi::setup_scaffolding!()`). Mirror the new methods; an edit here cannot repair a binding error
 ddb-core/src/traits.rs # Maps to: Credentials callback, GitRemote fetch/push gain the token parameter
 ddb-core/src/error.rs  # Maps to: typed credential and unsupported-scheme errors
 ddb-core/src/git_ops/
@@ -216,7 +216,7 @@ No dependencies within this PRD - built first (external deps: 00163/00165/00167 
 - **Long-blocking sync on the driver mutex**: `DoogatDriver` wraps one `Mutex<DoogatService>`; a slow sync blocks other FFI calls. Mitigation: document the blocking model for v1 (host schedules sync off the UI thread); revisit split locks only if a downstream measures pain.
 - **Credential misuse**: tokens must never be persisted by ddb. Mitigation: the decided credential shape keeps storage in the host app; docs state it; no credential ever written to repo or config by core.
 
-**Capability registry (from 00186, on master):** append ffi_git_sync to the FLAGS list in `ddb-server/src/capabilities.rs`, after the last flag present at execution (earlier PRDs in this backlog also append flags; do not hard-code a count or a line number). The list is in stable insertion order, not sorted. Two tests pin the exact order with a literal `EXPECTED_FLAGS` list: the unit test in `ddb-server/src/capabilities.rs` and `tests/e2e/health_capabilities.rs`. Extend both. `ddb-server/tests/graphql_capabilities.rs` compares the served flags with the registry and needs no edit (grounded 2026-12-12). Publish the flag only with this implemented surface; document the applicable interface/workflow and compile-time availability. Internal refactors and tests are not separate flags.
+**Capability registry (from 00186, on master):** append ffi_git_sync to the FLAGS list in `ddb-server/src/capabilities.rs`, after the last flag present at execution (earlier PRDs in this backlog also append flags; do not hard-code a count or a line number). The list is in stable insertion order, not sorted. Two tests pin the exact order with a literal `EXPECTED_FLAGS` list: the unit test in `ddb-server/src/capabilities.rs` and `tests/e2e/health_capabilities.rs`. Extend both. `ddb-server/tests/graphql_capabilities.rs` compares the served flags with the registry and needs no edit (grounded 2026-12-12). Also append the flag to the literal example in `docs/src/technical/server.md` (the paragraph that starts with `Ready response includes`); no test pins that example. Publish the flag only with this implemented surface; document the applicable interface/workflow and compile-time availability. Internal refactors and tests are not separate flags.
 
 ## Transport Impact
 

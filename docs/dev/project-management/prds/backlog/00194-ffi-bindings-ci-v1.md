@@ -25,10 +25,10 @@ Trigger facts (grounded 2026-12-10): `full-validation.yml` has no schedule of it
 Script fact (grounded 2026-12-10): line 48 of dev/bin/build-android passes the macOS library name (libddb_core.dylib) to the binding generator. On the Linux runner the host library is libddb_core.so. Make the script pick the host library name; keep the local macOS behavior.
 
 CI prerequisites (grounded 2026-12-12; each one is a job step, not an assumption):
-- dev/bin/build-android needs cargo-ndk, kotlinc and bash 4 or later (it uses an associative array). Install kotlinc on the Linux runner.
+- dev/bin/build-android needs cargo-ndk, kotlinc and bash 4 or later (it uses an associative array). Install kotlinc on the Linux runner. Verified 2026-12-13: it also calls jar and zip, stops when ANDROID_NDK_HOME is not set, and stops when a Rust Android target is missing; the job sets the variable and runs rustup target add for aarch64-linux-android and x86_64-linux-android (the two targets that tests/kotlin/README.md names).
 - The kotlinc step of dev/bin/build-android hides a compile failure and falls back to a sources-only jar. In CI a kotlinc failure must fail the job; the local fallback stays.
 - tests/swift resolves the XCFramework at out/swift/DoogatDB.xcframework (tests/swift/Package.swift). The Swift test step runs after the XCFramework build, on the same runner or from its uploaded artifact.
-- tests/kotlin uses the Kotlin JVM plugin 2.3.10 (tests/kotlin/build.gradle.kts). The job installs a JDK that this plugin supports and puts the generated Kotlin sources and the host library where tests/kotlin/README.md says; generated bindings are not in git.
+- tests/kotlin uses the Kotlin JVM plugin 2.3.10 (tests/kotlin/build.gradle.kts). The build file pins JVM target 23 (line 12 of tests/kotlin/build.gradle.kts), so the job installs JDK 23 or later. It puts the generated Kotlin sources and the host library where tests/kotlin/README.md says; that README names the macOS library only, and on the Linux runner the host library is libddb_core.so. Corrected 2026-12-13: the generated bindings are tracked in git (tests/kotlin/src/main/kotlin/uniffi/ddb_core/ddb_core.kt and tests/swift/Sources/DoogatDB/ddb_core.swift). The job overwrites them with fresh output and does not commit them.
 
 ## Requirements
 

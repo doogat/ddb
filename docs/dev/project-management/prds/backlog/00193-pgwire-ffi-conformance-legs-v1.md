@@ -38,7 +38,7 @@ Drive the golden workflows over the PostgreSQL wire protocol and compare outcome
 
 #### Feature: PgwireDriver
 - **Description**: A conformance driver that executes workflow steps as SQL over a simple-protocol PgWire connection.
-- **Inputs**: Harness fixture (repo + `ServerGuard` from `tests/e2e/common.rs`), workflow steps.
+- **Inputs**: The driver's own fresh repo and `ServerGuard` (from `tests/e2e/common.rs`), workflow steps.
 - **Outputs**: Canonical step outcomes in the harness result type (`tests/e2e/conformance/result.rs`).
 - **Behavior**: Connects with `tokio-postgres` using the existing pattern (`tests/e2e/pgwire.rs:11-19`: token as MD5 password, `NoTls`, `simple_query` only — the extended/prepared protocol is a placeholder in `ddb-server/src/pgwire.rs` and stays out of scope). Maps create/read/update/delete steps to `INSERT`/`SELECT`/`UPDATE`/`DELETE` statements.
 
@@ -53,7 +53,7 @@ Drive the same workflows through the embedded `DoogatDriver` and compare with th
 
 #### Feature: FfiDriver
 - **Description**: A conformance driver that executes workflow steps through `ddb-core`'s `DoogatDriver` (`ddb-core/src/ffi/driver.rs`) in-process.
-- **Inputs**: Harness fixture repo path (FFI is embedded: it opens the repo directly instead of talking to `ServerGuard`), workflow steps.
+- **Inputs**: The path of the driver's own fresh repo (FFI is embedded: it opens the repo directly instead of talking to `ServerGuard`), workflow steps.
 - **Outputs**: Canonical step outcomes in the harness result type.
 - **Behavior**: ddb-core already belongs to the e2e package. Use create_structured/update_structured from 00177, warning-bearing read_doogat/delete_doogat records from 00175, filtered contract search from 00176, and execute_sql; never use removed raw CRUD exports or drop warnings while normalizing outcomes.
 
@@ -117,7 +117,7 @@ CHANGELOG.md
 
 ### Module: cross_driver extensions
 - **Maps to capability**: PgWire + FFI conformance leg, Promise-level re-sync (gate)
-- **Responsibility**: Run all legs against the shared fixture and compare via `comparator.rs`; hold the explicit allowance list.
+- **Responsibility**: Run all legs over the same workflow steps and compare via `comparator.rs`; hold the explicit allowance list. No repo is shared: each driver creates its own fresh repo, as `driver_cli.rs` and `driver_graphql.rs` in `tests/e2e/conformance/` do today (verified 2026-12-13).
 - **Exports**: extended `cross_driver_crud` / `cross_driver_validation` test fns
 
 ### Module: disposition registry and policy documentation (tests/e2e/conformance/; docs/src/technical/transport-policy-inventory.md, conformance-harness.md; docs/src/guide/building-apps.md)
