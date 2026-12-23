@@ -5,6 +5,12 @@ ignore = [
     # chrono is unmaintained (no known vulnerability, no safe upgrade). ddb uses it
     # directly; PRD 00247 migrates to jiff and deletes this entry. Decided 2026-12-10.
     { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; migration to jiff tracked in PRD 00247" },
+    # git2: `DiffBinaryFile::data()` can cause undefined behavior (unsound, issued
+    # 2026-12-22). The fix is in git2 0.22.0, which is not released yet (0.21.0 is the
+    # newest stable release). ddb does not call that function: its one diff walk,
+    # `diff_paths` in ddb-core/src/git_ops/read.rs, passes no binary callback. Delete
+    # this entry with the upgrade to git2 0.22. Added 2026-12-23.
+    { id = "RUSTSEC-2026-0706", reason = "ddb does not call DiffBinaryFile::data(); fixed only in git2 0.22.0, not released yet" },
 ]
 
 [licenses]
