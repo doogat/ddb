@@ -1,6 +1,6 @@
 # FFI field value carries a nested value as JSON text
 
-Status: intake, not yet specced. Recorded 2026-12-23.
+Status: processed, specced as PRD 00253. Recorded 2026-12-23.
 
 ## Idea (from the follow-up pass)
 
