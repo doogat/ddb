@@ -41,6 +41,14 @@ impl RedbIndex {
 
     /// Index a single doogat (upsert).
     pub fn index_doogat(&self, doogat: &ParsedDoogat) -> Result<()> {
+        let txn = self.db.begin_write().map_err(redb_err)?;
+        self.index_in_txn(&txn, doogat)?;
+        txn.commit().map_err(redb_err)?;
+        Ok(())
+    }
+
+    /// Upsert one doogat inside `txn`. The caller commits.
+    fn index_in_txn(&self, txn: &redb::WriteTransaction, doogat: &ParsedDoogat) -> Result<()> {
         let id = doogat
             .meta
             .id
@@ -50,10 +58,8 @@ impl RedbIndex {
 
         let encoded = serde_json::to_vec(doogat).map_err(redb_err)?;
 
-        let txn = self.db.begin_write().map_err(redb_err)?;
-
         // Remove old secondary entries before re-inserting
-        self.remove_secondary_entries(&txn, id)?;
+        self.remove_secondary_entries(txn, id)?;
 
         {
             let mut t = txn.open_table(DOOGATS).map_err(redb_err)?;
@@ -85,7 +91,6 @@ impl RedbIndex {
             }
         }
 
-        txn.commit().map_err(redb_err)?;
         Ok(())
     }
 
@@ -137,19 +142,24 @@ impl RedbIndex {
         self.prefix_scan(LINKS, &format!("{target_id}/"))
     }
 
-    /// Rebuild the entire redb index from a git repo.
+    /// Rebuild the entire redb index from a git repo, in one transaction:
+    /// one disk flush for the whole rebuild, not one per document. Every
+    /// NoSQL read runs this, so a flush per document made the cost of a
+    /// read grow by about 8 ms per document.
     pub fn rebuild<S: crate::traits::DoogatSource>(&self, source: &S) -> Result<usize> {
         let paths = source.list_doogats()?;
         let mut count = 0;
 
+        let txn = self.db.begin_write().map_err(redb_err)?;
         for path in &paths {
             if let Ok(content) = source.read_file(path) {
                 if let Ok(parsed) = crate::parser::parse(&content, path) {
-                    self.index_doogat(&parsed)?;
+                    self.index_in_txn(&txn, &parsed)?;
                     count += 1;
                 }
             }
         }
+        txn.commit().map_err(redb_err)?;
         Ok(count)
     }
 
@@ -364,6 +374,48 @@ mod tests {
         // New type/tag present
         assert_eq!(idx.scan_by_type("contact").unwrap(), vec!["20240101120000"]);
         assert_eq!(idx.scan_by_tag("new-tag").unwrap(), vec!["20240101120000"]);
+    }
+
+    fn source_with(files: &[(&str, &str)]) -> crate::traits::mock::MockSource {
+        let mut source = crate::traits::mock::MockSource::new();
+        for (path, content) in files {
+            source.files.insert((*path).into(), (*content).into());
+        }
+        source
+    }
+
+    #[test]
+    fn rebuild_indexes_every_document() {
+        let dir = tempfile::tempdir().unwrap();
+        let idx = RedbIndex::open(&dir.path().join("test.redb")).unwrap();
+        let source = source_with(&[
+            ("ddb/20240101120000.md", "---\ntitle: One\n---\n"),
+            ("ddb/20240101120001.md", "---\ntitle: Two\n---\n"),
+        ]);
+
+        assert_eq!(idx.rebuild(&source).unwrap(), 2);
+
+        let one = idx.get("20240101120000").unwrap().unwrap();
+        assert_eq!(one.meta.title.as_deref(), Some("One"));
+        let two = idx.get("20240101120001").unwrap().unwrap();
+        assert_eq!(two.meta.title.as_deref(), Some("Two"));
+    }
+
+    /// A rebuild is one transaction (one disk flush, not one per document),
+    /// so a rebuild that fails writes nothing. The failure here is a listed
+    /// file with no id: its name is not an id and its frontmatter has none.
+    #[test]
+    fn rebuild_commits_all_documents_or_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let idx = RedbIndex::open(&dir.path().join("test.redb")).unwrap();
+        let source = source_with(&[
+            ("ddb/20240101120000.md", "---\ntitle: One\n---\n"),
+            ("ddb/notes.md", "---\ntitle: No id\n---\n"),
+        ]);
+
+        assert!(idx.rebuild(&source).is_err());
+
+        assert!(idx.get("20240101120000").unwrap().is_none());
     }
 
     #[test]

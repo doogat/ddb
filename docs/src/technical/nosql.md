@@ -69,13 +69,13 @@ The GraphQL server (`ddb-server`) enables `nosql` by default and provides:
 The CLI (`ddb-cli`) also enables `nosql` by default:
 
 ```bash
-ddb get <id>              # fetch doogat by ID via redb
-ddb scan --type project   # prefix scan by type
-ddb scan --tag rust       # prefix scan by tag
-ddb backlinks <id>        # list backlinks
+ddb get <id>              # fetch doogat by ID (reads git, not redb)
+ddb scan --type project   # prefix scan by type (redb)
+ddb scan --tag rust       # prefix scan by tag (redb)
+ddb backlinks <id>        # list backlinks (not redb)
 ```
 
-CLI NoSQL commands rebuild the redb index on each invocation to ensure consistency with git. The server rebuilds once at startup and keeps in sync via dual-writes.
+Every NoSQL read rebuilds the redb index from git first: `ddb scan` in the CLI and the NoSQL HTTP GET routes in the server (`open_nosql_fresh` in `ddb-core/src/service/utility.rs`). This keeps the index consistent with git. The rebuild is one transaction, so it flushes to disk once. The cost of a read still grows with the number of documents (measured 2026-12-22 on macOS, debug build, 21 documents: 87 ms for one read), and the server runs NoSQL reads one at a time on the write-actor thread. Backlog PRD 00192 owns the removal of the rebuild on each read. Server writes also update the index (dual-write, best-effort).
 
 ## Implementation
 
