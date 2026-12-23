@@ -5,7 +5,7 @@ design: run
 
 # Bound Every Remote Fetch and Push by a Wall-Clock Deadline
 
-Hold note, maintainer decision 2026-12-13: write this PRD again with `/create-prd` after PRD 00191 lands (brief: `docs/dev/project-management/audit-results/backlog-review-2026-12-12.md`, "Reshapes"). Until then the five stall tests in `ddb-core/src/git_ops/remote_timeout_tests.rs` are ignored on Windows, each with the reason "PRD 00249", so that the nightly `windows-full` job can show other failures. The rewrite must remove those five ignore marks and make the tests pass on Windows.
+Hold note, maintainer decision 2026-12-13: write this PRD again with `/create-prd` after PRD 00191 lands (brief: `docs/dev/project-management/audit-results/backlog-review-2026-12-12.md`, "Reshapes"). Until then the five stall tests in `ddb-core/src/git_ops/remote_timeout_tests.rs` are ignored on Windows, each with the reason "PRD 00249", so that the nightly `windows-full` job can show other failures. The rewrite must remove those five ignore marks and make the tests pass on Windows. Since 2026-12-22 a sixth test has the same mark for the same defect: `integration_create_completes_while_slow_sync_runs` in `tests/e2e/integration_sync_decoupling.rs` (nightly 49820103437: the stalled sync never ends on Windows). The rewrite removes that mark too.
 
 ## Problem
 
