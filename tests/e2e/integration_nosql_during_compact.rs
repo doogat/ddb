@@ -13,6 +13,10 @@ use serde_json::json;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+/// Far above the 5 s bound that the test asserts, so a slow GET reports its
+/// real latency and not a client timeout.
+const GET_CLIENT_TIMEOUT: Duration = Duration::from_secs(60);
+
 fn create(server: &ServerGuard, title: &str) -> String {
     let result = server.graphql_with_vars(
         r#"mutation($input: CreateDoogatInput!) { createDoogat(input: $input) { id } }"#,
@@ -74,8 +78,10 @@ fn probe_overlap_with_burst_gets(
             .map(|_| {
                 get_scope.spawn(|| {
                     let start = Instant::now();
-                    let get_resp = nosql_get(server, seed, Duration::from_secs(5));
+                    let get_resp = nosql_get(server, seed, GET_CLIENT_TIMEOUT);
                     let elapsed = start.elapsed();
+                    let overlapped = !compact.is_finished();
+                    eprintln!("nosql GET took {elapsed:?}; compact still running: {overlapped}");
 
                     assert!(
                         get_resp.status().is_success(),
@@ -88,7 +94,7 @@ fn probe_overlap_with_burst_gets(
                          was running; expected it to stay bounded because \
                          reads and maintenance run on separate actor threads"
                     );
-                    if !compact.is_finished() {
+                    if overlapped {
                         observed_overlap.store(true, Ordering::Relaxed);
                     }
                 })
@@ -113,9 +119,14 @@ fn integration_nosql_get_stays_bounded_while_compact_runs() {
     // of overlapping the GET burst below.
     seed_compaction_garbage(&server);
 
+    let start = Instant::now();
+    nosql_get(&server, &seed, GET_CLIENT_TIMEOUT);
+    eprintln!("baseline nosql GET, no compact: {:?}", start.elapsed());
+
     let compact = std::thread::scope(|s| {
         let compact = s.spawn(|| {
-            reqwest::blocking::Client::new()
+            let start = Instant::now();
+            let result = reqwest::blocking::Client::new()
                 .post(server.url())
                 .header("Authorization", format!("Bearer {}", server.token))
                 .json(&json!({
@@ -125,7 +136,9 @@ fn integration_nosql_get_stays_bounded_while_compact_runs() {
                 .send()
                 .expect("compact request failed")
                 .json::<serde_json::Value>()
-                .expect("invalid compact json")
+                .expect("invalid compact json");
+            eprintln!("compact took {:?}", start.elapsed());
+            result
         });
 
         // Best-effort overlap signal (see doc comment above); not asserted

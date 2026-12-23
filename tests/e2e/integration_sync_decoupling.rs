@@ -62,6 +62,7 @@ fn assert_readable(server: &ServerGuard, id: &str, title: &str) {
 }
 
 #[test]
+#[cfg_attr(windows, ignore = "PRD 00249: WinHTTP ignores the libgit2 timeout")]
 fn integration_create_completes_while_slow_sync_runs() {
     let repo = DdbTestRepo::init();
     let status = std::process::Command::new("git")

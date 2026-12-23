@@ -377,3 +377,75 @@ fn graphql_singleton_encoded_string_input_is_rejected_as_invalid_input() {
         "a rejected upsert must write nothing, got: {row}"
     );
 }
+
+// ── Encoded-string `fields` on the other write mutations (hold stub 00236) ──
+
+fn assert_invalid_input_code(response: &Value) {
+    assert_eq!(
+        response["errors"][0]["extensions"]["code"], "VALIDATION_ERROR",
+        "an encoded-string fields value must carry the invalid-input code, got: {response}"
+    );
+}
+
+/// A stored `sfi_task` with `done: false`, for the update legs.
+fn seed_task(server: &ServerGuard) -> String {
+    let response = server.graphql(
+        r#"mutation { createDoogat(input: { title: "Seed", type: "sfi_task", fields: { done: false } }) { id } }"#,
+    );
+    gql_id(&response, "createDoogat")
+}
+
+#[test]
+fn graphql_update_rejects_encoded_string_fields_and_writes_nothing() {
+    let repo = repo_with_task_type();
+    let server = ServerGuard::start(&repo);
+    let id = seed_task(&server);
+    let before = doogat_file(&repo, &id);
+
+    let response = server.graphql(&format!(
+        r#"mutation {{ updateDoogat(input: {{ id: "{id}", fields: "{{\"done\":true}}" }}) {{ id }} }}"#
+    ));
+
+    assert_invalid_input_code(&response);
+    assert_eq!(
+        doogat_file(&repo, &id),
+        before,
+        "a rejected update must write nothing"
+    );
+}
+
+#[test]
+fn graphql_batch_update_rejects_encoded_string_fields_and_writes_nothing() {
+    let repo = repo_with_task_type();
+    let server = ServerGuard::start(&repo);
+    let id = seed_task(&server);
+    let before = doogat_file(&repo, &id);
+
+    let response = server.graphql(&format!(
+        r#"mutation {{ batchUpdate(updates: [{{ id: "{id}", fields: "{{\"done\":true}}" }}]) {{ id }} }}"#
+    ));
+
+    assert_invalid_input_code(&response);
+    assert_eq!(
+        doogat_file(&repo, &id),
+        before,
+        "a rejected batch update must write nothing"
+    );
+}
+
+#[test]
+fn graphql_create_many_rejects_encoded_string_fields_and_writes_nothing() {
+    let repo = repo_with_task_type();
+    let server = ServerGuard::start(&repo);
+
+    let response = server.graphql(
+        r#"mutation { createMany(inputs: [{ title: "Many legacy", type: "sfi_task", fields: "{\"done\":true}" }]) { id } }"#,
+    );
+
+    assert_invalid_input_code(&response);
+    let count = server.graphql(r#"{ search(query: "Many legacy") { totalCount } }"#);
+    assert_eq!(
+        count["data"]["search"]["totalCount"], 0,
+        "a rejected createMany must write nothing, got: {count}"
+    );
+}
