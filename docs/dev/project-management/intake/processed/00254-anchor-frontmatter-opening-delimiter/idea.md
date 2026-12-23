@@ -1,6 +1,6 @@
 # Anchor the frontmatter opening delimiter to the first non-blank line
 
-Status: intake, not yet specced. Recorded 2026-12-23.
+Status: processed, specced as PRD 00254. Recorded 2026-12-23.
 
 ## Idea (from the follow-up pass)
 

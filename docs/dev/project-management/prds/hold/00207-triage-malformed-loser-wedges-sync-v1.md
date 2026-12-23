@@ -21,6 +21,8 @@ Detail: Raised by Blake at HIGH and independently by Alice at MEDIUM; Eve classe
 
 Closed: fixed by done PRD 00204 (commit d7867d2). A loser with no frontmatter now lands byte-unchanged at its derived path (`keep_verbatim` in `fold_one_loser`, `ddb-core/src/git_ops/merge.rs`), so sync converges. Residual, with no PRD: a loser whose frontmatter block is invalid YAML still aborts the merge by design, and the paired-horizontal-rule case is pinned by the test `has_frontmatter_counts_paired_horizontal_rules_as_a_block` (done 00204, deferred section: it needs its own PRD). Keep as history; do not un-park.
 
+Maintainer decision 2026-12-13: a PRD for the paired-horizontal-rule case only. Backlog PRD 00254 (`docs/dev/project-management/prds/backlog/00254-anchor-frontmatter-opening-delimiter-v1.md`, saved 2026-12-23) owns it: the opening `---` must be the first non-blank line, in the parser and in the predicate. The loser whose block is invalid YAML stays a loud stop by the same decision; no PRD owns it.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.
