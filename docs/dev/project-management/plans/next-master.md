@@ -83,3 +83,7 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
 - [ ] Run PRD 00254 anchor-frontmatter-opening-delimiter
   Hold stub 00207, the horizontal-rule case only. Saved 2026-12-23 (5ead45e), scope: repo. The discovery review step was skipped on purpose.
   A trial run with the new rule showed that one test changes, the pinned one. The trial change is not in the tree.
+- [ ] Upgrade git2 to 0.22 and delete the RUSTSEC-2026-0706 entry of deny.toml (waiting for the git2 0.22.0 release)
+  Found 2026-12-23: the advisory (issued 2026-12-22, unsound, `DiffBinaryFile::data()`) stopped the "Dependency policy" step of the Test workflow, so clippy and the tests did not run in CI for 00b108d.
+  Agent decision 2026-12-23, reversible (e1cb3aa): one ignore entry in `deny.toml`. ddb does not call the function (`diff_paths` in `ddb-core/src/git_ops/read.rs` passes no binary callback), and no stable fixed release exists (0.21.0 is the newest; 0.22.0-rc.1 is a release candidate).
+  Check for the release: `cargo info git2`. The maintainer can change this decision: delete the entry to make the step red again.
