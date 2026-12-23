@@ -153,3 +153,7 @@ All are reversible PRD text. None was asked; each follows the standing authoriza
 - 00252: typed creates in the REST fixture; the CLI smoke test asserts the message.
 
 Commit scope: `cac9407` (pushed) holds my edits to 19 backlog PRDs, the 00249 move, and this file. For 00192 it holds only my five changed lines; the two hunks of the other session stay in the work tree. 00252 is in `1f17f7a` (the other session's commit), with my edits in it.
+
+## Maintainer decisions after this review
+
+Between 2026-12-13 and 2026-12-23 the maintainer confirmed or changed each decision above and each open item, one by one. The answers and their results are in `docs/dev/project-management/plans/next-master.md`. Where that file differs from this report, that file is correct. One change to the list above: the second code of 00191 is `REMOTE_SCHEME_NOT_SUPPORTED` (20eec14). The nine unverified claims of "Non-blocking" are checked: seven are true and two are false, and the PRD text is corrected (13dddd3).
