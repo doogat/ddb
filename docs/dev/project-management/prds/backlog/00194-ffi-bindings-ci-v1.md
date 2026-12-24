@@ -29,6 +29,7 @@ CI prerequisites (grounded 2026-12-12; each one is a job step, not an assumption
 - The kotlinc step of dev/bin/build-android hides a compile failure and falls back to a sources-only jar. In CI a kotlinc failure must fail the job; the local fallback stays.
 - tests/swift resolves the XCFramework at out/swift/DoogatDB.xcframework (tests/swift/Package.swift). The Swift test step runs after the XCFramework build, on the same runner or from its uploaded artifact.
 - tests/kotlin uses the Kotlin JVM plugin 2.3.10 (tests/kotlin/build.gradle.kts). The build file pins JVM target 23 (line 12 of tests/kotlin/build.gradle.kts), so the job installs JDK 23 or later. It puts the generated Kotlin sources and the host library where tests/kotlin/README.md says; that README names the macOS library only, and on the Linux runner the host library is libddb_core.so. Corrected 2026-12-13: the generated bindings are tracked in git (tests/kotlin/src/main/kotlin/uniffi/ddb_core/ddb_core.kt and tests/swift/Sources/DoogatDB/ddb_core.swift). The job overwrites them with fresh output and does not commit them.
+- Found 2026-12-24: .gitignore names both generated files (its lines for tests/swift/Sources/DoogatDB/ddb_core.swift and tests/kotlin/src/main/kotlin/uniffi/), but both are tracked, so the copies in git go out of date (on 2026-12-23 the tracked Kotlin file had no FieldValue type). The two READMEs tell the developer to generate them. This PRD removes both files from the git index.
 
 ## Requirements
 
@@ -45,7 +46,7 @@ CI prerequisites (grounded 2026-12-12; each one is a job step, not an assumption
 ## Implementation
 
 ### Module: bindings-ci workflow
-- **Location**: `.github/workflows/full-validation.yml` (new jobs), `dev/bin/build-android` (host library name), `dev/bin/build-xcframework` (only if CI paths require it), `docs/src/technical/ffi.md`
+- **Location**: `.github/workflows/full-validation.yml` (new jobs), `dev/bin/build-android` (host library name), `dev/bin/build-xcframework` (only if CI paths require it), `docs/src/technical/ffi.md`, `tests/kotlin/src/main/kotlin/uniffi/ddb_core/ddb_core.kt` and `tests/swift/Sources/DoogatDB/ddb_core.swift` (removed from the git index only)
 - **Responsibility**: generate bindings, build platform artifacts, run bindings-level suites, upload artifacts
 - **Exports**: n/a (CI configuration)
 
@@ -62,6 +63,7 @@ CI prerequisites (grounded 2026-12-12; each one is a job step, not an assumption
 - [ ] XCFramework + .aar build jobs via `dev/bin/build-xcframework` / `dev/bin/build-android` (depends on: Phase 0) - Acceptance: both artifacts produced and uploaded with short retention; the new jobs are added to `mark-validated.needs` (the job near the end of .github/workflows/full-validation.yml; find it by name, the line numbers move) so a red bindings leg blocks the validated stamp. These CI builds are the ONLY verification of the platform artifacts: 00191 verifies bindgen locally and defers the xcframework/.aar builds here (decided 2026-09-05 — this host has no Xcode/NDK/cargo-ndk/kotlinc).
 - [ ] Run `tests/swift` and `tests/kotlin` suites against generated bindings (depends on: Phase 0) - Acceptance: suites execute and pass in CI, or the premise-reduction path is taken and reported.
 - [ ] Docs note in `docs/src/technical/ffi.md` (depends on: Phase 1 builds) - Acceptance: states that CI guards binding generation and platform builds nightly.
+- [ ] Remove the two generated binding files from the git index with `git rm --cached` (`tests/kotlin/src/main/kotlin/uniffi/ddb_core/ddb_core.kt` and `tests/swift/Sources/DoogatDB/ddb_core.swift`); `tests/swift/Sources/DoogatDB/Exports.swift` stays tracked (depends on: the bindings-generation jobs of Phase 0) - Premise: `git ls-files` lists both files, and `git check-ignore --no-index -v` prints a `.gitignore` line for each. Re-check at execution; if the premise fails for a file, skip that file and report. Acceptance: `git ls-files tests/kotlin/src/main/kotlin/uniffi tests/swift/Sources/DoogatDB/ddb_core.swift` prints nothing; both files still exist on disk; the docs note in `docs/src/technical/ffi.md` says that the two files are generated and not tracked.
 
 ## Success Criteria
 
