@@ -1,6 +1,6 @@
 # Stop the automatic git maintenance that a bundle import starts
 
-Status: intake, not yet specced. Recorded 2026-12-24.
+Status: processed, specced as PRD 00255. Recorded 2026-12-24.
 
 ## Idea (from the follow-up pass)
 
