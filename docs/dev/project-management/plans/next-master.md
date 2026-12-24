@@ -57,7 +57,11 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   The hook is `~/.claude/hooks/reinject_contract_card.py` (buvis dotfiles, not this repo). It reads `contract_card` from the state file under the cwd and does not check that the session runs an autopilot skill.
   Answer 2026-12-22: reword the hook message. The card binds a session that runs an autopilot skill; each other session ignores it. The dotfiles commit goes through warrant.
   Prepared 2026-12-23: patch `~/.claude/docs/dev/tmp/reinject-contract-card-conditional-message.patch` (hook and its test; `git apply --check` passes). The new test fails against the old hook and all six tests pass with the patch.
-  Approve in this order: `~/bin/warrant approve 5e0f116d162b810b820a664707ed4cbb` (apply), then `~/bin/warrant approve c68edf932a480e30b98721c3d3d28eeb` (commit). Then push the dotfiles repo.
+  The first two requests (5e0f116d, c68edf93) expired on 2026-12-24 before approval. Fresh requests 2026-12-24; the patch still applies (`git apply --check`).
+  Approve in this order: `~/bin/warrant approve afdf6d51040fb1cc1071d452f7d6c43c` (apply), then `~/bin/warrant approve 8ad812285dd7fd8d7bd91da0f5d9526b` (commit). Then push the dotfiles repo.
+  A request expires. To submit one again, use `~/bin/warrant request --no-wait --cwd /Users/bob --reason "..." --` and then the command:
+  Request 1: `git --git-dir=/Users/bob/.buvis --work-tree=/Users/bob apply /Users/bob/.claude/docs/dev/tmp/reinject-contract-card-conditional-message.patch`
+  Request 2: `git --git-dir=/Users/bob/.buvis --work-tree=/Users/bob commit -m "fix(hooks): bind the contract card only to a session that runs an autopilot skill" -- .claude/hooks/reinject_contract_card.py .claude/hooks/tests/test_reinject_contract_card.py`
 - [ ] Start /run-autopilot for the ddb backlog (waiting for the user)
   Start condition: `git status --short docs/dev/project-management/prds/backlog` prints nothing, and the Decide steps for 00250, 00251 and 00252 are done.
   The loop takes wip 00186 first: build complete, review not run.
