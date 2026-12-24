@@ -67,6 +67,7 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Decided by the maintainer on 2026-12-24. Conditions: PRD 00186 is reviewed and done; PRDs 00175, 00250, 00251 and 00252 are done; one nightly is green on the commit to release.
   The release workflow runs the full validation when the commit has no `full-validation/passed` status, so `macos-full` must get a runner (see the step "Check that the nightly is green").
   `dev/bin/release` is the only release path. jink PRD 00033 waits for 00250, 00251 and 00252, so this release unblocks it.
+  Known flaky test until PRD 00248 ships: `concurrent_cold_start_creates_bootstrap_the_index_and_lose_no_commit` (Test run 51592298272 on 9b34b3a, 2026-12-24). It can make one validation run red; the next run decides. To run PRD 00248 before the release, delete its `eligibility:` line.
 - [ ] Split PRD 00206 (waiting for PRD 00180 to ship)
 - [ ] Write the jink SET ZONE note (waiting for PRD 00198 to ship)
 - [ ] Write PRD 00249 again with /create-prd; it removes the six Windows ignore marks (waiting for PRD 00191 to land)
