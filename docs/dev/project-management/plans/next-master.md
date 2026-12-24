@@ -61,11 +61,18 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
 - [ ] Start /run-autopilot for the ddb backlog (waiting for the user)
   Start condition: `git status --short docs/dev/project-management/prds/backlog` prints nothing, and the Decide steps for 00250, 00251 and 00252 are done.
   The loop takes wip 00186 first: build complete, review not run.
+  Run order since 2026-12-24 (maintainer decision, step "Decide: when to cut the release v0.2.8"): 00186, 00175, 00250, 00251, 00252, then the loop reports the backlog as drained.
+  Each other backlog PRD has the line `eligibility: git rev-parse -q --verify refs/tags/v0.2.8` (0e39203), so the loop skips it until the tag v0.2.8 exists. After the release, start the loop again for the rest.
+13a. [ ] Cut v0.2.8 with dev/bin/release (waiting for 00186, 00175, 00250-00252 and a green nightly)
+  Decided by the maintainer on 2026-12-24. Conditions: PRD 00186 is reviewed and done; PRDs 00175, 00250, 00251 and 00252 are done; one nightly is green on the commit to release.
+  The release workflow runs the full validation when the commit has no `full-validation/passed` status, so `macos-full` must get a runner (see the step "Check that the nightly is green").
+  `dev/bin/release` is the only release path. jink PRD 00033 waits for 00250, 00251 and 00252, so this release unblocks it.
 - [ ] Split PRD 00206 (waiting for PRD 00180 to ship)
 - [ ] Write the jink SET ZONE note (waiting for PRD 00198 to ship)
 - [ ] Write PRD 00249 again with /create-prd; it removes the six Windows ignore marks (waiting for PRD 00191 to land)
 - [ ] Run PRD 00253 ffi-field-value-json-form
   Hold stub 00235. Saved 2026-12-23 (ca935f8), scope: repo. The discovery review step was skipped on purpose.
+  Since 2026-12-24 the loop skips this PRD until the tag v0.2.8 exists (eligibility gate, 0e39203).
 - [x] Decide: two e2e tests that fail on Windows each night (slow-sync create, NoSQL GET during compact)
   Evidence: nightly 49820103437 and 49372648994, job `windows-full`, e2e binary: 634 passed, 2 failed.
   `integration_sync_decoupling::integration_create_completes_while_slow_sync_runs`: the sync against a stalled remote never ends on Windows (PRD 00249 defect).
@@ -75,15 +82,36 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Measured: one read 168 ms, the 20th queued read returns after 3.3 s (test limit 5 s). With one flush per rebuild: 87 ms and 1.8 s.
   Answer 2026-12-22: keep the one-flush repair. PRD 00192 owns the rest (no rebuild on each read) with the numbers and a read-time limit. Start the manual nightly; if the test still fails on Windows, ignore it there with the reason "PRD 00192".
   Done 2026-12-23: the first test is ignored on Windows (c509ca3). The one-flush repair is 5b731ed. PRD 00192 has the numbers, the limit and two tasks (00b108d). The manual start is not possible from the agent session (its token gets HTTP 403 on the dispatch); the scheduled nightly tests the same commit. See the step "Check the nightly".
-- [ ] Check the nightly on 00b108d or later; mark the NoSQL GET test on Windows if it fails (waiting for the scheduled nightly)
+- [x] Check the nightly on 00b108d or later; mark the NoSQL GET test on Windows if it fails (waiting for the scheduled nightly)
   Read the `windows-full` log of the first Nightly run whose commit is 00b108d or later: `gh run list --repo doogat/ddb --workflow Nightly --limit 3`.
   The test `integration_nosql_get_stays_bounded_while_compact_runs` prints the time of each read. Write the Windows times into PRD 00192 (Problem Statement, the bullet with the measured cost).
   If the test fails there, put the Windows ignore mark with the reason "PRD 00192" on it (maintainer decision 2026-12-22). PRD 00192 already has the task that removes that mark.
   If it passes, change nothing. The six ignore marks with the reason "PRD 00249" must show as ignored, and no other Windows test may fail.
+  Done 2026-12-24: nightly 51306610353 and 51565850129 (both 5b83de5), job `windows-full`: success. The NoSQL GET test passes on Windows, so it gets no ignore mark. The six marks with the reason "PRD 00249" show as ignored. No Windows test fails (ddb-core 1776 passed, e2e 638 passed).
+  The Windows time of each read is not in the log: cargo hides the output of a test that passes. PRD 00192 records the pass.
 - [ ] Run PRD 00254 anchor-frontmatter-opening-delimiter
   Hold stub 00207, the horizontal-rule case only. Saved 2026-12-23 (5ead45e), scope: repo. The discovery review step was skipped on purpose.
   A trial run with the new rule showed that one test changes, the pinned one. The trial change is not in the tree.
+  Since 2026-12-24 the loop skips this PRD until the tag v0.2.8 exists (eligibility gate, 0e39203).
 - [ ] Upgrade git2 to 0.22 and delete the RUSTSEC-2026-0706 entry of deny.toml (waiting for the git2 0.22.0 release)
   Found 2026-12-23: the advisory (issued 2026-12-22, unsound, `DiffBinaryFile::data()`) stopped the "Dependency policy" step of the Test workflow, so clippy and the tests did not run in CI for 00b108d.
   Agent decision 2026-12-23, reversible (e1cb3aa): one ignore entry in `deny.toml`. ddb does not call the function (`diff_paths` in `ddb-core/src/git_ops/read.rs` passes no binary callback), and no stable fixed release exists (0.21.0 is the newest; 0.22.0-rc.1 is a release candidate).
   Check for the release: `cargo info git2`. The maintainer can change this decision: delete the entry to make the step red again.
+- [x] Decide: when to cut the release v0.2.8
+  The last release is v0.2.7 (2026-07-17). The standing policy is one release for each phase; jink takes ddb from releases only.
+  Facts 2026-12-24: master holds the code of wip PRD 00186 (build complete, review not run). PRD 00252 says: ship it before v0.2.8, or keep the CHANGELOG entry of PRD 00184 out of that release.
+  No nightly is green on 5b83de5 (see the step "Check that the nightly is green"), so the commit has no `full-validation/passed` status. `dev/bin/release` is the only release path.
+  Answer 2026-12-24: the loop reviews 00186, then runs 00250, 00251 and 00252 before the other backlog PRDs; v0.2.8 is cut when a nightly is green.
+  Done 2026-12-24: the run order is set with an eligibility gate on 19 backlog PRDs (0e39203). 00175 runs before 00250: the REST conformance leg of 00252 needs its driver. The release is the step "Cut v0.2.8".
+- [ ] Check that the nightly is green on master: macos-full must get a runner (waiting for the scheduled nightly)
+  Nightly 51306610353 (2026-12-23) and 51565850129 (2026-12-24), both on 5b83de5: `macos-full` was cancelled after 15 minutes with no step.
+  Annotation: "The job was not acquired by Runner of type hosted even after multiple attempts" and a GitHub notice on macOS arm64 capacity. It is not a ddb defect. On 2026-12-22 the same job waited 10 minutes and then ran.
+  Effect: `mark-validated` is skipped, so the nightly stays red and runs again each night. Check: `gh run list --repo doogat/ddb --workflow Nightly --limit 3`, then the jobs of the newest run.
+  If the job gets no runner in three more runs, decide on another runner label for `macos-full` in `.github/workflows/full-validation.yml`. Optional, by the user: `gh run rerun <run id> --repo doogat/ddb --failed` (the agent token cannot start runs).
+- [ ] Run PRD 00255 stop-git-auto-maintenance-in-bundle-import
+  Saved 2026-12-24 (ba8ed04), scope: repo. The discovery review step was skipped on purpose. The test repair (clone with `--no-local` in the e2e helper and its FFI twin) is 5b142c7.
+  Since 2026-12-24 the loop skips this PRD until the tag v0.2.8 exists (eligibility gate, 0e39203).
+  Found 2026-12-24 in nightly 51565850129, job `linux-e2e`: `bundle_import_success_preserves_sibling_and_legacy_refs` failed once. `git clone` of node 2 stopped with "failed to copy file to 'repo/.git/objects/83/c145...': No such file or directory".
+  Cause, proved with `GIT_TRACE2_EVENT` on git 2.56.1 (the version of the runner): the `git fetch` in `unbundle_git_objects` (`ddb-core/src/bundle/mod.rs`) starts `git maintenance run --auto --detach`. In 4 of 6 imports of that test it ran `git repack -d -l --cruft --write-midx`, which deletes loose objects while the test copies them.
+  Since git 2.54 the default maintenance is the geometric strategy, so the repack runs often. It runs outside the ddb write lock, also during the merge step of the same import.
+  Experiment 2026-12-24 (git 2.56.1): with the repository settings `maintenance.autoDetach=false`, `gc.autoDetach=false`, `maintenance.geometric-repack.auto=-1`, `gc.auto=1`, the fetch packs 3 loose objects (3 before, 0 after). With `-c maintenance.auto=false -c gc.auto=0` before `fetch`, or with `--no-auto-maintenance`, 3 stay. `git bundle unbundle` starts no maintenance.
