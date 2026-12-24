@@ -1,6 +1,7 @@
 ---
 default_model: sonnet
 model_tier_rationale: mechanical library swap behind format-pinning tests written first; the pins carry the risk, not the swap
+eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 ---
 
 # Migrate ddb's direct chrono use to jiff

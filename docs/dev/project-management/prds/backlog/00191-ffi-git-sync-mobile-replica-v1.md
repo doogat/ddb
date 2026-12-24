@@ -2,6 +2,7 @@
 catchup: force
 default_model: opus
 model_tier_rationale: cross-cutting shape change - GitRemote and sync_manager token threading plus a new FFI sync surface
+eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 ---
 
 # FFI git sync: mobile devices as full replicas

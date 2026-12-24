@@ -2,6 +2,7 @@
 design: skip
 default_model: sonnet
 model_tier_rationale: one argument list, given as exact text; two additive tests with a named observable; no existing test changes; the options were measured on git 2.56.1
+eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 ---
 
 # Stop the Automatic Git Maintenance That a Bundle Import Starts

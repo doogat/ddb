@@ -2,6 +2,7 @@
 design: skip
 default_model: sonnet
 model_tier_rationale: one expression, given as exact text; each rule has a named test; the one existing test that changes is named, and a trial run of the fast tier and the e2e suite found no other test that depends on the old rule
+eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 ---
 
 # Anchor the Frontmatter Opening Delimiter to the First Non-Blank Line

@@ -2,6 +2,7 @@
 catchup: force
 default_model: opus
 model_tier_rationale: equivalence obligation - the write-plan extraction must be byte-identical for the service verbs
+eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 ---
 
 # Route SQL DML through the unified core write pipeline

@@ -2,6 +2,7 @@
 default_model: sonnet
 model_tier_rationale: test-driver and docs slices; the classifier's test_port row lands sonnet anyway
 catchup: force
+eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 ---
 
 # PgWire and FFI Conformance Legs

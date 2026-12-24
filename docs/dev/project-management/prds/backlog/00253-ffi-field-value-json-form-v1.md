@@ -2,6 +2,7 @@
 design: skip
 default_model: sonnet
 model_tier_rationale: one enum form and two conversions modeled on the cited REST functions; each rule has a named test that fails loudly; the 13 existing test call sites that gain unwrap are pinned by a count
+eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 ---
 
 # FFI Field Value Carries a Nested Value as JSON Text

@@ -2,6 +2,7 @@
 catchup: force
 default_model: sonnet
 model_tier_rationale: verification matrix with a named regression pin; the classifier escalates a REAL-branch fix; catchup forced because 00183 splits dml.rs and helpers.rs
+eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 ---
 
 # Verify (fix or retract) the zone-default literal-NULL write defect

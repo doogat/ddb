@@ -2,6 +2,7 @@
 catchup: force
 default_model: opus
 model_tier_rationale: concurrency - the rebuild-lock holder must choose incremental reindex without taking its own lock again; catchup forced because 00190 and 00205 change the same file earlier in this backlog
+eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 ---
 
 # Rebuild Lock Waiter Reindexes Incrementally

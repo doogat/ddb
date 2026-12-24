@@ -2,6 +2,7 @@
 catchup: force
 default_model: opus
 model_tier_rationale: invented algorithm - type mapping and deterministic rendering; catchup forced because 00183 splits base_types.rs
+eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 ---
 
 # Rust type codegen from typedefs

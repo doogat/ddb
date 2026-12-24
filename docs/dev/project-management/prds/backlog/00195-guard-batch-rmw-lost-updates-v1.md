@@ -2,6 +2,7 @@
 catchup: force
 default_model: opus
 model_tier_rationale: concurrency - OID re-check under the write lock across five call sites; catchup forced because 00183 splits git_ops/mod.rs
+eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 ---
 
 # Guard batch read-modify-write operations against lost updates

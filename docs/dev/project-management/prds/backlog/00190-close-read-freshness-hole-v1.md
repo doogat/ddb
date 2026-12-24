@@ -2,6 +2,7 @@
 catchup: force
 default_model: opus
 model_tier_rationale: concurrency - staleness probe with a single rebuild owner and a debounced watcher
+eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 ---
 
 # Close the read-freshness hole (probe + watch mode + consistency contract)

@@ -2,6 +2,7 @@
 catchup: force
 default_model: opus
 model_tier_rationale: invented contract plus concurrency - existed flag across four transports and a concurrent-create race
+eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 ---
 
 # Idempotent create: return-existing / upsert on unique conflict

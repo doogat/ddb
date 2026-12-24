@@ -2,6 +2,7 @@
 design: skip
 default_model: sonnet
 model_tier_rationale: CI wiring only; packaging row
+eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 ---
 
 # FFI Bindings CI

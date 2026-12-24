@@ -2,6 +2,7 @@
 catchup: force
 default_model: opus
 model_tier_rationale: cross-cutting shape change - one SqlResult wire shape across four surfaces plus an FFI semantic change; catchup forced because 00183 splits base_types.rs
+eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 ---
 
 # Derive transport renders from core result types

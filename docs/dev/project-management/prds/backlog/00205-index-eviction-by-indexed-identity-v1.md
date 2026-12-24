@@ -3,6 +3,7 @@ default_model: opus
 model_tier_rationale: destructive eviction blast radius plus an equivalence obligation - both eviction legs must key off one captured identity without regressing rename-shaped change-sets
 design: run
 catchup: force
+eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 ---
 
 # Evict index rows by indexed identity, not by file stem

@@ -2,6 +2,7 @@
 catchup: force
 default_model: opus
 model_tier_rationale: cross-cutting shape change - three new NoSQL verbs on the contract plus a read-store guarantee
+eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 ---
 
 # NoSQL HTTP full CRUD parity

@@ -2,6 +2,7 @@
 default_model: opus
 model_tier_rationale: concurrency/timing - port read-back, signal-driven teardown, and a stdout contract
 catchup: force
+eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 ---
 
 # ddb serve --ephemeral test mode

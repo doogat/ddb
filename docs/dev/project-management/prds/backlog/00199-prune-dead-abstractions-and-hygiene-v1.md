@@ -3,6 +3,7 @@ design: run
 catchup: force
 default_model: sonnet
 model_tier_rationale: deletions and a gated migration with named regression tests; the classifier escalates contract edits; catchup forced because 00183 splits crdt_resolver.rs and git_ops/mod.rs
+eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 ---
 
 # Prune dead abstractions and close small fail-loud gaps
