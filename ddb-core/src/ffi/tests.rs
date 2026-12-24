@@ -1271,8 +1271,14 @@ fn seed_hlc(dir: &Path, wall_ms: u64, node: &str) {
     std::fs::write(dir.join(".git/ddb-hlc"), hlc.to_string()).unwrap();
 }
 
+/// `--no-local`: a local clone copies the files of the object store, and the
+/// `git fetch` of a bundle import starts a detached `git repack -d` that
+/// deletes loose objects in `src` during that copy (git 2.54 and later).
 fn clone_repo(src: &Path, parent: &Path) -> PathBuf {
-    git_stdout(parent, &["clone", src.to_str().unwrap(), "repo"]);
+    git_stdout(
+        parent,
+        &["clone", "--no-local", src.to_str().unwrap(), "repo"],
+    );
     parent.join("repo")
 }
 
