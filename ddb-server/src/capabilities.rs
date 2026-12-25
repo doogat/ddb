@@ -20,6 +20,14 @@ pub fn capabilities() -> Vec<String> {
     FLAGS.iter().map(|s| s.to_string()).collect()
 }
 
+/// Supported feature flags as a JSON object: `{ "<flag>": true, ... }`.
+pub fn capabilities_object() -> serde_json::Map<String, serde_json::Value> {
+    FLAGS
+        .iter()
+        .map(|flag| (flag.to_string(), serde_json::Value::Bool(true)))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

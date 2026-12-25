@@ -173,7 +173,7 @@ Unauthenticated endpoints for monitoring and orchestration:
 | `GET /health/ready` | Actor alive + index reachable | 200 `{"status":"ok"}` or 503 `{"status":"degraded"}` |
 | `GET /health/live` | Process alive | Always 200 `{"status":"ok"}` |
 
-Ready response includes `version`, `uptime_seconds`, `index_reachable`, and `capabilities` fields. `capabilities` is a flat array of feature-flag name strings, e.g. `["typed_orderby_base_fields", "relation_where_filters", "inline_zone_ddl", "schema_apply", "offline_sdl", "capabilities_handshake"]`. It is the same set the GraphQL `capabilities { version flags }` query field returns (see [Capabilities](#capabilities)).
+Ready response includes `version`, `uptime_seconds`, `index_reachable`, and `capabilities` fields. `capabilities` is an object that maps each supported feature flag to `true`, e.g. `{"typed_orderby_base_fields": true, "relation_where_filters": true, "inline_zone_ddl": true, "schema_apply": true, "offline_sdl": true, "capabilities_handshake": true}`. An absent key means the flag is not supported; no key ever has the value `false`. Key order is not part of the contract. The keys are the same set the GraphQL `capabilities { version flags }` query field returns in `flags` (see [Capabilities](#capabilities)).
 
 ## Authentication
 
@@ -293,7 +293,7 @@ Clients can ask the server which features it supports:
 { capabilities { version flags } }
 ```
 
-`version` is the server's semver version. `flags` is the same flat array of feature-flag name strings that `/health` reports in its `capabilities` field. Both read from one module, `ddb-server/src/capabilities.rs`, so the two never drift.
+`version` is the server's semver version. `flags` is a flat array of feature-flag name strings, in a stable order. It holds the same set of flags that `/health` reports as the keys of its `capabilities` object. Both read from one module, `ddb-server/src/capabilities.rs`, so the two never drift.
 
 The field returns the object type `ServerCapabilities`. If a typedef already generates that type name (for example `server-capabilities`), the typedef keeps it and the handshake type gets `_` appended until its name is free. Clients select `version` and `flags` and must not depend on the type name.
 

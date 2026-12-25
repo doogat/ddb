@@ -250,7 +250,7 @@ async fn health_ready(
         "version": env!("CARGO_PKG_VERSION"),
         "uptime_seconds": start.0.elapsed().as_secs(),
         "index_reachable": index_reachable,
-        "capabilities": crate::capabilities::capabilities(),
+        "capabilities": crate::capabilities::capabilities_object(),
     });
 
     (code, axum::Json(body)).into_response()
