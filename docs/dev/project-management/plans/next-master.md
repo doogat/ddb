@@ -62,12 +62,15 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   A request expires. To submit one again, use `~/bin/warrant request --no-wait --cwd /Users/bob --reason "..." --` and then the command:
   Request 1: `git --git-dir=/Users/bob/.buvis --work-tree=/Users/bob apply /Users/bob/.claude/docs/dev/tmp/reinject-contract-card-conditional-message.patch`
   Request 2: `git --git-dir=/Users/bob/.buvis --work-tree=/Users/bob commit -m "fix(hooks): bind the contract card only to a session that runs an autopilot skill" -- .claude/hooks/reinject_contract_card.py .claude/hooks/tests/test_reinject_contract_card.py`
-- [ ] Start /run-autopilot for the ddb backlog (waiting for the user)
+- [x] Start /run-autopilot for the ddb backlog (waiting for the user)
   Start condition: `git status --short docs/dev/project-management/prds/backlog` prints nothing, and the Decide steps for 00250, 00251 and 00252 are done.
   The loop takes wip 00186 first: build complete, review not run.
   `autoclaude` in the ddb checkout is the unattended form of this step. State checked 2026-12-25: phase `build`, next phase `build`, 5 of 5 tasks done, no pause or park marker, no loop process.
   Run order since 2026-12-24 (maintainer decision, step "Decide: when to cut the release v0.2.8"): 00186, 00175, 00250, 00251, 00252, then the loop reports the backlog as drained.
   Each other backlog PRD has the line `eligibility: git rev-parse -q --verify refs/tags/v0.2.8` (0e39203), so the loop skips it until the tag v0.2.8 exists. After the release, start the loop again for the rest.
+13b. [ ] Resume hold PRDs 00175 and 00252: fix each PRD tree, move to backlog (waiting for the user)
+  Both stalled 2026-12-25 at the plan gate (`module_drift`): the PRD tree omits files that the work must change.
+  Files and resume steps: `autopilot/split-notes/`, one note for each PRD. Then start `autoclaude`.
 13a. [ ] Cut v0.2.8 with dev/bin/release (waiting for 00186, 00175, 00250-00252 and a green nightly)
   Decided by the maintainer on 2026-12-24. Conditions: PRD 00186 is reviewed and done; PRDs 00175, 00250, 00251 and 00252 are done; one nightly is green on the commit to release.
   The release workflow runs the full validation when the commit has no `full-validation/passed` status, so `macos-full` must get a runner (see the step "Check that the nightly is green").
