@@ -1733,6 +1733,13 @@
       "detail": "module_drift; note docs/dev/project-management/autopilot/split-notes/00185-ddb-client-rust-crate-v1.md",
       "op_id": "f2109ccceb36",
       "prd": "00185-ddb-client-rust-crate-v1.md"
+    },
+    {
+      "cycle": 1,
+      "issue": "The read-only export writes to git history: run in a non-ddb git repo with one commit (`--repo` defaults to \".\"), `ddb schema sdl` exits 0 with base SDL, commits \"migrate: add .ddb-version (v0 \u2192 v1)\" and leaves an untracked `.ddb/` (reproduced; with no initial commit it errors but still stages `.ddb-version`)",
+      "severity": "high",
+      "reason": "pre-existing shared path: GitRepo::open runs the v0 to v1 migration for every CLI verb, not only schema sdl; changing it is outside this PRD's scope",
+      "prd": "00186-offline-sdl-export-and-capability-handshake-v1.md"
     }
   ]
 }

@@ -1,0 +1,226 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "high",
+    "issue": "The read-only export writes to git history: run in a non-ddb git repo with one commit (`--repo` defaults to \".\"), `ddb schema sdl` exits 0 with base SDL, commits \"migrate: add .ddb-version (v0 → v1)\" and leaves an untracked `.ddb/` (reproduced; with no initial commit it errors but still stages `.ddb-version`)",
+    "file": "ddb-core/src/git_ops/repo_core.rs:107",
+    "reason": "pre-existing shared path: GitRepo::open runs the v0 to v1 migration for every CLI verb, not only schema sdl; changing it is outside this PRD's scope"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "A typedef that fails to read, parse or convert is skipped with only a log warning, so the export exits 0 with a partial schema and `--out` overwrites the committed artifact with types missing",
+    "file": "ddb-core/src/service/utility.rs:56",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The GraphQL parent returns an empty object and children independently read static values, contrary to the explicit resolver contract. Populate the owned parent object and resolve both children from it.",
+    "file": "ddb-server/src/schema/queries.rs:494",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Flag serialization allocates owned strings twice. Consume the returned vector with `into_iter().map(GqlValue::from)`.",
+    "file": "ddb-server/src/schema/queries.rs:477",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Both CLI failure scenarios accept an unknown subcommand error from the previous binary. Assert the specific output-write and repository diagnostics so unrelated failures cannot satisfy them.",
+    "file": "tests/e2e/schema_sdl.rs:168",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The CLI happy path accepts type names and columns anywhere in SDL. Assert the actual typed object declarations and plural Query fields required by the scenario.",
+    "file": "tests/e2e/schema_sdl.rs:61",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The timeout wraps a renderer with no await points, so blocking work can exceed the deadline without interruption. Enforce the deadline on the CLI child process.",
+    "file": "ddb-server/tests/render_sdl_offline.rs:82",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Socket enumeration silently discards directory and metadata errors, allowing an incomplete count to pass. Propagate unexpected errors and prove the counter detects a controlled open socket.",
+    "file": "ddb-server/tests/render_sdl_offline.rs:174",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The scenario modules omit the mandated `smoke_` and `integration_` prefixes. Rename the files and registrations so the documented filtered test commands select them.",
+    "file": "tests/e2e/main.rs:23",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`--out` has no doc comment, so `ddb schema sdl --help` does not describe it; the contract specified \"Write SDL to this file instead of stdout.\"",
+    "file": "ddb-cli/src/main.rs:508",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`--out` uses a plain truncating `std::fs::write`, so a failed or interrupted write leaves a truncated committed artifact (no temp file plus rename)",
+    "file": "ddb-cli/src/commands/schema.rs:23",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`health_ready` reads `env!(\"CARGO_PKG_VERSION\")` directly instead of `capabilities::version()`, which bypasses the single source the spec requires",
+    "file": "ddb-server/src/lib.rs:250",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The conformance test's \"live\" side copies the offline loading (`DoogatService::open` + `list_type_schemas`, reloader `None`) instead of the server path (actor startup rebuild, then `get_type_schemas`, then `build_schema`). Every fixture is applied through the service, so the index is always fresh and the offline/served drift cannot be caught",
+    "file": "ddb-server/tests/render_sdl_offline.rs:92",
+    "reason": "duplicate of R7, which carries it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The PRD critical scenario \"`/health` still reports `capabilities` when the index is degraded\" has no test; the unit and e2e tests only cover the healthy 200 path",
+    "file": "ddb-server/src/lib.rs:275",
+    "reason": "duplicate of R10, which carries it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`capabilities_resolver_derives_from_capabilities_module` greps `src/schema/*.rs` for call text and banned literals. It binds to source text, not behavior: a comment satisfies it, and a refactor or an unrelated matching literal breaks it. Delete it and `schema_sources`, since the query test already compares output with `capabilities()` and `version()`",
+    "file": "ddb-server/tests/graphql_capabilities.rs:172",
+    "reason": "duplicate of R26, which carries it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`offline_sdl_equals_served_sdl_for_same_typedefs` and `empty_typedef_set_builds_base_sdl` call only `build_schema`, never `render_sdl`, so they pass against the pre-change code. `render_sdl_offline.rs` covers both cases through the real helper; delete these two",
+    "file": "ddb-server/src/schema/tests.rs:102",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The new `Sdl` arm takes `schema()` from 41 to 53 lines and hides an early `return` inside the `let (file, dry_run, allow_destructive) = match`. Move the arm body to `print_sdl(repo, out)` and write `SchemaAction::Sdl { out } => return print_sdl(repo, out),`. The new test `render_sdl_matches_live_server_schema_for_all_typedefs` is also over 50 lines (about 70, at ddb-server/tests/render_sdl_offline.rs:183)",
+    "file": "ddb-cli/src/commands/schema.rs:16",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`--out` content is not identical to stdout: stdout appends a newline through `outln!` and the file does not (19973 vs 19972 bytes), so a `ddb schema sdl` piped into `diff - schema.graphql` drift check always fails; the e2e test hides this with `trim_end_matches`",
+    "file": "ddb-cli/src/commands/schema.rs:23",
+    "reason": "duplicate of R8, which carries it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The integration test's `live_sdl` reproduces the offline construction with `None`. The colocated comparison bypasses `render_sdl` and already works against the previous builder. Compare actual offline rendering with live startup construction for populated and empty repositories.",
+    "file": "ddb-server/tests/render_sdl_offline.rs:92",
+    "reason": "duplicate of R7, which carries it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "Repository, index and actor initialization failures all become validation errors. Preserve their original error categories through rendering and restrict validation errors to invalid schema input.",
+    "file": "ddb-cli/src/commands/schema.rs:21",
+    "reason": "same defect as R33, raised by two reviewers in separate rows; the gate counts each row as single-voice and creates no task"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The version test mutates process-wide environment state during parallel tests and never restores it. Use an isolated child process for the missing-environment check and remove the pointer-identity assertion.",
+    "file": "ddb-server/src/capabilities.rs:103",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "The resolver test recursively searches unrelated Rust files, including comments and tests. It can accept an unused registry call and reject unrelated literals. Remove the source scan and retain the runtime registry agreement tests.",
+    "file": "ddb-server/tests/graphql_capabilities.rs:152",
+    "reason": "same defect as R14, raised by two reviewers in separate rows; the gate counts each row as single-voice and creates no task"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The populated-repository conformance test exceeds the function-size limit and combines repository integrity, field mapping and parity checks. Extract focused assertion helpers for repository integrity and fixture coverage.",
+    "file": "ddb-server/tests/render_sdl_offline.rs:184",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "The walkthrough hardcodes one developer's executable path and records the entire schema, exceeding the file-size limit and coupling verification to unrelated schema changes. Regenerate through Showboat using the workspace binary from PATH, a byte comparison and focused output extracts.",
+    "file": "docs/dev/project-management/walkthroughs/00186-offline-schema-sdl.md:58",
+    "reason": "same defect as R35, raised by two reviewers in separate rows; the gate counts each row as single-voice and creates no task"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "The capability documentation omits the distinction between compiled availability and runtime configuration, and leaves the relation-negation probe implicit. Document the flag semantics and the three downstream probe mappings.",
+    "file": "docs/src/technical/server.md:288",
+    "reason": "same defect as R38, raised by two reviewers in separate rows; the gate counts each row as single-voice and creates no task"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Every `render_sdl` failure is wrapped in `DoogatError::Validation`, so a git, index or schema-build error is reported as `validation: ...`; keep the typed `DoogatError` or use a variant that does not blame user input",
+    "file": "ddb-cli/src/commands/schema.rs:21",
+    "reason": "duplicate of R22, which carries it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The new walkthrough is 1069 lines, over the 800-line limit, mostly because one block `cat`s the whole SDL; excerpt it as the previous block does, regenerating through showboat",
+    "file": "docs/dev/project-management/walkthroughs/00186-offline-schema-sdl.md:58",
+    "reason": "duplicate of R30, which carries it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The capability-flag contract (a flag means \"present in this binary\", not a config toggle) and the meaning of each flag are not documented, although the PRD risk mitigation asks for it",
+    "file": "docs/src/technical/server.md:296",
+    "reason": "duplicate of R32, which carries it"
+  }
+]

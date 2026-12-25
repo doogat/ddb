@@ -721,3 +721,13 @@
 {"id":"193dc440","ended_at":1798159729,"elapsed_s":null,"outcome":"lost","detail":"open at build/resume handoff"}
 {"kind":"handoff","site":"build","edge":"resume","at":1798159729,"phase":"build","prd":"00186-offline-sdl-export-and-capability-handshake-v1.md"}
 {"kind":"handoff","site":"build","edge":"leave","at":1798159881,"phase":"review","prd":"00186-offline-sdl-export-and-capability-handshake-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798159900,"phase":"review","prd":"00186-offline-sdl-export-and-capability-handshake-v1.md"}
+{"id":"15027365","kind":"bob","task":"review-00186c1","queued_at":1798161205,"prompt_bytes":13546}
+{"id":"335186d4","kind":"carl","task":"review-00186c1","queued_at":1798161205,"prompt_bytes":6573}
+{"id":"15027365","ended_at":1798161903,"elapsed_s":698,"outcome":"ok","detail":null}
+{"id":"335186d4","ended_at":1798161903,"elapsed_s":698,"outcome":"error","detail":"exit 1"}
+{"id":"2778e953","kind":"carl","task":"review-00186c1","queued_at":1798161904,"detail":"retry of 335186d4"}
+{"id":"2778e953","ended_at":1798161929,"elapsed_s":25,"outcome":"error","detail":"retry: exit 1"}
+{"id":"15027365","ended_at":1798162871,"elapsed_s":1666,"outcome":"ok","detail":null}
+{"id":"2778e953","ended_at":1798162871,"elapsed_s":967,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798162885,"phase":"review","prd":"00186-offline-sdl-export-and-capability-handshake-v1.md"}
