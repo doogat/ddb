@@ -1647,4 +1647,66 @@ types:
             "expected a structured error, got: {readd_err:?}"
         );
     }
+
+    /// Desired-schema YAML that, applied over `WIDGET_TWO_COLUMNS`, renames
+    /// BOTH columns in one apply: `label` -> `caption` (frontmatter) and
+    /// `note` -> `remark` (body).
+    const WIDGET_RENAME_BOTH_COLUMNS: &str = "\
+types:
+  - name: widget
+    columns:
+      - name: caption
+        data_type: VARCHAR(255)
+        zone: frontmatter
+        required: true
+        rename_from: label
+      - name: remark
+        data_type: TEXT
+        zone: body
+        rename_from: note
+";
+
+    #[test]
+    fn apply_with_two_renames_keeps_both_values() {
+        // Regression: the second rename in one apply must not discard the
+        // values the first rename moved. Two rows with distinct values.
+        let (_tmp, mut svc) = fresh_svc();
+        svc.apply_schema(cmd(WIDGET_TWO_COLUMNS, false, false))
+            .unwrap();
+        svc.execute_sql("INSERT INTO widget (label, note) VALUES ('alpha', 'first text')")
+            .unwrap();
+        svc.execute_sql("INSERT INTO widget (label, note) VALUES ('beta', 'second text')")
+            .unwrap();
+
+        let report = svc
+            .apply_schema(cmd(WIDGET_RENAME_BOTH_COLUMNS, false, true))
+            .expect("renaming two columns in one apply must succeed");
+        assert!(report.value.applied, "the two-rename apply must apply");
+        let renames = report
+            .value
+            .ops
+            .iter()
+            .filter(|op| op.kind == "rename_column" && op.table == "widget")
+            .count();
+        assert_eq!(
+            renames, 2,
+            "the plan must contain two rename_column ops, got: {:?}",
+            report.value.ops
+        );
+
+        match svc
+            .execute_sql("SELECT caption, remark FROM widget ORDER BY caption")
+            .expect("querying widget by both new column names must succeed")
+        {
+            crate::sql_engine::SqlResult::Rows { rows, .. } => assert_eq!(
+                rows,
+                vec![
+                    vec!["alpha".to_string(), "first text".to_string()],
+                    vec!["beta".to_string(), "second text".to_string()],
+                ],
+                "every row must keep the values of both renamed columns"
+            ),
+            other => panic!("expected Rows from a SELECT, got: {other:?}"),
+        }
+    }
 }
