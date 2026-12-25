@@ -64,7 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **schema**: `ddb schema apply` now sets, changes and removes a type's title template.
-- **schema**: a desired `title_template` that is not a string is rejected, a null one means no template, and trailing line breaks are trimmed so a YAML block scalar converges.
+- **schema**: a desired `title_template` that is not a string is rejected, a null one means no template, and trailing line breaks are trimmed so a YAML block scalar converges; a line break that remains is rejected, because a title is one line.
 - **schema**: a second column rename in one `ddb schema apply` no longer loses the first rename's values.
 - **sql**: `ALTER TABLE ... SET TITLE TEMPLATE` accepts a doubled quote (`''`) inside the template and stores a single quote.
 - **schema-apply**: `ddb schema apply` no longer reports `default_value change is unsupported` for a string default that equals the stored one; a desired default is read as a SQL literal (`'backlog'`, not `backlog`), so a bare word against the same stored word now reports a change. A desired default the engine cannot store (a bare word, or a function call such as `NOW()`) also reports a `default_value` change. `CURRENT_TIMESTAMP` is the exception when the column has no stored default.

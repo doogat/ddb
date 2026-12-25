@@ -66,39 +66,27 @@ impl SchemaDoc {
             // the cleaned columns to schema_from_parsed via `extra`.
             let columns = strip_renames(map.get("columns"), &name, &mut renames);
 
-            // An unquoted `{link.title}` is a YAML mapping, which would
-            // otherwise parse as absent and silently drop the live template.
-            if map
-                .get("title_template")
-                .is_some_and(|v| !v.is_string() && !v.is_null())
-            {
-                return Err(DoogatError::SqlEngine(format!(
-                    "invalid title_template in type {name:?}: must be a string"
-                )));
-            }
+            let title_template = parse_title_template(map.get("title_template"), &name)?;
 
-            let extra: BTreeMap<String, Value> = map
+            let mut extra: BTreeMap<String, Value> = map
                 .iter()
                 .filter_map(|(k, v)| {
                     let key = k.as_str()?;
-                    // Null means absent; `from_serde_yaml` would make it "".
-                    if key == "name" || (key == "title_template" && v.is_null()) {
+                    if key == "name" || key == "title_template" {
                         return None;
                     }
                     if key == "columns" {
                         return Some(("columns".to_string(), from_serde_yaml(columns.clone())));
                     }
-                    // Block scalars end in a line break, which the stored
-                    // typedef drops; keeping it would never converge.
-                    let v = match v.as_str() {
-                        Some(s) if key == "title_template" => {
-                            s.trim_end_matches(['\n', '\r']).into()
-                        }
-                        _ => v.clone(),
-                    };
-                    Some((key.to_string(), from_serde_yaml(v)))
+                    Some((key.to_string(), from_serde_yaml(v.clone())))
                 })
                 .collect();
+            if let Some(template) = title_template {
+                extra.insert(
+                    "title_template".to_string(),
+                    from_serde_yaml(template.into()),
+                );
+            }
 
             let meta = DoogatMeta {
                 title: Some(name),
@@ -133,6 +121,27 @@ impl SchemaDoc {
 
         Ok(SchemaDoc { types, renames })
     }
+}
+
+/// The desired title template of type `table`, without trailing line breaks.
+/// An absent or null value means no template.
+fn parse_title_template(value: Option<&serde_yaml::Value>, table: &str) -> Result<Option<String>> {
+    let Some(value) = value.filter(|v| !v.is_null()) else {
+        return Ok(None);
+    };
+    let reject = |rule: &str| {
+        DoogatError::SqlEngine(format!("invalid title_template in type {table:?}: {rule}"))
+    };
+    // An unquoted `{link.title}` is a YAML mapping, which would otherwise
+    // parse as absent and silently drop the live template.
+    let text = value.as_str().ok_or_else(|| reject("must be a string"))?;
+    // Block scalars end in a line break, which the stored typedef drops;
+    // keeping it would never converge.
+    let text = text.trim_end_matches(['\n', '\r']);
+    if text.contains(['\n', '\r']) {
+        return Err(reject("must be a single line"));
+    }
+    Ok(Some(text.to_string()))
 }
 
 /// A safe SQL identifier for the declarative-schema trust boundary:

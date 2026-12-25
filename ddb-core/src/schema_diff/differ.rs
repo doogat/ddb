@@ -2,6 +2,8 @@
 //! [`SchemaPlan`]. No I/O, no `&self`; this is the unit-test core of
 //! declarative schema apply (PRD 00161 task 3).
 
+use std::borrow::Cow;
+
 use crate::schema_diff::desired::SchemaDoc;
 use crate::schema_diff::plan::{PlanOp, SchemaPlan};
 use crate::sql_engine::stored_default_form;
@@ -18,27 +20,7 @@ pub fn diff(desired: &SchemaDoc, live: &[Option<TableSchema>]) -> SchemaPlan {
     };
     for (i, desired_type) in desired.types.iter().enumerate() {
         match live.get(i).and_then(Option::as_ref) {
-            Some(current) => {
-                let first_op = plan.ops.len();
-                let renamed_cols = apply_renames(desired_type, current, desired, &mut plan);
-                let mut current = current.clone();
-                // A template that dereferences a renamed column (`{from.x}`)
-                // is dropped before the renames and set again after them.
-                if current.title_template.as_ref().is_some_and(|t| {
-                    renamed_cols
-                        .iter()
-                        .any(|(from, _)| t.contains(&format!("{{{from}.")))
-                }) {
-                    plan.ops.insert(
-                        first_op,
-                        PlanOp::DropTitleTemplate {
-                            table: desired_type.table_name.clone(),
-                        },
-                    );
-                    current.title_template = None;
-                }
-                diff_type(desired_type, &current, &renamed_cols, &mut plan);
-            }
+            Some(current) => diff_existing_type(desired_type, current, desired, &mut plan),
             None => {
                 plan.ops.push(PlanOp::CreateType(desired_type.clone()));
                 if desired_type.search_key.is_some() {
@@ -66,6 +48,35 @@ pub fn diff(desired: &SchemaDoc, live: &[Option<TableSchema>]) -> SchemaPlan {
     });
 
     plan
+}
+
+/// Append ops to converge one existing type: its renames first, then the diff
+/// of `current` against `desired_type`.
+fn diff_existing_type(
+    desired_type: &TableSchema,
+    current: &TableSchema,
+    desired: &SchemaDoc,
+    plan: &mut SchemaPlan,
+) {
+    let first_op = plan.ops.len();
+    let renamed_cols = apply_renames(desired_type, current, desired, plan);
+    let mut current = Cow::Borrowed(current);
+    // A template that dereferences a renamed column (`{from.x}`) is dropped
+    // before the renames and set again after them.
+    if current.title_template.as_ref().is_some_and(|t| {
+        renamed_cols
+            .iter()
+            .any(|(from, _)| t.contains(&format!("{{{from}.")))
+    }) {
+        plan.ops.insert(
+            first_op,
+            PlanOp::DropTitleTemplate {
+                table: desired_type.table_name.clone(),
+            },
+        );
+        current.to_mut().title_template = None;
+    }
+    diff_type(desired_type, &current, &renamed_cols, plan);
 }
 
 /// Consume `desired.renames` for one existing type. Emit a `RenameColumn` (plus
