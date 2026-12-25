@@ -62,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **schema**: a second column rename in one `ddb schema apply` no longer loses the first rename's values.
 - **sql**: `ALTER TABLE ... SET TITLE TEMPLATE` accepts a doubled quote (`''`) inside the template and stores a single quote.
 - **schema-apply**: `ddb schema apply` no longer reports `default_value change is unsupported` for a string default that equals the stored one; a desired default is read as a SQL literal (`'backlog'`, not `backlog`), so a bare word against the same stored word now reports a change. A desired default the engine cannot store (a bare word, or a function call such as `NOW()`) also reports a `default_value` change. `CURRENT_TIMESTAMP` is the exception when the column has no stored default.
 - **graphql**: a typedef whose generated type name equals a fixed type (`Doogat`, `TypeDef`, `CheckboxItem`, `UnlinkedMention`, `Suggestion`, `StaleDoogat`, `OrphanDoogat`, `BrokenSequence` or `TagEntry`) no longer stops the GraphQL schema from building. The typedef is now skipped with a warning, and its rows stay reachable through `doogats`.

@@ -351,7 +351,7 @@ impl<'a> SqlEngine<'a> {
     ) -> Result<Vec<(String, String)>> {
         let mut writes = Vec::with_capacity(data_doogats.len());
         for (_, path) in data_doogats {
-            let content = self.repo.read_file(path)?;
+            let content = self.read_content(path)?;
             let mut parsed = parser::parse(&content, path)?;
             rename_key_in_doogat(&mut parsed, old_name, new_name, zone);
             writes.push((path.clone(), parser::serialize(&parsed)));
@@ -369,7 +369,7 @@ impl<'a> SqlEngine<'a> {
         let parsed_typedef = parser::parse(typedef_content, typedef_path)?;
         self.index.index_doogat(&parsed_typedef)?;
         for (_, path) in data_doogats {
-            let content = self.repo.read_file(path)?;
+            let content = self.read_content(path)?;
             let parsed = parser::parse(&content, path)?;
             self.index.index_doogat(&parsed)?;
         }
