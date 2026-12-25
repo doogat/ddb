@@ -110,6 +110,10 @@ silently ignored. Unsupported changes include per-column `required`, `default_va
 `title_template`, `folder`, `crdt_strategy`, `template_sections`, and `stale_after_days`.
 `unique_together` on an existing type is **not** in this list — see below.
 
+A desired default is a SQL literal (`'backlog'`, not `backlog`), and a default equal to
+the stored default is not a change. So a desired bare word against the same stored bare
+word now reports a `default_value` change.
+
 ### What "index" means here
 
 Doogat DB has no general secondary indexes to declare. Full-text search is automatic
