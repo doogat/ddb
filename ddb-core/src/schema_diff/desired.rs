@@ -66,11 +66,23 @@ impl SchemaDoc {
             // the cleaned columns to schema_from_parsed via `extra`.
             let columns = strip_renames(map.get("columns"), &name, &mut renames);
 
+            // An unquoted `{link.title}` is a YAML mapping, which would
+            // otherwise parse as absent and silently drop the live template.
+            if map
+                .get("title_template")
+                .is_some_and(|v| !v.is_string() && !v.is_null())
+            {
+                return Err(DoogatError::SqlEngine(format!(
+                    "invalid title_template in type {name:?}: must be a string"
+                )));
+            }
+
             let extra: BTreeMap<String, Value> = map
                 .iter()
                 .filter_map(|(k, v)| {
                     let key = k.as_str()?;
-                    if key == "name" {
+                    // Null means absent; `from_serde_yaml` would make it "".
+                    if key == "name" || (key == "title_template" && v.is_null()) {
                         return None;
                     }
                     if key == "columns" {
@@ -194,8 +206,9 @@ fn validate_zone_tokens(columns: Option<&serde_yaml::Value>, table: &str) -> Res
 /// Sites NOT checked here because they are inherently safe or guarded
 /// elsewhere: the table name (validated in [`SchemaDoc::from_yaml`] before
 /// assembly), rename `from`/`to` (validated there too), ENUM allowed-values
-/// (single-quote-escaped in `render_column`), the closed zone-token enum, and
-/// `DropColumn` whose column comes from the live schema, not this doc.
+/// (single-quote-escaped in `render_column`), `title_template` (safe by quote
+/// doubling), the closed zone-token enum, and `DropColumn` whose column comes
+/// from the live schema, not this doc.
 fn validate_schema(schema: &TableSchema) -> Result<()> {
     for col in &schema.columns {
         validate_identifier("column name", &col.name)?;
