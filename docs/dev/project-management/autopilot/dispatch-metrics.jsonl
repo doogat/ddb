@@ -825,3 +825,13 @@
 {"id":"9aba0636","kind":"ivan","task":"3","queued_at":1798170884,"prompt_bytes":5314}
 {"id":"9aba0636","ended_at":1798170921,"elapsed_s":37,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1798172321,"phase":"review","prd":"00250-schema-apply-string-default-round-trips-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798172338,"phase":"review","prd":"00250-schema-apply-string-default-round-trips-v1.md"}
+{"id":"3dd7c1d3","kind":"bob","task":"review-00250c1","queued_at":1798173675,"prompt_bytes":13354}
+{"id":"c8a2cb20","kind":"carl","task":"review-00250c1","queued_at":1798173675,"prompt_bytes":6573}
+{"id":"c8a2cb20","ended_at":1798173816,"elapsed_s":141,"outcome":"error","detail":"exit 1"}
+{"id":"3dd7c1d3","ended_at":1798173817,"elapsed_s":142,"outcome":"ok","detail":null}
+{"id":"d870a03c","kind":"carl","task":"review-00250c1","queued_at":1798173818,"detail":"retry of c8a2cb20"}
+{"id":"d870a03c","ended_at":1798173826,"elapsed_s":8,"outcome":"error","detail":"retry: exit 1"}
+{"id":"3dd7c1d3","ended_at":1798173941,"elapsed_s":266,"outcome":"ok","detail":null}
+{"id":"d870a03c","ended_at":1798173941,"elapsed_s":123,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798173955,"phase":"review","prd":"00250-schema-apply-string-default-round-trips-v1.md"}

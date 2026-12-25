@@ -1,0 +1,42 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`changed_string_default_still_reports_unsupported` passes against the old comparison. Add a second column with live `archived` and desired `'archived'`. Keep the expectation of exactly one warning.",
+    "file": "ddb-core/src/schema_diff/differ.rs:756",
+    "reason": "single-voice; the PRD names this test as a guard for unchanged behavior, and only_columns_whose_stored_default_differs_are_reported already mixes an equal and a changed column"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "Unquoted YAML scalar defaults (`default_value: 7`, `default_value: TRUE`) are dropped to `None` when parsed, because only strings are read. Against live `7` and `true`, the dry-run reports two false `default_value change is unsupported` warnings; by the same code path, a type created from such YAML would get no default. The parser is outside the differ and the PRD examples quote the literal, but the spec says \"desired `0`\" and \"desired `TRUE`\"",
+    "file": "ddb-core/src/sql_engine/builders/schema_parse.rs:43",
+    "reason": "existing parser behavior, outside this PRD's modules; the design records it as a follow-up"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Two changed files exceed the 800-line limit: differ.rs is 1642 lines and schema_apply.rs is 1650, mostly inline tests. Both were over the limit before this diff, so splitting out their test modules is follow-up work",
+    "file": "ddb-core/src/schema_diff/differ.rs:1",
+    "reason": "both files were over the limit before this PRD, and the PRD requires inline tests"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`stored_default_form` repeats the probe statement and parse already in `validate_default_value` (ddb-core/src/schema_diff/desired.rs:267). One shared helper returning the column options would serve both, with the validator keeping its stricter checks. The design chose to leave the validator unchanged, so this is optional",
+    "file": "ddb-core/src/sql_engine/helpers/types.rs:207",
+    "reason": "single-voice; the design leaves the validator unchanged on purpose"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "A desired bare word equal to a live stored bare word (the bundled kanban typedef stores `default_value: backlog`) now warns, so copying that column into a desired schema never converges until it is written as `'backlog'`. This follows from the mandated writer reduction and is noted in the CHANGELOG and docs",
+    "file": "ddb-core/src/bundled_types.rs:121",
+    "reason": "single-voice; required by the PRD's stored-form rule and documented in the CHANGELOG and docs"
+  }
+]
