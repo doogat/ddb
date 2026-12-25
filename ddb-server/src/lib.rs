@@ -351,4 +351,52 @@ mod health_ready_tests {
             );
         }
     }
+
+    #[tokio::test]
+    async fn health_ready_reports_degraded_with_full_body_when_index_is_unreachable() {
+        let tmp = tempfile::tempdir().unwrap();
+        ddb_core::service::DoogatService::init(tmp.path()).expect("init repo");
+        let actor = ActorHandle::spawn(
+            tmp.path().to_path_buf(),
+            EventBus::new(),
+            ddb_core::git_ops::DEFAULT_REMOTE_TIMEOUT,
+        )
+        .expect("spawn actor");
+        // A panicking closure kills the actor thread, so the index check cannot answer.
+        let _ = actor
+            .call(
+                crate::actor::EventIntent::None,
+                crate::actor::ReloadIntent::None,
+                |_svc| -> crate::actor::ActorResult<bool> { panic!("verb crashed") },
+            )
+            .await;
+
+        let response = health_ready(Extension(actor), Extension(StartTime(Instant::now()))).await;
+        assert_eq!(
+            response.status(),
+            axum::http::StatusCode::SERVICE_UNAVAILABLE
+        );
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let mut json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let uptime = json.as_object_mut().unwrap().remove("uptime_seconds");
+        assert!(uptime.is_some_and(|u| u.is_u64()));
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "status": "degraded",
+                "version": env!("CARGO_PKG_VERSION"),
+                "index_reachable": false,
+                "capabilities": {
+                    "typed_orderby_base_fields": true,
+                    "relation_where_filters": true,
+                    "inline_zone_ddl": true,
+                    "schema_apply": true,
+                    "offline_sdl": true,
+                    "capabilities_handshake": true,
+                },
+            })
+        );
+    }
 }
