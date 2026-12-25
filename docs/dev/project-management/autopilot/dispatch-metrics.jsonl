@@ -935,3 +935,7 @@
 {"id":"16fef60b","ended_at":1798185914,"elapsed_s":319,"outcome":"ok","detail":null}
 {"id":"1b8a5944","ended_at":1798185914,"elapsed_s":199,"outcome":"error","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798185929,"phase":"review","prd":"00251-schema-apply-title-template-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798185948,"phase":"review","prd":"00251-schema-apply-title-template-v1.md"}
+{"id":"3606f4ba","kind":"pat","task":"12","queued_at":1798186021,"prompt_bytes":5586}
+{"id":"3606f4ba","ended_at":1798186053,"elapsed_s":32,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798187449,"phase":"done","prd":"00251-schema-apply-title-template-v1.md"}
