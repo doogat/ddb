@@ -1656,21 +1656,76 @@ types:
         }
     }
 
-    /// Only trailing line breaks go: spaces, tabs, leading and inner line
-    /// breaks all stay.
+    /// Each of `bad_values`, in either type position, is rejected with a
+    /// `SqlEngine` error naming the offending type and not its valid neighbour.
+    fn assert_title_template_rejected(bad_values: &[&str]) {
+        let valid = r#""{link.title}""#;
+        for bad in bad_values {
+            for (yaml, bad_type, good_type) in [
+                (two_templated_types(bad, valid), "standup", "invoice"),
+                (two_templated_types(valid, bad), "invoice", "standup"),
+            ] {
+                let err = SchemaDoc::from_yaml(&yaml)
+                    .err()
+                    .unwrap_or_else(|| panic!("title_template: {bad:?} must be rejected"));
+                assert!(
+                    matches!(err, crate::error::DoogatError::SqlEngine { .. }),
+                    "{bad:?}: wrong error kind: {err:?}"
+                );
+                let err = err.to_string();
+                assert!(
+                    err.contains(bad_type),
+                    "{bad:?}: must name {bad_type}: {err}"
+                );
+                assert!(!err.contains(good_type), "{bad:?}: wrong type named: {err}");
+            }
+        }
+    }
+
+    /// A `---` line inside a template would corrupt the typedef.
     #[test]
-    fn title_template_keeps_trailing_spaces_and_inner_line_breaks() {
+    fn rejects_title_template_with_a_document_marker_line() {
+        assert_title_template_rejected(&[
+            r#""x\n---\ny""#,
+            r#""x\r---\ry""#,
+            r#""x\r\n---\r\ny\r\n""#,
+            r#""x\n---\n""#,
+            r#""---\nx""#,
+            "|\n      x\n      ---\n      y",
+        ]);
+    }
+
+    /// A title is one line: any line break left after the trailing trim is
+    /// rejected, whether it is leading, inner or followed by blanks.
+    #[test]
+    fn rejects_multi_line_title_template() {
+        assert_title_template_rejected(&[
+            r#""a\nb""#,
+            r#""a\rb""#,
+            r#""a\r\nb\n""#,
+            r#""\nx\n""#,
+            r#""\rx""#,
+            r#""x\n ""#,
+            r#""x\n\t""#,
+            "|\n      a\n      b",
+            ">\n      a\n\n      b",
+        ]);
+    }
+
+    /// A one-line template is kept as written once trailing line breaks are
+    /// gone: spaces, tabs, `---` within the line and literal backslash-n stay.
+    #[test]
+    fn title_template_keeps_trailing_spaces_and_literal_backslash_n() {
         for (raw, expected) in [
             (r#""x  ""#, "x  "),
             (r#""y  \n""#, "y  "),
-            (r#""x\n ""#, "x\n "),
             (r#""x\t\r\n""#, "x\t"),
             ("|\n      x  ", "x  "),
             (r#"" x\n""#, " x"),
-            (r#""\nx\n""#, "\nx"),
-            (r#""a\r\nb\n""#, "a\r\nb"),
-            ("|\n      a\n      b", "a\nb"),
+            (r#""a --- b""#, "a --- b"),
+            (r#""a ---\n""#, "a ---"),
             (r#""x\\n""#, "x\\n"),
+            (r#""x\\n---\\ny""#, "x\\n---\\ny"),
             (r#""\n""#, ""),
         ] {
             let expected = Some(expected.to_string());
