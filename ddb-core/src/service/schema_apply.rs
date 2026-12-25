@@ -2013,6 +2013,8 @@ types:
         let (_tmp, mut svc) = fresh_svc();
         svc.apply_schema(cmd(TASK_TEMPLATE_OVER_LINK, false, false))
             .unwrap();
+        let schema = svc.describe_type("task").unwrap().unwrap();
+        assert_eq!(schema.title_template.as_deref(), Some("{link.title}"));
         svc.execute_sql("INSERT INTO person (nickname) VALUES ('ada')")
             .unwrap();
         let person = select_rows(&mut svc, "SELECT id FROM person")[0][0].clone();
@@ -2024,6 +2026,12 @@ types:
             .apply_schema(cmd(TASK_TEMPLATE_OVER_REF, false, true))
             .expect("renaming a dereferenced column must apply");
         assert!(report.value.applied);
+        assert_eq!(
+            op_kinds(&report.value),
+            ["drop_title_template", "rename_column", "set_title_template"]
+        );
+        let schema = svc.describe_type("task").unwrap().unwrap();
+        assert_eq!(schema.title_template.as_deref(), Some("{ref.title}"));
         assert_eq!(select_rows(&mut svc, "SELECT \"ref\" FROM task"), before);
 
         let again = svc
