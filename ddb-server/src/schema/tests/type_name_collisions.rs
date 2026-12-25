@@ -22,6 +22,19 @@ const RESERVED: [(&str, &str); 9] = [
     ("tag-entry", "TagEntry"),
 ];
 
+/// Other typedef names that generate the same reserved type names.
+const RESERVED_OTHER_SPELLINGS: [(&str, &str); 9] = [
+    ("Doogat", "Doogat"),
+    ("typeDef", "TypeDef"),
+    ("checkboxItem", "CheckboxItem"),
+    ("unlinkedMention", "UnlinkedMention"),
+    ("Suggestion", "Suggestion"),
+    ("staleDoogat", "StaleDoogat"),
+    ("OrphanDoogat", "OrphanDoogat"),
+    ("Broken-sequence", "BrokenSequence"),
+    ("TagEntry", "TagEntry"),
+];
+
 fn with_columns(name: &str, columns: &[&str]) -> TableSchema {
     make_table_schema(name, columns.iter().map(|c| simple_column(c)).collect())
 }
@@ -86,6 +99,19 @@ fn assert_same_schema(actual: &str, expected: &str, fixed_type: &str, case: &str
         );
     }
     assert!(actual == expected, "{case}: SDL differs, got:\n{actual}");
+}
+
+/// The typedef has its object type with `column`, its `list` field, its
+/// `accessor` on `Doogat` and its subscription field.
+fn assert_typedef_exposed(sdl: &str, type_name: &str, column: &str, list: &str, accessor: &str) {
+    assert_eq!(declarations(sdl, type_name), 1, "`{type_name}`");
+    type_of(&members(sdl, type_name), column);
+    assert_eq!(
+        type_of(&members(sdl, "Query"), list),
+        format!("{type_name}Connection!")
+    );
+    assert_eq!(type_of(&members(sdl, "Doogat"), accessor), type_name);
+    type_of(&members(sdl, "Subscription"), &format!("{accessor}Changed"));
 }
 
 #[tokio::test]
@@ -178,17 +204,25 @@ async fn handshake_type_appends_underscores_until_the_name_is_free() {
     let sdl = sdl_of(vec![typedef("server-capabilities_")]);
     assert_handshake_type(&sdl, "ServerCapabilities");
 
-    for names in [
-        ["server-capabilities", "server-capabilities_"],
-        ["server-capabilities_", "server-capabilities"],
+    let [one, two, three] = [
+        "server-capabilities",
+        "server-capabilities_",
+        "server-capabilities__",
+    ];
+    for (names, handshake_type) in [
+        (vec![one, two], "ServerCapabilities__"),
+        (vec![two, one], "ServerCapabilities__"),
+        (vec![one, two, three], "ServerCapabilities___"),
+        (vec![three, one, two], "ServerCapabilities___"),
     ] {
-        let schemas = names.map(typedef).to_vec();
+        let schemas: Vec<TableSchema> = names.iter().map(|name| typedef(name)).collect();
         let sdl = sdl_of(schemas.clone());
 
-        assert_handshake_type(&sdl, "ServerCapabilities__");
-        for name in ["ServerCapabilities", "ServerCapabilities_"] {
-            assert_eq!(declarations(&sdl, name), 1, "`{name}` for {names:?}");
-            type_of(&members(&sdl, name), "label");
+        assert_handshake_type(&sdl, handshake_type);
+        for name in &names {
+            let type_name = name.replace("server-c", "ServerC");
+            assert_eq!(declarations(&sdl, &type_name), 1, "`{name}` in {names:?}");
+            type_of(&members(&sdl, &type_name), "label");
         }
         assert_handshake_executes(schemas).await;
     }
@@ -278,20 +312,59 @@ async fn duplicate_table_names_keep_only_the_first_typedef() {
 }
 
 #[tokio::test]
+async fn rows_of_a_duplicated_typedef_resolve_with_the_first_columns() {
+    let by_url = with_columns("bookmark", &["url"]);
+    let by_isbn = with_columns("bookmark", &["isbn"]);
+
+    for (order, column, stored) in [
+        ([&by_url, &by_isbn], "url", "https://a.example"),
+        ([&by_isbn, &by_url], "isbn", "978-1"),
+    ] {
+        let tmp = tempfile::tempdir().unwrap();
+        let (actor, pool) = test_actor_and_pool(tmp.path());
+        let statements = [
+            "CREATE TABLE bookmark (url VARCHAR(50), isbn VARCHAR(50))",
+            "INSERT INTO bookmark (url, isbn) VALUES ('https://a.example', '978-1')",
+        ];
+        seed(&actor, &pool, &statements).await;
+        let schemas = order.into_iter().cloned().collect();
+        let schema = build_schema(actor, pool, schemas, None).expect("schema should build");
+
+        let request = format!(
+            r#"{{
+                doogats(type: "bookmark") {{ bookmark {{ {column} }} }}
+                bookmarks {{ items {{ {column} }} }}
+            }}"#
+        );
+        assert_eq!(
+            run(&schema, &request).await,
+            serde_json::json!({
+                "doogats": [{ "bookmark": { column: stored } }],
+                "bookmarks": { "items": [{ column: stored }] },
+            })
+        );
+    }
+}
+
+#[tokio::test]
 async fn different_table_names_with_one_type_name_keep_the_first_columns() {
     let kebab = with_columns("book-mark", &["url"]);
     let camel = with_columns("bookMark", &["isbn"]);
 
-    for (schemas, kept, dropped) in [
+    for (mut schemas, kept, dropped) in [
         (vec![kebab.clone(), camel.clone()], "url", "isbn"),
         (vec![camel, kebab], "isbn", "url"),
     ] {
+        schemas.push(typedef("gizmo"));
         let sdl = sdl_of(schemas);
 
         assert_eq!(declarations(&sdl, "BookMark"), 1);
         let own = members(&sdl, "BookMark");
         type_of(&own, kept);
         assert!(!has(&own, dropped), "`{dropped}` must be absent: {own:?}");
+
+        // A typedef after the colliding pair is kept.
+        assert_typedef_exposed(&sdl, "Gizmo", "label", "gizmos", "gizmo");
     }
 }
 
@@ -299,7 +372,7 @@ async fn different_table_names_with_one_type_name_keep_the_first_columns() {
 async fn typedefs_with_a_reserved_type_name_add_nothing_to_the_schema() {
     let fixed = sdl_of(vec![]);
 
-    for (name, type_name) in RESERVED {
+    for (name, type_name) in RESERVED.into_iter().chain(RESERVED_OTHER_SPELLINGS) {
         assert_eq!(declarations(&fixed, type_name), 1, "`{type_name}`");
         for schema in [typedef(name), singleton(name)] {
             let case = format!("`{name}`, singleton: {}", schema.singleton);
@@ -320,15 +393,24 @@ async fn skipped_typedefs_leave_the_other_typedefs_intact() {
     let mut schemas: Vec<TableSchema> = RESERVED.map(|(name, _)| typedef(name)).to_vec();
     schemas.insert(4, typedef("bookmark"));
     assert_same_schema(&sdl_of(schemas), &expected, "Bookmark", "all reserved");
+}
 
-    // A REFERENCES column to a skipped typedef does not break the build.
-    let sdl = sdl_of(vec![
+#[tokio::test]
+async fn references_to_a_skipped_typedef_keep_their_fields() {
+    let own_of = |schemas| members(&sdl_of(schemas), "Bookmark");
+    let own = own_of(vec![
         bookmark_referencing("suggestion"),
         typedef("suggestion"),
     ]);
-    let own = members(&sdl, "Bookmark");
+
+    // A reference without a typed target falls back to `Doogat`.
     type_of(&own, "label");
-    type_of(&own, "target");
+    assert_eq!(type_of(&own, "target"), "Doogat");
+    assert_eq!(type_of(&own, "targets"), "[Doogat!]!");
+    assert_eq!(type_of(&own, "target_id"), "String");
+
+    // Same members as when the target typedef is not passed at all.
+    assert_eq!(own, own_of(vec![bookmark_referencing("suggestion")]));
 }
 
 #[tokio::test]
@@ -366,18 +448,27 @@ async fn rows_of_a_skipped_typedef_stay_reachable_through_doogats() {
 #[tokio::test]
 async fn other_type_names_are_not_skipped() {
     let fixed: Members = members(&sdl_of(vec![]), "Suggestion");
-    let sdl = sdl_of(vec![typedef("suggestions"), with_columns("link", &["url"])]);
+    let mut schemas = [
+        "suggestions",
+        "typedef",
+        "tag_entry",
+        "checkboxitem",
+        "stale_doogat",
+    ]
+    .map(typedef)
+    .to_vec();
+    schemas.push(with_columns("link", &["url"]));
+    let sdl = sdl_of(schemas);
 
-    let query = members(&sdl, "Query");
-    let doogat = members(&sdl, "Doogat");
     for (type_name, column, list, accessor) in [
         ("Suggestions", "label", "suggestionses", "suggestions"),
+        ("Typedef", "label", "typedefs", "typedef"),
+        ("Tag_entry", "label", "tag_entries", "tag_entry"),
+        ("Checkboxitem", "label", "checkboxitems", "checkboxitem"),
+        ("Stale_doogat", "label", "stale_doogats", "stale_doogat"),
         ("Link", "url", "links", "link"),
     ] {
-        assert_eq!(declarations(&sdl, type_name), 1);
-        type_of(&members(&sdl, type_name), column);
-        assert_eq!(type_of(&query, list), format!("{type_name}Connection!"));
-        assert_eq!(type_of(&doogat, accessor), type_name);
+        assert_typedef_exposed(&sdl, type_name, column, list, accessor);
     }
     assert_eq!(members(&sdl, "Suggestion"), fixed);
 }
