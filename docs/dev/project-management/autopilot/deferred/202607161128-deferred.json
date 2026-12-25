@@ -1829,6 +1829,16 @@
       "detail": "module_drift 5 > 1 (ddb-core/src/ffi, ddb-server/src/actor, ddb-server/src/schema, ddb-server/src/schema/base_types, docs/src/guide); 9 tasks, expansion 1.80; the PRD tree omits files the work must change; note docs/dev/project-management/autopilot/split-notes/00175-route-read-delete-through-contract-v1.md",
       "op_id": "1cd4e514dad9",
       "prd": "00175-route-read-delete-through-contract-v1.md"
+    },
+    {
+      "type": "deferred_decision",
+      "cycle": 1,
+      "severity": "MEDIUM",
+      "file": "ddb-core/src/sql_engine/builders/schema_parse.rs:43",
+      "issue": "Unquoted YAML scalar defaults (`default_value: 7`, `default_value: TRUE`) are dropped to `None` when parsed, because only strings are read. Against live `7` and `true`, the dry-run reports two false `default_value change is unsupported` warnings; by the same code path, a type created from such YAML would get no default.",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "prd": "00250-schema-apply-string-default-round-trips-v1.md"
     }
   ]
 }
