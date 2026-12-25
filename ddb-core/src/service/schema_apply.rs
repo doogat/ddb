@@ -1678,35 +1678,208 @@ types:
         svc.execute_sql("INSERT INTO widget (label, note) VALUES ('beta', 'second text')")
             .unwrap();
 
+        apply_renames_in_one_plan(&mut svc, WIDGET_RENAME_BOTH_COLUMNS, "widget", 2);
+
+        assert_eq!(
+            select_rows(
+                &mut svc,
+                "SELECT caption, remark FROM widget ORDER BY caption"
+            ),
+            vec![vec!["alpha", "first text"], vec!["beta", "second text"]],
+            "every row must keep the values of both renamed columns"
+        );
+    }
+
+    /// Applies `doc` and asserts its plan holds exactly `count`
+    /// `rename_column` ops on `table`.
+    fn apply_renames_in_one_plan(
+        svc: &mut crate::service::DoogatService,
+        doc: &str,
+        table: &str,
+        count: usize,
+    ) {
         let report = svc
-            .apply_schema(cmd(WIDGET_RENAME_BOTH_COLUMNS, false, true))
-            .expect("renaming two columns in one apply must succeed");
-        assert!(report.value.applied, "the two-rename apply must apply");
+            .apply_schema(cmd(doc, false, true))
+            .expect("renaming several columns in one apply must succeed");
+        assert!(report.value.applied, "the rename apply must apply");
         let renames = report
             .value
             .ops
             .iter()
-            .filter(|op| op.kind == "rename_column" && op.table == "widget")
+            .filter(|op| op.kind == "rename_column" && op.table == table)
             .count();
         assert_eq!(
-            renames, 2,
-            "the plan must contain two rename_column ops, got: {:?}",
+            renames, count,
+            "the plan must contain {count} rename_column ops on {table}, got: {:?}",
             report.value.ops
         );
+    }
 
-        match svc
-            .execute_sql("SELECT caption, remark FROM widget ORDER BY caption")
-            .expect("querying widget by both new column names must succeed")
-        {
-            crate::sql_engine::SqlResult::Rows { rows, .. } => assert_eq!(
-                rows,
-                vec![
-                    vec!["alpha".to_string(), "first text".to_string()],
-                    vec!["beta".to_string(), "second text".to_string()],
-                ],
-                "every row must keep the values of both renamed columns"
-            ),
+    fn select_rows(svc: &mut crate::service::DoogatService, sql: &str) -> Vec<Vec<String>> {
+        match svc.execute_sql(sql).expect("the SELECT must succeed") {
+            crate::sql_engine::SqlResult::Rows { rows, .. } => rows,
             other => panic!("expected Rows from a SELECT, got: {other:?}"),
+        }
+    }
+
+    /// Type `gadget` with its body column declared BEFORE its frontmatter
+    /// column, the reverse of `widget`.
+    const GADGET_BODY_THEN_FRONTMATTER: &str = "\
+types:
+  - name: gadget
+    columns:
+      - name: memo
+        data_type: TEXT
+        zone: body
+      - name: serial
+        data_type: VARCHAR(255)
+        zone: frontmatter
+";
+
+    /// Renames `memo` -> `detail` and `serial` -> `code` in one apply.
+    const GADGET_RENAME_BOTH_COLUMNS: &str = "\
+types:
+  - name: gadget
+    columns:
+      - name: detail
+        data_type: TEXT
+        zone: body
+        rename_from: memo
+      - name: code
+        data_type: VARCHAR(255)
+        zone: frontmatter
+        rename_from: serial
+";
+
+    #[test]
+    fn apply_with_two_renames_on_another_type_keeps_both_values() {
+        let (_tmp, mut svc) = fresh_svc();
+        svc.apply_schema(cmd(GADGET_BODY_THEN_FRONTMATTER, false, false))
+            .unwrap();
+        svc.execute_sql("INSERT INTO gadget (serial, memo) VALUES ('sn-one', 'left shelf')")
+            .unwrap();
+        svc.execute_sql("INSERT INTO gadget (serial, memo) VALUES ('sn-two', 'right shelf')")
+            .unwrap();
+
+        apply_renames_in_one_plan(&mut svc, GADGET_RENAME_BOTH_COLUMNS, "gadget", 2);
+
+        assert_eq!(
+            select_rows(&mut svc, "SELECT code, detail FROM gadget ORDER BY code"),
+            vec![vec!["sn-one", "left shelf"], vec!["sn-two", "right shelf"]],
+            "every gadget row must keep the values of both renamed columns"
+        );
+    }
+
+    /// Applied over `WIDGET_THREE_COLUMNS`, renames all three columns.
+    const WIDGET_RENAME_THREE_COLUMNS: &str = "\
+types:
+  - name: widget
+    columns:
+      - name: caption
+        data_type: VARCHAR(255)
+        zone: frontmatter
+        required: true
+        rename_from: label
+      - name: remark
+        data_type: TEXT
+        zone: body
+        rename_from: note
+      - name: detail
+        data_type: TEXT
+        zone: body
+        rename_from: extra
+";
+
+    #[test]
+    fn apply_with_three_renames_keeps_every_value() {
+        // The third rename must build on the second's result, not the first's.
+        let (_tmp, mut svc) = fresh_svc();
+        svc.apply_schema(cmd(WIDGET_THREE_COLUMNS, false, false))
+            .unwrap();
+        svc.execute_sql(
+            "INSERT INTO widget (label, note, extra) VALUES ('alpha', 'first text', 'north')",
+        )
+        .unwrap();
+        svc.execute_sql(
+            "INSERT INTO widget (label, note, extra) VALUES ('beta', 'second text', 'south')",
+        )
+        .unwrap();
+
+        apply_renames_in_one_plan(&mut svc, WIDGET_RENAME_THREE_COLUMNS, "widget", 3);
+
+        assert_eq!(
+            select_rows(
+                &mut svc,
+                "SELECT caption, remark, detail FROM widget ORDER BY caption"
+            ),
+            vec![
+                vec!["alpha", "first text", "north"],
+                vec!["beta", "second text", "south"],
+            ],
+            "every row must keep the values of all three renamed columns"
+        );
+    }
+
+    /// Markdown of every data row in the repo, in id (insertion) order.
+    fn row_markdown(repo: &TempDir) -> Vec<String> {
+        let mut paths: Vec<_> = std::fs::read_dir(repo.path().join("ddb"))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "md"))
+            .collect();
+        paths.sort();
+        paths
+            .iter()
+            .map(|path| std::fs::read_to_string(path).unwrap())
+            .collect()
+    }
+
+    /// Asserts a row stores its two values once each, under `present`
+    /// (frontmatter key, body heading) and not under `absent`.
+    fn assert_stored_once(md: &str, present: [&str; 2], absent: [&str; 2], values: [&str; 2]) {
+        for name in present {
+            let count = md.lines().filter(|line| line.starts_with(name)).count();
+            assert_eq!(count, 1, "`{name}` must appear once in:\n{md}");
+        }
+        for name in absent {
+            assert!(
+                !md.lines().any(|line| line.starts_with(name)),
+                "`{name}` must not appear in:\n{md}"
+            );
+        }
+        for value in values {
+            let count = md.matches(value).count();
+            assert_eq!(count, 1, "`{value}` must appear once in:\n{md}");
+        }
+    }
+
+    #[test]
+    fn apply_with_two_renames_moves_values_in_row_markdown() {
+        // Git is the source of truth: the values must MOVE to the new names,
+        // not be copied and left behind under the old ones.
+        let (tmp, mut svc) = fresh_svc();
+        svc.apply_schema(cmd(WIDGET_TWO_COLUMNS, false, false))
+            .unwrap();
+        svc.execute_sql("INSERT INTO widget (label, note) VALUES ('alpha', 'first text')")
+            .unwrap();
+        svc.execute_sql("INSERT INTO widget (label, note) VALUES ('beta', 'second text')")
+            .unwrap();
+        let old = ["label:", "## note"];
+        let new = ["caption:", "## remark"];
+        let values = [["alpha", "first text"], ["beta", "second text"]];
+
+        let before = row_markdown(&tmp);
+        assert_eq!(before.len(), 2, "one file per row, got: {before:?}");
+        for (md, row) in before.iter().zip(values) {
+            assert_stored_once(md, old, new, row);
+        }
+
+        apply_renames_in_one_plan(&mut svc, WIDGET_RENAME_BOTH_COLUMNS, "widget", 2);
+
+        let after = row_markdown(&tmp);
+        assert_eq!(after.len(), 2, "one file per row, got: {after:?}");
+        for (md, row) in after.iter().zip(values) {
+            assert_stored_once(md, new, old, row);
         }
     }
 }
