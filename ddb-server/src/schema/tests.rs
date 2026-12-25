@@ -3,6 +3,8 @@ use crate::events::EventBus;
 use ddb_core::service::DoogatService;
 use ddb_core::types::{ColumnDef, TableSchema, Zone};
 
+mod field_name_collisions;
+
 /// Helper: spin up ActorHandle + ReadPool backed by a temp ddb repo.
 fn test_actor_and_pool(dir: &std::path::Path) -> (ActorHandle, ReadPool) {
     DoogatService::init(dir).expect("init repo");
