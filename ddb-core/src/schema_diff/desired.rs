@@ -1565,20 +1565,7 @@ types:
     /// offending type rather than its valid neighbour.
     #[test]
     fn rejects_non_string_title_template() {
-        let valid = r#""{link.title}""#;
-        for bad in ["{link.title}", "42", "[a, b]", "[]", "{}", "true"] {
-            for (yaml, bad_type, good_type) in [
-                (two_templated_types(bad, valid), "standup", "invoice"),
-                (two_templated_types(valid, bad), "invoice", "standup"),
-            ] {
-                let err = SchemaDoc::from_yaml(&yaml)
-                    .err()
-                    .unwrap_or_else(|| panic!("title_template: {bad} must be rejected"))
-                    .to_string();
-                assert!(err.contains(bad_type), "{bad}: must name {bad_type}: {err}");
-                assert!(!err.contains(good_type), "{bad}: wrong type named: {err}");
-            }
-        }
+        assert_title_template_rejected(&["{link.title}", "42", "[a, b]", "[]", "{}", "true"]);
     }
 
     /// A null `title_template` means absent, while quoted strings (including
