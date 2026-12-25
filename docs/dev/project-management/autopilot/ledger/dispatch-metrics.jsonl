@@ -859,3 +859,11 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1798177516,"phase":"done","prd":"00250-schema-apply-string-default-round-trips-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798177539,"phase":"done","prd":"00250-schema-apply-string-default-round-trips-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798177569,"phase":"build","prd":"00250-schema-apply-string-default-round-trips-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798177581,"phase":"build","prd":"00251-schema-apply-title-template-v1.md"}
+{"id":"c7f41291","kind":"tess","task":"1","queued_at":1798178342,"prompt_bytes":9294}
+{"id":"c7f41291","ended_at":1798178421,"elapsed_s":79,"outcome":"ok","detail":null}
+{"id":"79b1f0e3","kind":"ivan","task":"1","queued_at":1798178430,"prompt_bytes":4770}
+{"id":"79b1f0e3","ended_at":1798178538,"elapsed_s":108,"outcome":"ok","detail":null}
+{"id":"c9ddbf3e","kind":"pat","task":"1","queued_at":1798178549,"prompt_bytes":9638}
+{"id":"c9ddbf3e","ended_at":1798178572,"elapsed_s":23,"outcome":"error","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798178603,"phase":"build","prd":"00251-schema-apply-title-template-v1.md"}

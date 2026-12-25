@@ -68,7 +68,7 @@ Generated: 2026-12-25 (00186 handing off to review; full catchup). Older archite
 - [x] 00186 offline-sdl-export-and-capability-handshake-v1 (2 cycles, in `done/`). Open HIGH: `ddb schema sdl` commits a migration in a non-ddb git repo (hold stub 00256).
 - [!] 00175 route-read-delete-through-contract-v1 (STALLED 2026-12-25, in `hold/`): plan-expansion gate, `module_drift`; no code changed. The PRD tree omits files the work must change. Cause and resume steps: `autopilot/split-notes/00175-route-read-delete-through-contract-v1.md`.
 - [x] 00250 schema-apply-string-default-round-trips-v1 (2 cycles, in `done/`). One MEDIUM deferred: unquoted YAML scalar defaults are dropped on parse (`schema_parse.rs:43`).
-- Loop order since 2026-12-24: 00186, 00175, 00250-00252; other backlog PRDs are gated on tag v0.2.8. 21 PRDs in `backlog/`, next is 00251.
+- Loop order since 2026-12-24: 00186, 00175, 00250-00252; other backlog PRDs are gated on tag v0.2.8. 00251 schema-apply-title-template-v1 is in `wip/`.
 
 Observations: batch 202607161128.
 
