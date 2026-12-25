@@ -1,6 +1,6 @@
-use crate::common::DdbTestRepo;
+use crate::common::{DdbTestRepo, ServerGuard};
 use predicates::prelude::*;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Two typedefs in one repo: proves every typedef reaches the SDL.
 const TWO_TYPES_YAML: &str = "\
@@ -25,6 +25,40 @@ types:
       - name: valvelabelx
         data_type: VARCHAR(255)
         zone: frontmatter
+";
+
+/// BOOLEAN, REAL, singleton, reference and allowed-values typedefs. Together
+/// they use every generated filter and result type: introspection omits types
+/// nothing refers to, while the SDL still declares them.
+const EVERY_TRAIT_YAML: &str = "\
+types:
+  - name: clisdlvalve
+    columns:
+      - name: valvelabel
+        data_type: VARCHAR(255)
+        zone: frontmatter
+      - name: valvecount
+        data_type: INTEGER
+        zone: frontmatter
+  - name: clisdlgauge
+    singleton: true
+    columns:
+      - name: gaugeactive
+        data_type: BOOLEAN
+        zone: frontmatter
+      - name: gaugereading
+        data_type: REAL
+        zone: frontmatter
+      - name: gaugestate
+        data_type: TEXT
+        zone: frontmatter
+        required: true
+        allowed_values:
+          - open
+          - shut
+      - name: gaugevalve
+        data_type: VARCHAR(255)
+        references: clisdlvalve
 ";
 
 /// Init a repo and apply `yaml` through `ddb schema apply`.
@@ -189,14 +223,14 @@ fn sdl_outside_a_repo_fails() {
         .stdout(predicate::str::contains("type Query").not());
 }
 
-#[test]
-fn sdl_in_a_fresh_clone_prints_every_typedef() {
-    let origin = repo_with(TWO_TYPES_YAML);
-    let tmp = tempfile::tempdir().unwrap();
-    let clone = tmp.path().join("clone");
+/// `git clone` of `origin` into a new temp dir: no `.ddb/` index yet.
+fn fresh_clone(origin: &DdbTestRepo) -> DdbTestRepo {
+    let clone = DdbTestRepo {
+        dir: tempfile::tempdir().unwrap(),
+    };
     let cloned = std::process::Command::new("git")
         .args(["clone", "-q"])
-        .args([origin.path(), clone.as_path()])
+        .args([origin.path(), clone.path()])
         .output()
         .unwrap();
     assert!(
@@ -205,20 +239,145 @@ fn sdl_in_a_fresh_clone_prints_every_typedef() {
         String::from_utf8_lossy(&cloned.stderr)
     );
     assert!(
-        !clone.join(".ddb").exists(),
+        !clone.path().join(".ddb").exists(),
         "a fresh clone must have no index"
     );
+    clone
+}
 
-    let out = DdbTestRepo::ddb_at(&clone)
-        .args(["schema", "sdl"])
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "schema sdl failed: {}",
-        String::from_utf8_lossy(&out.stderr)
+/// Type name -> member name -> type reference (empty for enum values and
+/// union members).
+type Shape = BTreeMap<String, BTreeMap<String, String>>;
+
+/// Read the `Shape` out of exported SDL. The e2e crate has no GraphQL parser,
+/// so this drops descriptions and argument lists, then reads line by line.
+fn sdl_shape(sdl: &str) -> Shape {
+    let mut depth = 0_usize;
+    let mut bare = String::new();
+    for c in sdl.split("\"\"\"").step_by(2).flat_map(str::chars) {
+        match c {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            _ if depth == 0 => bare.push(c),
+            _ => {}
+        }
+    }
+
+    let mut shape = Shape::new();
+    let mut open: Option<String> = None;
+    for line in bare.lines().map(str::trim) {
+        let mut words = line.split_whitespace();
+        match (words.next(), words.next()) {
+            (Some("}"), _) => open = None,
+            (Some(first), second) if open.is_some() => {
+                let (member, ty) = match first.strip_suffix(':') {
+                    Some(member) => (member, second.expect("member type")),
+                    None => (first, ""),
+                };
+                let members = shape.get_mut(open.as_ref().unwrap()).unwrap();
+                members.insert(member.to_string(), ty.to_string());
+            }
+            (Some("type" | "input" | "enum" | "interface"), Some(name)) => {
+                shape.insert(name.to_string(), BTreeMap::new());
+                open = Some(name.to_string());
+            }
+            (Some("scalar"), Some(name)) => {
+                shape.insert(name.to_string(), BTreeMap::new());
+            }
+            (Some("union"), Some(name)) => {
+                let (_, types) = line.split_once('=').expect("union members");
+                let members = types
+                    .split('|')
+                    .map(str::trim)
+                    .filter(|t| !t.is_empty())
+                    .map(|t| (t.to_string(), String::new()))
+                    .collect();
+                shape.insert(name.to_string(), members);
+            }
+            _ => {}
+        }
+    }
+    shape
+}
+
+/// An introspection type reference in SDL notation, e.g. `[String!]!`.
+fn type_ref(ty: &serde_json::Value) -> String {
+    match ty["kind"].as_str().expect("type kind") {
+        "NON_NULL" => format!("{}!", type_ref(&ty["ofType"])),
+        "LIST" => format!("[{}]", type_ref(&ty["ofType"])),
+        _ => ty["name"].as_str().expect("named type").to_string(),
+    }
+}
+
+/// The `Shape` of the schema `server` serves, minus the introspection types and
+/// built-in scalars, which SDL does not declare.
+fn served_shape(server: &ServerGuard) -> Shape {
+    let response = server.graphql(
+        "{ __schema { types {
+            name
+            fields(includeDeprecated: true) { name type { ...Ref } }
+            inputFields { name type { ...Ref } }
+            enumValues(includeDeprecated: true) { name }
+            kind
+            possibleTypes { name }
+        } } }
+        fragment Ref on __Type { kind name ofType { kind name ofType { kind name
+            ofType { kind name ofType { kind name ofType { kind name } } } } } }",
     );
-    let sdl = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        response["errors"].is_null(),
+        "introspection failed: {response}"
+    );
+    let mut shape = Shape::new();
+    for ty in response["data"]["__schema"]["types"].as_array().unwrap() {
+        let name = ty["name"].as_str().unwrap();
+        if name.starts_with("__") || ["Boolean", "Float", "ID", "Int", "String"].contains(&name) {
+            continue;
+        }
+        let mut members = BTreeMap::new();
+        for key in ["fields", "inputFields", "enumValues", "possibleTypes"] {
+            // Interfaces list implementers, which are not their SDL members.
+            if key == "possibleTypes" && ty["kind"] != "UNION" {
+                continue;
+            }
+            for member in ty[key].as_array().into_iter().flatten() {
+                let reference = match &member["type"] {
+                    serde_json::Value::Null => String::new(),
+                    reference => type_ref(reference),
+                };
+                members.insert(member["name"].as_str().unwrap().to_string(), reference);
+            }
+        }
+        shape.insert(name.to_string(), members);
+    }
+    shape
+}
+
+#[test]
+fn sdl_of_a_fresh_clone_matches_the_schema_a_live_server_serves() {
+    let origin = repo_with(EVERY_TRAIT_YAML);
+    let offline = sdl_shape(&sdl_stdout(&fresh_clone(&origin)));
+    let served_clone = fresh_clone(&origin);
+    let server = ServerGuard::start(&served_clone);
+    let served = served_shape(&server);
+
+    for name in ["Query", "Clisdlvalve", "Clisdlgauge"] {
+        assert!(served.contains_key(name), "server must serve `{name}`");
+    }
+    assert_eq!(
+        offline.keys().collect::<Vec<_>>(),
+        served.keys().collect::<Vec<_>>(),
+        "offline and served type names differ"
+    );
+    for (name, members) in &served {
+        assert_eq!(&offline[name], members, "members of `{name}` differ");
+    }
+}
+
+#[test]
+fn sdl_in_a_fresh_clone_prints_every_typedef() {
+    let origin = repo_with(TWO_TYPES_YAML);
+    let sdl = sdl_stdout(&fresh_clone(&origin));
     let ids = identifiers(&sdl);
     assert!(ids.contains("valvelabel"), "missing valvelabel:\n{sdl}");
     assert!(ids.contains("pumpcount"), "missing pumpcount:\n{sdl}");

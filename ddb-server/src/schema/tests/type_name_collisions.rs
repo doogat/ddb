@@ -159,6 +159,58 @@ async fn capabilities_singleton_does_not_replace_the_handshake_type() {
 }
 
 #[tokio::test]
+async fn rows_of_a_capabilities_typedef_resolve_beside_the_handshake() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (actor, pool) = test_actor_and_pool(tmp.path());
+    let statements = [
+        "CREATE TABLE capabilities (label VARCHAR(50))",
+        "INSERT INTO capabilities (label) VALUES ('typed row')",
+    ];
+    seed(&actor, &pool, &statements).await;
+    let schemas = vec![typedef("capabilities")];
+    let schema = build_schema(actor, pool, schemas, None).expect("schema should build");
+
+    let data = run(
+        &schema,
+        "{ capabilities { version flags } capabilitieses { items { label } } }",
+    )
+    .await;
+    assert_eq!(
+        data,
+        serde_json::json!({
+            "capabilities": { "version": version(), "flags": capabilities() },
+            "capabilitieses": { "items": [{ "label": "typed row" }] },
+        })
+    );
+}
+
+#[tokio::test]
+async fn row_of_a_capabilities_singleton_resolves_beside_the_handshake() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (actor, pool) = test_actor_and_pool(tmp.path());
+    let statements = [
+        "CREATE TABLE capabilities (label VARCHAR(50))",
+        "INSERT INTO capabilities (label) VALUES ('only row')",
+    ];
+    seed(&actor, &pool, &statements).await;
+    let schemas = vec![singleton("capabilities")];
+    let schema = build_schema(actor, pool, schemas, None).expect("schema should build");
+
+    let data = run(
+        &schema,
+        "{ capabilities { version flags } capabilities_singleton { label } }",
+    )
+    .await;
+    assert_eq!(
+        data,
+        serde_json::json!({
+            "capabilities": { "version": version(), "flags": capabilities() },
+            "capabilities_singleton": { "label": "only row" },
+        })
+    );
+}
+
+#[tokio::test]
 async fn handshake_type_yields_to_a_server_capabilities_typedef() {
     for is_singleton in [false, true] {
         let schemas = vec![TableSchema {

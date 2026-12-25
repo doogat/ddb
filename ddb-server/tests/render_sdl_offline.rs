@@ -88,18 +88,15 @@ async fn render(dir: &Path) -> Result<String, String> {
 }
 
 /// SDL of the live server's schema, built by the same public constructor the
-/// server uses, over the repo's current typedefs.
+/// server uses, over the typedefs the server's actor reports.
 async fn live_sdl(dir: &Path) -> String {
-    let type_schemas = DoogatService::open(dir)
-        .expect("open repo")
-        .list_type_schemas()
-        .expect("list type schemas");
     let actor = ActorHandle::spawn(
         dir.to_path_buf(),
         EventBus::new(),
         ddb_core::git_ops::DEFAULT_REMOTE_TIMEOUT,
     )
     .expect("spawn actor");
+    let type_schemas = actor.get_type_schemas().await.expect("get type schemas");
     let pool = ReadPool::new(dir.to_path_buf(), 1).expect("read pool");
     ddb_server::schema::build_schema(actor, pool, type_schemas, None)
         .expect("live schema must build")
