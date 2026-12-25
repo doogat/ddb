@@ -112,7 +112,9 @@ silently ignored. Unsupported changes include per-column `required`, `default_va
 
 A desired default is a SQL literal (`'backlog'`, not `backlog`), and a default equal to
 the stored default is not a change. So a desired bare word against the same stored bare
-word now reports a `default_value` change.
+word now reports a `default_value` change. A desired default the engine cannot store (a bare
+word, or a function call such as `NOW()`) also reports a `default_value` change.
+`CURRENT_TIMESTAMP` is the exception when the column has no stored default.
 
 ### What "index" means here
 

@@ -226,12 +226,16 @@ fn diff_existing_column(
     flag_unsupported_column_attrs(table, desired_col, current_col, plan);
 }
 
-/// `desired` is a SQL literal and `live` is what the writer stored, so compare
-/// in stored form. A literal with no stored form always counts as changed.
+/// Compares SQL literal `desired` with stored `live`; `Err(_)` always reports.
+/// `Ok(None)` (nothing stored) is unchanged only for `CURRENT_TIMESTAMP` with no live default.
 fn default_unchanged(desired: Option<&str>, live: Option<&str>) -> bool {
     match desired {
         None => live.is_none(),
-        Some(literal) => stored_default_form(literal).is_ok_and(|stored| stored.as_deref() == live),
+        Some(literal) => match stored_default_form(literal) {
+            Ok(Some(stored)) => live == Some(stored.as_str()),
+            Ok(None) => live.is_none() && literal.trim().eq_ignore_ascii_case("CURRENT_TIMESTAMP"),
+            Err(_) => false,
+        },
     }
 }
 
