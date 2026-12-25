@@ -36,7 +36,15 @@ const RESERVED_QUERY_FIELD_NAMES: &[&str] = &[
     "brokenSequences",
     "tags",
     "tagEntries",
+    "capabilities",
 ];
+
+/// Query field names of one typedef, after collision handling.
+struct QueryFieldNames {
+    list: String,
+    aggregate: String,
+    singleton: Option<String>,
+}
 
 /// Mutable accumulator state threaded through the per-typedef registration
 /// loop. Bundled into one struct so `register_fields_for_schema` takes a
@@ -46,7 +54,7 @@ struct TypeRegistrationState<'a> {
     schema_lookup: &'a crate::filter::SchemaLookup,
     dynamic_types: &'a mut Vec<Object>,
     dynamic_inputs: &'a mut Vec<InputObject>,
-    emitted_query_fields: &'a mut HashSet<String>,
+    query_field_names: &'a HashMap<String, QueryFieldNames>,
 }
 
 // Discovery queries plus the dynamic per-type query fields, the per-type
@@ -71,24 +79,17 @@ pub(super) fn register_dynamic_type_fields(
     // Lookup of every registered type schema, threaded into the where-builder
     // for relation resolution (consumed by later relation tasks). Built once.
     let schema_lookup = build_schema_lookup(type_schemas, known_types);
-    // PRD 00139 §6 / T16: track per-typedef-loop Query field names so the
-    // singleton singular field can detect collisions and fall back to
-    // `<base>_singleton`; a fallback collision is a hard error at
-    // schema-build time (see `register_per_type_singleton_field_if_applicable`).
-    let mut emitted_query_fields: HashSet<String> = RESERVED_QUERY_FIELD_NAMES
-        .iter()
-        .map(|name| (*name).to_string())
-        .collect();
+    let query_field_names = resolve_query_field_names(type_schemas, known_types)?;
 
     let mut state = TypeRegistrationState {
         known_types,
         schema_lookup: &schema_lookup,
         dynamic_types,
         dynamic_inputs,
-        emitted_query_fields: &mut emitted_query_fields,
+        query_field_names: &query_field_names,
     };
     for schema in type_schemas {
-        query = register_fields_for_schema(query, schema, type_schemas, &mut state)?;
+        query = register_fields_for_schema(query, schema, type_schemas, &mut state);
     }
 
     // Forward-relation `{Target}RelationFilter` inputs for every REFERENCES
@@ -122,6 +123,71 @@ fn collect_known_types(type_schemas: &[TableSchema]) -> HashMap<String, String> 
     known_types
 }
 
+/// Choose every generated Query field name before any field is registered.
+/// Keyed by `table_name`. Holds only typedefs present in `known_types`.
+///
+/// List and aggregate names go first, so a singleton field always yields to
+/// them whatever the typedef order.
+fn resolve_query_field_names(
+    type_schemas: &[TableSchema],
+    known_types: &HashMap<String, String>,
+) -> Result<HashMap<String, QueryFieldNames>, String> {
+    let mut taken: HashSet<String> = RESERVED_QUERY_FIELD_NAMES
+        .iter()
+        .map(|name| (*name).to_string())
+        .collect();
+    let mut names = HashMap::new();
+    for schema in type_schemas {
+        let table_name = &schema.table_name;
+        if !known_types.contains_key(table_name) {
+            continue;
+        }
+        let base = pluralize_preserving_case(&sanitize_field_name(table_name));
+        let list = take_free_name(table_name, &base, format!("{base}_list"), &mut taken)?;
+        let aggregate = take_free_name(
+            table_name,
+            &format!("{base}Aggregate"),
+            format!("{list}Aggregate"),
+            &mut taken,
+        )?;
+        names.insert(
+            table_name.clone(),
+            QueryFieldNames {
+                list,
+                aggregate,
+                singleton: None,
+            },
+        );
+    }
+    for schema in type_schemas.iter().filter(|s| s.singleton) {
+        if let Some(entry) = names.get_mut(&schema.table_name) {
+            entry.singleton = Some(resolve_singleton_field_name(schema, &mut taken)?);
+        }
+    }
+    Ok(names)
+}
+
+/// Take `name`, or `fallback` when another Query field already uses `name`.
+fn take_free_name(
+    table_name: &str,
+    name: &str,
+    fallback: String,
+    taken: &mut HashSet<String>,
+) -> Result<String, String> {
+    if taken.insert(name.to_string()) {
+        return Ok(name.to_string());
+    }
+    if !taken.insert(fallback.clone()) {
+        return Err(format!(
+            "cannot build Query field for typedef '{table_name}': '{name}' and fallback '{fallback}' are already in use"
+        ));
+    }
+    tracing::warn!(
+        "typedef '{table_name}' Query field '{name}' collides with another Query field; emitting as '{fallback}' instead"
+    );
+    Ok(fallback)
+}
+
 fn build_schema_lookup(
     type_schemas: &[TableSchema],
     known_types: &HashMap<String, String>,
@@ -151,13 +217,13 @@ fn register_fields_for_schema(
     schema: &TableSchema,
     type_schemas: &[TableSchema],
     state: &mut TypeRegistrationState,
-) -> Result<Object, String> {
-    let type_name = match state.known_types.get(&schema.table_name) {
-        Some(name) => name.clone(),
-        None => return Ok(query),
+) -> Object {
+    let (Some(type_name), Some(names)) = (
+        state.known_types.get(&schema.table_name),
+        state.query_field_names.get(&schema.table_name),
+    ) else {
+        return query;
     };
-    let field_base = sanitize_field_name(&schema.table_name);
-    let plural = pluralize_preserving_case(&field_base);
 
     // Create typed object and per-type Where/OrderBy inputs plus the
     // Connection and Aggregate types.
@@ -168,7 +234,7 @@ fn register_fields_for_schema(
         connection_type,
         aggregate_type,
         aggregate_group_type,
-    ) = register_typed_object_and_inputs(&type_name, schema, type_schemas, state.known_types);
+    ) = register_typed_object_and_inputs(type_name, schema, type_schemas, state.known_types);
     state.dynamic_types.push(typed_obj);
     state.dynamic_inputs.push(where_input);
     state.dynamic_inputs.push(order_by_input);
@@ -176,23 +242,24 @@ fn register_fields_for_schema(
     state.dynamic_types.push(aggregate_type);
     state.dynamic_types.push(aggregate_group_type);
 
-    query = register_per_type_list_field(query, schema, &type_name, state.schema_lookup, &plural);
-    // T16: track plural field name for singleton-collision detection.
-    state.emitted_query_fields.insert(plural.clone());
-
     query =
-        register_per_type_aggregate_field(query, schema, &type_name, state.schema_lookup, &plural);
+        register_per_type_list_field(query, schema, type_name, state.schema_lookup, &names.list);
+    query = register_per_type_aggregate_field(
+        query,
+        schema,
+        type_name,
+        state.schema_lookup,
+        &names.aggregate,
+    );
 
     // PRD 00139 §6: SINGLETON typedefs gain a per-type singular query
     // field. The field returns the single materialized row or null
     // (when the typedef is not yet auto-seeded). The plural field
     // already added above stays generated for backward compat.
-    register_per_type_singleton_field_if_applicable(
-        query,
-        schema,
-        &type_name,
-        state.emitted_query_fields,
-    )
+    match &names.singleton {
+        Some(field_name) => register_per_type_singleton_field(query, schema, type_name, field_name),
+        None => query,
+    }
 }
 
 // Builds the per-type object and its companion input/object types.
@@ -229,7 +296,7 @@ fn register_per_type_list_field(
     schema: &TableSchema,
     type_name: &str,
     schema_lookup: &crate::filter::SchemaLookup,
-    plural: &str,
+    field_name: &str,
 ) -> Object {
     let schema_clone = schema.clone();
     let table_name = schema.table_name.clone();
@@ -240,7 +307,7 @@ fn register_per_type_list_field(
     );
     query.field(
         Field::new(
-            plural,
+            field_name,
             TypeRef::named_nn(format!("{type_name}Connection")),
             move |ctx| {
                 FieldFuture::new(resolve_per_type_list(
@@ -434,7 +501,7 @@ fn register_per_type_aggregate_field(
     schema: &TableSchema,
     type_name: &str,
     schema_lookup: &crate::filter::SchemaLookup,
-    plural: &str,
+    field_name: &str,
 ) -> Object {
     let agg_type_name = format!("{type_name}Aggregate");
     let schema_clone = schema.clone();
@@ -445,18 +512,14 @@ fn register_per_type_aggregate_field(
         type_name
     );
     query.field(
-        Field::new(
-            format!("{plural}Aggregate"),
-            TypeRef::named_nn(&agg_type_name),
-            move |ctx| {
-                FieldFuture::new(resolve_per_type_aggregate(
-                    ctx,
-                    schema_clone.clone(),
-                    table_name.clone(),
-                    schema_lookup.clone(),
-                ))
-            },
-        )
+        Field::new(field_name, TypeRef::named_nn(&agg_type_name), move |ctx| {
+            FieldFuture::new(resolve_per_type_aggregate(
+                ctx,
+                schema_clone.clone(),
+                table_name.clone(),
+                schema_lookup.clone(),
+            ))
+        })
         .argument(
             InputValue::new("where", TypeRef::named(format!("{type_name}Where")))
                 .description("Filter conditions for aggregation."),
@@ -558,19 +621,13 @@ async fn run_scalar_aggregate<'a>(
     Ok(Some(FieldValue::owned_any(val)))
 }
 
-// PRD 00139 §6 / T16: SINGLETON typedefs gain a per-type singular query
-// field with name-collision fallback. Returns the updated Query object, or an
-// error when both the base name and the `_singleton` fallback collide.
-fn register_per_type_singleton_field_if_applicable(
+// PRD 00139 §6 / T16: per-type singular query field of a SINGLETON typedef.
+fn register_per_type_singleton_field(
     query: Object,
     schema: &TableSchema,
     type_name: &str,
-    emitted_query_fields: &mut HashSet<String>,
-) -> Result<Object, String> {
-    if !schema.singleton {
-        return Ok(query);
-    }
-    let singular_field_name = resolve_singleton_field_name(schema, emitted_query_fields)?;
+    field_name: &str,
+) -> Object {
     let schema_clone = schema.clone();
     let table_name = schema.table_name.clone();
     let singular_desc = format!(
@@ -578,20 +635,16 @@ fn register_per_type_singleton_field_if_applicable(
         type_name
     );
     let type_name_owned = type_name.to_string();
-    Ok(query.field(
-        Field::new(
-            &singular_field_name,
-            TypeRef::named(&type_name_owned),
-            move |ctx| {
-                FieldFuture::new(resolve_per_type_singleton(
-                    ctx,
-                    schema_clone.clone(),
-                    table_name.clone(),
-                ))
-            },
-        )
+    query.field(
+        Field::new(field_name, TypeRef::named(&type_name_owned), move |ctx| {
+            FieldFuture::new(resolve_per_type_singleton(
+                ctx,
+                schema_clone.clone(),
+                table_name.clone(),
+            ))
+        })
         .description(&singular_desc),
-    ))
+    )
 }
 
 // PRD 00139 §6 / T16: name-collision fallback. If the bare SINGLETON field

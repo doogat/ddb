@@ -295,6 +295,16 @@ Clients can ask the server which features it supports:
 
 `version` is the server's semver version. `flags` is the same flat array of feature-flag name strings that `/health` reports in its `capabilities` field. Both read from one module, `ddb-server/src/capabilities.rs`, so the two never drift.
 
+`capabilities` is a fixed `Query` field, so generated fields yield to it. Three query fields move; clients must query the new field:
+
+| Typedef | Old field | New field | Unchanged |
+|---------|-----------|-----------|-----------|
+| `capability` | `capabilities` | `capabilities_list` | `capabilitiesAggregate` |
+| `capabilities` (singleton) | `capabilities` | `capabilities_singleton` | `update_capabilities`, `upsert_capabilities` |
+| `capabilities_list` (singleton), beside a typedef `capability` | `capabilities_list` | `capabilities_list_singleton` | `update_capabilities_list`, `upsert_capabilities_list` |
+
+The handshake flag `capabilities_handshake` tells a client which naming the server uses: a server that reports it uses the new names. To roll back, run the previous binary. Names are generated at start and nothing is stored.
+
 ### Mutations
 
 ```graphql
@@ -389,6 +399,8 @@ type UpsertResult { id: ID!, created: Boolean! }
 ```
 
 Field-name shape mirrors the typedef's snake-case `table_name` (e.g. `app_config` -> `app_config: App_config`, `update_app_config(input:)`, `upsert_app_config(input:)`). When the singular field name collides with another `Query` field, it falls back to `<table_name>_singleton` and emits a `tracing::warn!` at schema-build time. If that fallback also collides, schema build fails with a clear error naming the typedef and both colliding field names rather than silently dropping the singular field. Hyphenated typedef names (e.g. `meeting-minutes`) sanitize to `meeting_minutes` before singleton field-name generation.
+
+List and aggregate fields of every typedef have a similar fallback. When the list field name `<plural>` collides with another `Query` field, it falls back to `<plural>_list`. When the aggregate field name `<plural>Aggregate` collides, it falls back to `<list>Aggregate`, where `<list>` is the chosen list field name (e.g. `<plural>_listAggregate`). Each fallback emits a `tracing::warn!`. When nothing is free, schema build fails with an error naming the typedef and the taken names. List and aggregate names are chosen before singular names, so a singular field always yields to them. Within each group, the earlier typedef takes the name.
 
 Constraint violations on `createDoogat` / typed `INSERT` against a populated SINGLETON typedef carry `extensions.code = "SINGLETON_VIOLATION"` plus structured `table` and `existing_id` context (mirroring the `UNIQUE_VIOLATION` envelope from PRD 00129 §6). `update_<type>` against an empty typedef returns `SINGLETON_NOT_FOUND` with `table` context.
 
