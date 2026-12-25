@@ -268,10 +268,28 @@ so it keeps using `svc.delete`'s default, identical to today's hardcoded
 `format!("delete doogat {id}")` in the actor.
 
 `EventIntent::Deleted` and `ReloadIntent::None` are unchanged — only the return
-value swaps from `()` to `AppOutput<DeleteResult>`. Confirm `AppOutput<T>`
-already satisfies whatever bound `call<R>`/`ActorResult<R>` requires — it does:
-`apply_schema` above already returns `ActorResult<AppOutput<SchemaApplyReport>>`
-through the same `self.call(...)` machinery, so no new trait impl is needed.
+value swaps from `()` to `AppOutput<DeleteResult>`.
+
+**Corrected 2026-12-25** (the earlier text said that no new trait impl is
+needed; that was wrong). `call<R>` requires `IntentEmit + ReloadSignal` on
+`R`, and both traits list their types one by one: `apply_schema` compiles only
+because `ddb-server/src/actor/event.rs` and `ddb-server/src/actor/reload_signal.rs`
+each hold an impl for `Result<AppOutput<SchemaApplyReport>, DoogatError>`. Add
+the same two impls for `Result<AppOutput<DeleteResult>, DoogatError>`: the
+`IntentEmit` impl calls `emit_deleted_if` (so the `Deleted` event is still
+sent), and the `ReloadSignal` impl returns `false`.
+
+**Corrected 2026-12-25**: this sample loses the reindex warnings. The closure
+calls `get_doogat_parsed` first, which runs `ensure_fresh` and drops its
+warnings; the `delete` call then sees a fresh index. The delete output must
+carry the warnings of the first freshness check (PRD, "Corrections to the
+design"). The same applies to the `delete` sample in `service/delete.rs`
+above: `delete_doogat` calls `ensure_fresh` and drops the warnings.
+
+**Corrected 2026-12-25**: `ReadPool::get_doogat` has four callers, not two.
+The other two are in `ddb-server/src/schema/base_types/schema_object.rs`
+(lines 115 and 237). Docs: `docs/src/guide/building-apps.md` also documents
+the old shapes.
 
 ### `ddb-server/src/read_pool.rs`
 

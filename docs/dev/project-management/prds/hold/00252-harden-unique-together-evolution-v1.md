@@ -9,12 +9,16 @@ model_tier_rationale: the pre-commit duplicate check is a new predicate over doc
 
 Source: hold stubs 00237-00243 (review findings against PRD 00184, parked at the review cap on 2026-10-20), triaged 2026-12-12.
 
+**Design:** a reviewed design exists at `docs/dev/project-management/designs/00252-harden-unique-together-evolution-v1-design.md` (2026-12-25). It is binding for the mechanism, the guards and the test notes. Where it differs from this PRD, the design wins, except for the REST leg: re-check that premise at planning time.
+
+**Resume note (2026-12-25):** the plan gate stopped this PRD (`module_drift`), because the file tree below omitted files that the design must change. The tree is now complete against the plan of 2026-12-25 (`docs/dev/project-management/autopilot/split-notes/00252-harden-unique-together-evolution-v1.md`). One premise of the Problem Statement was wrong and is corrected in place (first bullet).
+
 ## Overview
 
 ### Problem Statement
 PRD 00184 shipped `unique_together` evolution on existing types. The code is on `master` and in the CHANGELOG `[Unreleased]` section, with five high review findings open. Each one was checked against the code on 2026-12-12 and is still present:
 
-- **Git can declare a constraint the index cannot build (stub 00240).** `handle_add_unique_constraint` skips the duplicate check when any column of the tuple is not on the live table (`ddb-core/src/sql_engine/ddl/unique_ops.rs:70-112`). `handle_commit` then writes the typedef to git before it rebuilds the table (`ddb-core/src/sql_engine/transaction.rs:31-72`). If the rebuild fails on a duplicate, git already holds the constraint, and the caller gets a raw SQLite error instead of `UNIQUE_VIOLATION`.
+- **Git can declare a constraint the index cannot build (stub 00240).** `handle_add_unique_constraint` skips the duplicate check when any column of the tuple is not on the live table (`ddb-core/src/sql_engine/ddl/unique_ops.rs:70-112`). `handle_commit` then writes the typedef to git before it rebuilds the table (`ddb-core/src/sql_engine/transaction.rs:31-72`). Corrected 2026-12-25: the rebuild does not fail on a duplicate. It creates the unique index before it inserts the rows (`ddb-core/src/indexer/materialize/tables.rs:43`) and writes each row with `INSERT OR REPLACE` (`ddb-core/src/indexer/materialize/rows.rs:138`), so SQLite deletes the earlier row. The statement succeeds, git holds the constraint and both documents, and the index silently holds only one of them. The caller gets no error at all.
 - **A column absent from SQLite is not empty (stub 00242).** Documents can carry a frontmatter key before the column is declared. The duplicate check reads only the live table (`ddb-core/src/sql_engine/ddl/unique_ops.rs:122-128`), so it never sees those values.
 - **A failed query looks like "all columns are new" (stub 00241).** `live_table_columns` turns a failed `PRAGMA` into an empty list and drops row errors (`ddb-core/src/sql_engine/ddl/unique_ops.rs:21-30`). The check is then skipped without a trace.
 - **A reused column name probes the wrong data (stub 00243).** `live_probe_column` tests the live name before it replays the renames (`ddb-core/src/sql_engine/ddl/unique_ops.rs:42-68`). After `b` is renamed to `c` and `a` is renamed to `b`, a constraint on `b` checks the old `b` data, not the old `a` data.
@@ -47,7 +51,7 @@ The duplicate check must use the same values the rebuilt table will hold, and it
 - **Description**: A failed add-unique op leaves `HEAD` and the typedef unchanged.
 - **Inputs**: an apply or a raw statement whose constraint the documents violate.
 - **Outputs**: an error; no commit; no `unique_together` entry in the typedef.
-- **Behavior**: The check above runs inside the handler, before `update_typedef`. So the commit-time rebuild cannot fail on a constraint that this transaction added.
+- **Behavior**: The check above runs inside the handler, before `update_typedef`. The design adds what the handler check alone cannot give: a second check at commit for each constraint that the transaction added (rows written after the `ADD UNIQUE` are not stopped by the table that is not yet rebuilt), guards that reject `RENAME TO`, `DROP TABLE`, and a rename or drop of a constrained column after an `ADD UNIQUE` in the same transaction, and an index refresh in `begin_transaction`. Without them a transaction can publish a violated constraint.
 
 ### Capability: Raw unique DDL as a documented surface
 Decided at triage, 2026-12-12, and confirmed by the maintainer on 2026-12-13: the two statements are imperative DDL, like `ALTER TABLE ... SET SINGLETON` and `ALTER TABLE ... DROP COLUMN`. The destructive gate belongs to the declarative apply and does not apply to raw SQL. Rejected: hiding the grammar (the apply path executes rendered SQL, so this needs a second execution route) and gating a raw drop (raw SQL has no flag to carry the consent, and a raw `DROP COLUMN` is not gated).
@@ -71,13 +75,23 @@ Decided at triage, 2026-12-12, and confirmed by the maintainer on 2026-12-13: th
 
 ```
 ddb-core/src/sql_engine/ddl/unique_ops.rs        # Maps to: Validate against effective document values; Keep git and the index in agreement
+ddb-core/src/sql_engine/ddl/rename.rs            # table and column rename guards; delete the column_renames push
+ddb-core/src/sql_engine/ddl/drop.rs              # DROP TABLE guard
+ddb-core/src/sql_engine/ddl/alter.rs             # DROP COLUMN guard; update_typedef indexes before it buffers, inside a transaction
+ddb-core/src/sql_engine/mod.rs                   # TransactionBuffer: unique_adds replaces column_renames
+ddb-core/src/sql_engine/transaction.rs           # second check before the git commit
+ddb-core/src/sql_engine/tests/unique_constraint.rs  # existing engine tests; update where they name the deleted helpers
+ddb-core/src/service/sql.rs                      # begin_transaction refreshes the index; one existing test moves its stale setup
 ddb-core/src/service/unique_evolution_tests.rs   # NEW: service-level regression tests
 ddb-core/src/service/mod.rs                      # registers the test module
 tests/e2e/smoke_sql.rs                           # Maps to: Document and pin the raw statements (CLI smoke)
 tests/e2e/conformance/workflows.rs               # Maps to: Run the index-evolution fixtures on REST
 tests/e2e/conformance/cross_driver_schema_apply.rs  # REST assertions
 tests/e2e/conformance/driver_rest.rs             # from 00175; only the step arms the two fixtures need, if it lacks them
+ddb-core/src/indexer/materialize/mod.rs          # sql_column_type, taken out of build_column_definitions; re-export
+ddb-core/src/indexer/materialize/schema_helpers.rs  # extract_column_values becomes pub(crate)
 ddb-core/src/indexer/materialize/tables.rs       # only if the design reuses the value function and must widen its visibility
+ddb-core/src/indexer/mod.rs                      # re-export for the SQL engine
 docs/src/technical/schema-apply.md               # corrects the consistency paragraph
 docs/src/technical/sql-engine.md                 # documents ADD UNIQUE and DROP UNIQUE
 CHANGELOG.md                                     # Fixed entry
@@ -85,9 +99,9 @@ CHANGELOG.md                                     # Fixed entry
 
 ### Module: unique_ops
 - **Maps to capability**: Pre-commit uniqueness validation; Raw unique DDL as a documented surface
-- **Location**: `ddb-core/src/sql_engine/ddl/unique_ops.rs`; `ddb-core/src/indexer/materialize/tables.rs` for a visibility change only, if the design needs one
-- **Responsibility**: add and drop a `unique_together` constraint; reject an add that the documents violate, before any typedef write.
-- **Exports**: `handle_add_unique_constraint`, `handle_drop_unique_constraint` (signatures unchanged).
+- **Location**: `ddb-core/src/sql_engine/ddl/unique_ops.rs`; the guards and the second check in `ddb-core/src/sql_engine/ddl/{rename,drop,alter}.rs`, `ddb-core/src/sql_engine/{mod,transaction}.rs` and `ddb-core/src/service/sql.rs`; visibility changes only in `ddb-core/src/indexer/materialize/` and `ddb-core/src/indexer/mod.rs`
+- **Responsibility**: add and drop a `unique_together` constraint; reject an add that the documents violate, before any typedef write and again at commit.
+- **Exports**: `handle_add_unique_constraint`, `handle_drop_unique_constraint` (signatures unchanged); `check_unique_tuple` and `sql_column_type` (crate-internal, signatures in the design).
 
 ### Module: unique_evolution_tests
 - **Maps to capability**: Pre-commit uniqueness validation; Raw unique DDL as a documented surface
@@ -131,6 +145,8 @@ No dependencies - built first.
 **Tasks**:
 - [ ] Create `ddb-core/src/service/unique_evolution_tests.rs`, register it in `ddb-core/src/service/mod.rs` under `#[cfg(test)]`, and write the six tests named in the module block (no deps) - Acceptance: `cargo test -p ddb-core --lib unique_evolution_tests` compiles; `raw_drop_unique_lifts_enforcement` passes; the others fail against the old code for the reason each finding names, and the task notes record the failure output (a test whose premise re-check takes its fallback can pass against the old code; record that instead). After that record, the task marks each failing test `#[ignore]` with a reason that names this PRD, so `cargo test-ci` passes at the end of the task; Phase 1 removes the markers. Test contracts: (1) frontmatter: two documents of a type carry the same undeclared key value, then one apply declares the column and a constraint on it, and the apply fails with a message that contains `duplicate`. Premise: a write path can store an undeclared frontmatter key on a typed document. Re-check at execution; if none can, commit the two files with raw git in the test. (2) default: one apply adds a column with a default and a constraint on it to a type with two rows. Premise: the rebuilt table holds the default for both rows. Re-check at execution; if it holds NULL, assert the apply succeeds and record that. (3) head: for a failing case, `HEAD` is unchanged and `describe_type` shows no `unique_together`. (4) renames: in one transaction (`begin_transaction`, three `execute_sql` calls, `commit_transaction`) rename `b` to `c`, rename `a` to `b`, and add a constraint on `b`; with duplicates in the old `a` the add fails, and with duplicates only in the old `b` it succeeds. (5) raw add: `execute_sql` of the add statement over duplicate rows returns a `Structured` error with code `UNIQUE_VIOLATION`.
 
+Test notes from the design (2026-12-25): the failure mode of the old code for a duplicate is a silent success, not a SQLite error, so a failing test fails on its "expected an error" assertion. Test (1) must refresh the index before the raw git commits and must not reindex after them, or the old code passes it. The premise of test (2) is expected to fail (the rebuilt rows hold NULL); record that. The design adds `add_unique_then_duplicate_insert_in_one_transaction_fails_at_commit` and one test for each guard; write them in this file too.
+
 **Exit Criteria**: The test file is committed with the failing tests marked `#[ignore]` and a reason, so the fast gate stays green.
 
 ### Phase 1: Core
@@ -140,7 +156,7 @@ No dependencies - built first.
 - [ ] Replace the live-table duplicate check in `ddb-core/src/sql_engine/ddl/unique_ops.rs` with a check over effective document values, as the design records (depends on: Phase 0) - Acceptance: the `#[ignore]` markers are removed and `cargo test -p ddb-core --lib unique_evolution_tests` passes; `cargo test -p ddb-core --lib schema_apply` passes.
 - [ ] Remove every swallowed error and every unescaped identifier from `ddb-core/src/sql_engine/ddl/unique_ops.rs` (depends on: the task above) - Acceptance: `rg -n "flatten\(\)" ddb-core/src/sql_engine/ddl/unique_ops.rs` finds nothing; no `unwrap_or_default` is left on a `Result` (the one on the `Option` in `handle_drop_unique_constraint` stays, it hides no error); each SQL string that the file still builds takes its identifiers from `escape_sql_ident`.
 
-**Exit Criteria**: The six named tests pass, and no ignored test stays in `ddb-core/src/service/unique_evolution_tests.rs`.
+**Exit Criteria**: The six named tests and the tests that the design adds pass, and no ignored test stays in `ddb-core/src/service/unique_evolution_tests.rs`.
 
 ### Phase 2: Integration
 **Goal**: The surface is documented and pinned on each interface.
@@ -148,9 +164,9 @@ No dependencies - built first.
 **Tasks**:
 - [ ] Add `smoke_add_unique_rejects_duplicates` to `tests/e2e/smoke_sql.rs`: `ddb query` with the raw add statement over duplicate rows exits non-zero, and stderr contains `error:` and `duplicate group`. The CLI prints the message of an error, not its code (grounded 2026-12-13); service test (5) asserts the code (depends on: Phase 1) - Acceptance: after `cargo build -p ddb-cli`, `cargo test -p ddb-e2e smoke_add_unique_rejects_duplicates` passes.
 - [ ] In `tests/e2e/conformance/workflows.rs`, change the three `StepOp::ExecuteSql` insert steps of `index_evolution_duplicate_enforcement_and_drop` to `StepOp::CreateDoogat` on the same type and field (REST has no SQL route), add `InterfaceId::Rest` to both fixtures, and add the REST assertions in `tests/e2e/conformance/cross_driver_schema_apply.rs`. If the REST driver lacks the `StepOp::SchemaApply` or the `StepOp::CreateDoogat` arm, add that arm in `tests/e2e/conformance/driver_rest.rs`. Premise: `tests/e2e/conformance/driver_rest.rs` exists (backlog PRD 00175 builds it). Re-check at execution; if it is absent, skip this task and report it (depends on: Phase 1) - Acceptance: after `cargo build -p ddb-cli`, `cargo test -p ddb-e2e index_evolution` passes with the REST driver in both fixtures, and step 3 is rejected and step 5 succeeds on the three drivers; or the task is reported as skipped with the failed premise.
-- [ ] Update the docs: in `docs/src/technical/schema-apply.md` state that the check reads document values and runs before any typedef write, and that the destructive gate belongs to the apply; in `docs/src/technical/sql-engine.md` add both statements to the UNIQUE section, with the note that a raw drop is not gated; add a `CHANGELOG.md` entry under Fixed (depends on: Phase 1) - Acceptance: `rg -n "ADD UNIQUE" docs/src/technical/sql-engine.md` finds the statement; `cd docs && mdbook build` succeeds.
+- [ ] Update the docs: in `docs/src/technical/schema-apply.md` state that the check reads document values and runs before any typedef write, and that the destructive gate belongs to the apply; in `docs/src/technical/sql-engine.md` add both statements to the UNIQUE section, with the note that a raw drop is not gated; add a `CHANGELOG.md` entry under Fixed. Also in `docs/src/technical/schema-apply.md`: do not say that the typedef and the table are never out of sync; say that an index rebuild keeps one row when two documents hold the same tuple (duplicates that arrive by sync or by a hand edit), and that the same-transaction guards exist (also in `sql-engine.md`) (depends on: Phase 1) - Acceptance: `rg -n "ADD UNIQUE" docs/src/technical/sql-engine.md` finds the statement; `cd docs && mdbook build` succeeds.
 
-**Exit Criteria**: `cargo build`, `cargo clippy --workspace --all-targets` and `cargo test-ci` pass; `cargo test -p ddb-e2e` passes (this PRD replaces a code path); `master` is pushed. No walkthrough: the PRD adds no command and no endpoint.
+**Exit Criteria**: `cargo build`, `cargo clippy --workspace --all-targets` and `cargo test-ci` pass; `cargo test -p ddb-e2e` passes (this PRD replaces a code path); `master` is pushed. No walkthrough: the PRD adds no command and no endpoint. The out-of-scope findings of the design are in the batch deferred records, one record each: the index rebuild drops a row for duplicates that arrive by sync or by a hand edit (`INSERT OR REPLACE`), `CREATE TABLE ... UNIQUE` over existing documents has the same defect, and the constraints `(a_b, c)` and `(a, b_c)` produce one index name.
 
 ## Test Strategy
 

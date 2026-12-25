@@ -12,6 +12,8 @@ catchup: force
 
 **Design:** a reviewed design exists at `docs/dev/project-management/designs/00175-route-read-delete-through-contract-v1-design.md`. Its contracts are binding and are repeated under "Contracts" below. Its line numbers predate the 00183 module splits: use the paths in this PRD (re-grounded 2026-12-10).
 
+**Resume note (2026-12-25):** the plan gate stopped this PRD twice (`module_drift`), because the file tree below omitted files that the work must change. The tree is now complete against the plan of 2026-12-25 (`docs/dev/project-management/autopilot/split-notes/00175-route-read-delete-through-contract-v1.md`) and against a search of all callers. The design is wrong in three places; "Corrections to the design" below wins over the design text.
+
 ## Overview
 
 ### Problem Statement
@@ -53,6 +55,12 @@ Downstream apps (jink) that read and delete doogats across transports and need o
 - REST: DELETE returns 200 with a `DeleteResponse` body: a data object that holds the list broken_backlinks, and a warnings list. Keys are snake_case. GET fills the warnings list that is hardcoded empty today.
 - CLI: read prints `raw_content` to stdout. Read and delete print warnings to stderr through `write_warnings`. The hand-written backlink loop is removed, so the warning wording changes: update `tests/e2e/delete_backlinks.rs` to the new wording.
 
+### Corrections to the design (verified against the code on 2026-12-25)
+- Actor traits: the design says that the delete result needs no new trait impl. That is wrong. `ActorHandle::call` requires `IntentEmit` and `ReloadSignal` on the result type, and both traits list their types one by one (`ddb-server/src/actor/event.rs`, `ddb-server/src/actor/reload_signal.rs`). Add one impl of each for the delete result. The `IntentEmit` impl still emits `Deleted` under the `Deleted` intent (`emit_deleted_if`). The `ReloadSignal` impl never reloads.
+- Reindex warnings on delete: the design sample wraps `delete_doogat`, which calls `ensure_fresh` and drops the warnings (`ddb-core/src/service/delete.rs:15`). The delete output must carry the warnings of the first `ensure_fresh` call of the verb. On the server, the actor closure calls `get_doogat_parsed` before the delete to resolve the type (`ddb-server/src/actor/mod.rs:349-357`); that call runs the first `ensure_fresh` and drops its warnings. The server delete must not lose them. A core unit test and an actor unit test pin this.
+- Callers of `ReadPool::get_doogat`: four, not two. `ddb-server/src/rest.rs:491`, `ddb-server/src/schema/queries.rs:82`, and `ddb-server/src/schema/base_types/schema_object.rs:115` and `:237`. All four take the new return shape. The two in `schema_object.rs` resolve a referenced doogat; they render the value and forward the warnings like the others.
+- Not changed: the service methods `read_doogat`, `delete_doogat` and `get_doogat_parsed` keep their signatures (decode-and-delegate shims), so the integration tests under `ddb-core/tests/` and `ActorHandle::get_doogat` (used by `ddb-server/src/schema/subscriptions.rs`) need no change.
+
 ## Functional Decomposition
 
 ### Capability: Contract-routed read
@@ -77,15 +85,18 @@ Downstream apps (jink) that read and delete doogats across transports and need o
 ddb-core/src/app_contract/
 ├── commands.rs                 # DeleteCommand gains message
 ├── results.rs                  # ReadResult gains raw_content
-└── output.rs                   # warning helpers reused by read
+├── output.rs                   # warning helpers reused by read
+└── mod.rs                      # re-exports, only if a new symbol needs one
 ddb-core/src/service/
 ├── read.rs                     # Maps to: Read via ReadCommand (build ReadResult, attach warnings)
 ├── delete.rs                   # Maps to: Delete via DeleteCommand (DeleteResult + BROKEN_BACKLINK warnings)
 ├── delete_tests.rs             # unit tests for the delete verb
-└── tests.rs                    # unit tests for the read verb
+├── tests.rs                    # unit tests for the read verb
+└── mock_index_tests.rs         # read/delete tests against the mock index, only if the plan needs them
 ddb-core/src/ffi/
 ├── driver.rs                   # read_doogat/delete_doogat decode into the command, return records
 ├── records.rs                  # ReadResultRecord, DeleteResultRecord, BrokenBacklinkRecord
+├── mod.rs                      # re-exports the three new records
 └── tests.rs                    # FFI test module registration
 ddb-core/src/ffi/tests/
 ├── structured_crud_tests.rs    # FFI read/delete record tests
@@ -95,12 +106,17 @@ ddb-server/src/
 ├── rest.rs                     # REST read/delete handlers render the contract output
 └── read_pool.rs                # get_doogat returns the contract output
 ddb-server/src/actor/
-└── mod.rs                      # delete closure returns the contract output
+├── mod.rs                      # delete closure returns the contract output
+├── event.rs                    # IntentEmit impl for the delete result (still emits Deleted)
+└── reload_signal.rs            # ReloadSignal impl for the delete result (never reloads)
 ddb-server/src/actor/tests/
 └── events.rs                   # actor delete assertions
 ddb-server/src/schema/
 ├── queries.rs                  # GraphQL read resolver forwards warnings
-└── mod.rs                      # registers the two new object types
+├── mod.rs                      # registers the two new object types
+└── tests.rs                    # schema tests for the delete result type
+ddb-server/src/schema/base_types/
+└── schema_object.rs            # two more callers of ReadPool::get_doogat
 ddb-server/src/schema/mutations/
 ├── operations.rs               # GraphQL delete resolver returns DeleteResult
 ├── types.rs                    # DeleteResult and BrokenBacklink object types
@@ -125,7 +141,9 @@ tests/e2e/conformance/
 ├── cross_driver_crud.rs        # read + delete parity step
 ├── workflows.rs                # workflow fixtures that delete
 ├── driver_graphql.rs           # deleteDoogat selection set
-└── driver_cli.rs               # CLI warning parsing
+├── driver_cli.rs               # CLI warning parsing
+├── driver_graphql_test.rs      # driver unit tests, when the outcome mapping changes
+└── driver_cli_test.rs          # driver unit tests, when the outcome mapping changes
 tests/swift/Sources/DoogatDB/ddb_core.swift             # regenerated binding
 tests/swift/Tests/DoogatDBTests/DoogatDBTests.swift     # callers of read/delete
 docs/src/technical/
@@ -135,7 +153,10 @@ docs/src/technical/
 ├── ffi.md
 ├── conformance-harness.md
 ├── compatibility-checklist.md
-└── invariants.md
+├── invariants.md
+└── walkthrough.md              # only if key types or data flow change
+docs/src/guide/
+└── building-apps.md            # old delete and read shapes for GraphQL, REST and FFI
 docs/dev/project-management/walkthroughs/
 └── 00175-read-delete-through-contract.md  # NEW: showboat walkthrough
 CHANGELOG.md
@@ -190,7 +211,7 @@ Depends on 00172 (closure actor, done).
 **Goal**: route every transport through the command.
 
 **Tasks**:
-- [ ] Route CLI + GraphQL + REST read/delete through the command and render all AppOutput warnings; replace GraphQL's Boolean delete with a result object and REST DELETE 204 with 200 and the canonical REST data/warnings envelope; update existing callers and response fixtures (depends on: Phase 0) - Acceptance: read values and broken-backlink warnings survive on each transport; clean deletes have an empty warnings array; the CLI keeps content on stdout and warnings on stderr, with the warning wording from the shared warning writer; no warning-dropping legacy handler remains.
+- [ ] Route CLI + GraphQL + REST read/delete through the command and render all AppOutput warnings; replace GraphQL's Boolean delete with a result object and REST DELETE 204 with 200 and the canonical REST data/warnings envelope; update existing callers and response fixtures; add the `IntentEmit` and `ReloadSignal` impls for the delete result and move all four callers of `ReadPool::get_doogat` (see "Corrections to the design") (depends on: Phase 0) - Acceptance: read values and broken-backlink warnings survive on each transport; an actor unit test shows that a delete still emits the `Deleted` event and keeps the reindex warnings of the first freshness check; clean deletes have an empty warnings array; the CLI keeps content on stdout and warnings on stderr, with the warning wording from the shared warning writer; no warning-dropping legacy handler remains.
 - [ ] Add FFI `read_doogat`/`delete_doogat` records embedding warnings (mirror `from_output`); regenerate the Swift binding under tests/swift/ (depends on: Phase 0) - Acceptance: an FFI test asserts a delete surfaces a `BrokenBacklink` warning; bindings regenerate clean.
 
 **Exit Criteria**: all read/delete-capable transports render the contract shape with warnings.
@@ -200,7 +221,7 @@ Depends on 00172 (closure actor, done).
 
 **Tasks**:
 - [ ] Extend the conformance harness's existing `StepOp::ReadDoogat`/`StepOp::DeleteDoogat` (`tests/e2e/conformance/fixture.rs:59,61`; a CLI↔GraphQL not-found read is already asserted in `tests/e2e/conformance/cross_driver_crud.rs:101-129`) into a read + delete parity step (shape + warnings) across CLI+GraphQL+REST. NOTE: the harness currently ships CLI + GraphQL drivers only. Building its REST driver (driver_rest, mirroring driver_graphql over the REST routes) is IN SCOPE for this task; later PRDs reuse it (depends on: Phase 1) - Acceptance: driver_rest exists and the harness asserts identical `ReadResult` fields and the same broken-backlink warning across the three. Each driver maps its own response to one normalized outcome before the comparison: for read, the doogat id, title, type and body; for delete, the list of broken-backlink source ids; for both, the warning codes that the transport returned. The CLI and GraphQL drivers fill the outcome warnings from the response (today they hardcode an empty list for these two steps).
-- [ ] Author the scenarios in the Rust e2e harness (`tests/e2e/`; the shell harness was removed by 00171) — read shape, delete-with-broken-backlink warning — update `docs/src/technical/app-contract.md` + `server.md` + `rest-api.md` + `ffi.md` + `conformance-harness.md` + CHANGELOG, and add a showboat walkthrough for delete-surfaces-warnings under `docs/dev/project-management/walkthroughs/` (depends on: Phase 1) - Acceptance: e2e scenarios green; docs match; walkthrough authored through showboat; CI verification uses `dev/bin/safe-showboat-verify`.
+- [ ] Author the scenarios in the Rust e2e harness (`tests/e2e/`; the shell harness was removed by 00171) — read shape, delete-with-broken-backlink warning — update `docs/src/technical/app-contract.md` + `server.md` + `rest-api.md` + `ffi.md` + `conformance-harness.md` + `compatibility-checklist.md` + `docs/src/guide/building-apps.md` (it documents the old delete and read shapes for GraphQL, REST and FFI; find them with `rg -n "readDoogat|deleteDoogat|read_doogat|delete_doogat|204" docs/src/guide/building-apps.md`) + CHANGELOG, and add a showboat walkthrough for delete-surfaces-warnings under `docs/dev/project-management/walkthroughs/` (depends on: Phase 1) - Acceptance: e2e scenarios green; docs match; walkthrough authored through showboat; CI verification uses `dev/bin/safe-showboat-verify`.
 
 **Exit Criteria**: conformance + scenarios + docs + walkthrough landed.
 
@@ -217,6 +238,7 @@ Depends on 00172 (closure actor, done).
 
 - **Public beta response replacement**: old Boolean/204/string/unit results cannot carry the contract. Mitigation: replace them directly under the maintainer decision, document exact old/new requests and responses in developer guidance and CHANGELOG, update conformance fixtures, and name the single-commit revert path.
 - **FFI signature replacement**: read/delete change from String/unit to records. Regenerate bindings and migrate in-repo callers in this PRD; local bindgen validates signatures and 00194 owns platform compilation.
+- **GraphQL type name collision (by reading, not tested)**: a typedef whose generated type name is `DeleteResult` or `BrokenBacklink` can replace the new fixed type. `RESERVED_OBJECT_TYPE_NAMES` (`ddb-server/src/schema/mod.rs:28`) protects only the fixed types that also own a query field; `SyncResult` and `SchemaApplyReport` have the same exposure today. Out of scope here: do not extend the reserved list in this PRD. Record one deferred item at PRD end for the whole class.
 - **Direct-binding retirement could drop a caller**: some path may still call the old method. Mitigation: grep call sites; thin the old method to a decode-and-delegate shim rather than deleting blindly; apply CLAUDE.md's conditional e2e deletion safety net in Claude-routed sessions (this replaces existing code paths).
 
 ## Transport Impact

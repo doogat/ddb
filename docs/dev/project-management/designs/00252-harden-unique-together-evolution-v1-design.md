@@ -11,15 +11,19 @@ One correction to the PRD premise: `materialize_row` (`rows.rs`) writes with `IN
 Edits:
 - `ddb-core/src/sql_engine/ddl/unique_ops.rs`: new check; delete `live_table_columns` and `live_probe_column`.
 - `ddb-core/src/sql_engine/mod.rs`: in `TransactionBuffer`, replace `column_renames` with `unique_adds`.
-- `ddb-core/src/sql_engine/ddl/rename.rs`: delete the `column_renames.push` block (no other reader).
+- `ddb-core/src/sql_engine/ddl/rename.rs`: delete the `column_renames.push` block (no other reader); table and column rename guards.
+- `ddb-core/src/sql_engine/ddl/drop.rs`: `DROP TABLE` guard.
+- `ddb-core/src/sql_engine/ddl/alter.rs`: `DROP COLUMN` guard; `update_typedef` order inside a transaction.
 - `ddb-core/src/sql_engine/transaction.rs`: re-check before the git commit.
+- `ddb-core/src/service/sql.rs`: `begin_transaction` refreshes the index; one existing test moves its stale setup.
+- `ddb-core/src/sql_engine/tests/unique_constraint.rs`: update where a test or comment names the deleted helpers.
 - `ddb-core/src/indexer/materialize/schema_helpers.rs`, `materialize/mod.rs`, `indexer/mod.rs`: widen visibility, extract `sql_column_type`.
 - `ddb-core/src/service/mod.rs`: register the test module under `#[cfg(test)]`.
 - `tests/e2e/smoke_sql.rs`, `docs/src/technical/schema-apply.md`, `docs/src/technical/sql-engine.md`, `CHANGELOG.md`.
 
 New: `ddb-core/src/service/unique_evolution_tests.rs`.
 
-Skipped: the REST leg. `tests/e2e/conformance/driver_rest.rs` does not exist (PRD 00175 is stalled in `hold/`), so the PRD premise fails. `workflows.rs` and `cross_driver_schema_apply.rs` stay unchanged; the task is reported as skipped.
+REST leg: conditional (changed 2026-12-25; the earlier text skipped it). When this design was written, `tests/e2e/conformance/driver_rest.rs` did not exist, because PRD 00175 was stalled in `hold/`. PRD 00175 is back in the backlog and runs before this PRD. Re-check at planning time with `rg --files tests/e2e/conformance/driver_rest.rs`. If the file exists, plan the REST task of the PRD as it is written there: it names each edit (`workflows.rs`, `cross_driver_schema_apply.rs`, and the missing step arms of `driver_rest.rs`), and it needs no design beyond that text. If the file does not exist, those files stay unchanged and the task is reported as skipped.
 
 ## Interfaces & contracts
 
@@ -136,3 +140,5 @@ dispatch 2 (codex): cardinal-sin 0, blocker 4, non-blocker 3, question 2
 - note: the three dispatch 3 blockers (leftover NOT LIKE in the SQL, existing stale-index test, DROP COLUMN bypass) are fixed in the text above; no reviewer re-checked those fixes.
 - note: this supersedes the "DropColumn" non-blocker above, which now fails at the op.
 dispatch 3 (codex): cardinal-sin 0, blocker 3, non-blocker 0, question 0
+- note 2026-12-25, attended session (claude, not a codex dispatch): the three dispatch 3 fixes were read against the code. Each names code that exists and the fixes agree with each other: the rebuild query in `tables.rs:122` has the `NOT LIKE` that the check now avoids; `begin_transaction` (`service/sql.rs:91`) has no refresh today and `execute_sql_inside_open_transaction_does_not_refresh_index` (`service/sql.rs:273`) sets the stale state before it, so the test must move that setup; `DROP TABLE` (`ddl/drop.rs:120`) and `RENAME TO` (`ddl/rename.rs:68`) commit at once, and the `DropColumn` arm is in `handle_alter_table` (`ddl/alter.rs:91`). No new blocker found. The code review of the build is the cross-model check of these fixes.
+- note 2026-12-25: the REST leg changed from skipped to conditional (see "Module placement"); the files `ddl/drop.rs`, `ddl/alter.rs`, `service/sql.rs` and `tests/unique_constraint.rs` were added to the edit list, as the text below it already required.

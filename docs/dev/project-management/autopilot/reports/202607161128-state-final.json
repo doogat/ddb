@@ -1,0 +1,1074 @@
+{
+  "phase": "done",
+  "next_phase": "",
+  "prd": "00252-harden-unique-together-evolution-v1.md",
+  "catchup_mode": "force",
+  "doubt_reviewer": "codex",
+  "consensus_engine": "legacy",
+  "phases_completed": [],
+  "cycle": 1,
+  "rework_cap": 2,
+  "replan_count": 0,
+  "tasks_total": 0,
+  "tasks_completed": 0,
+  "batch": {
+    "id": "202607161128",
+    "mode": "autopilot",
+    "completed_prds": [
+      "00163-git-tree-construction-correctness-v1.md",
+      "00200-make-merge-tree-three-way-v1.md",
+      "00164-unify-id-minting-v1.md",
+      "00165-deterministic-crdt-resolution-v1.md",
+      "00166-make-hlc-load-bearing-v1.md",
+      "00167-sync-collision-reassignment-atomicity-v1.md",
+      "00169-poison-file-reindex-resilience-v1.md",
+      "00170-id-throughput-ceiling-decision-v1.md",
+      {
+        "filename": "00171-migrate-shell-scenarios-to-e2e-v1.md",
+        "cycles": 2,
+        "autonomous_decisions": 17,
+        "escalated_decisions": 0,
+        "tasks_completed": 16,
+        "tasks_total": 16
+      },
+      {
+        "filename": "00172-collapse-actor-plumbing-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 16,
+        "escalated_decisions": 0,
+        "tasks_completed": 10,
+        "tasks_total": 10,
+        "lane": "full",
+        "lane_reason": "design",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00173-unify-server-error-mapping-paths-v1.md",
+        "cycles": 2,
+        "autonomous_decisions": 33,
+        "escalated_decisions": 0,
+        "tasks_completed": 14,
+        "tasks_total": 14,
+        "lane": "full",
+        "lane_reason": "design",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00174-decouple-maintenance-from-write-actor-v1.md",
+        "cycles": 2,
+        "autonomous_decisions": 21,
+        "escalated_decisions": 0,
+        "tasks_completed": 8,
+        "tasks_total": 8,
+        "lane": "full",
+        "lane_reason": "design",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00176-route-search-through-contract-v1.md",
+        "cycles": 2,
+        "autonomous_decisions": 28,
+        "escalated_decisions": 0,
+        "tasks_completed": 14,
+        "tasks_total": 14,
+        "lane": "full",
+        "lane_reason": "design",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00177-ffi-crud-through-contract-v1.md",
+        "cycles": 2,
+        "autonomous_decisions": 15,
+        "escalated_decisions": 0,
+        "tasks_completed": 9,
+        "tasks_total": 9,
+        "lane": "full",
+        "lane_reason": "design",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00178-structured-fields-input-v1.md",
+        "cycles": 2,
+        "autonomous_decisions": 22,
+        "escalated_decisions": 0,
+        "tasks_completed": 9,
+        "tasks_total": 9,
+        "lane": "full",
+        "lane_reason": "design",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00183-split-oversized-modules-round-2-v1.md",
+        "cycles": 2,
+        "autonomous_decisions": 20,
+        "escalated_decisions": 0,
+        "tasks_completed": 13,
+        "tasks_total": 13,
+        "lane": "full",
+        "lane_reason": "security_path",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00186-offline-sdl-export-and-capability-handshake-v1.md",
+        "cycles": 2,
+        "autonomous_decisions": 17,
+        "escalated_decisions": 0,
+        "tasks_completed": 13,
+        "tasks_total": 13,
+        "lane": "full",
+        "lane_reason": "design",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00250-schema-apply-string-default-round-trips-v1.md",
+        "cycles": 2,
+        "autonomous_decisions": 9,
+        "escalated_decisions": 0,
+        "tasks_completed": 5,
+        "tasks_total": 5,
+        "lane": "full",
+        "lane_reason": "security_path",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00251-schema-apply-title-template-v1.md",
+        "cycles": 2,
+        "autonomous_decisions": 11,
+        "escalated_decisions": 0,
+        "tasks_completed": 12,
+        "tasks_total": 12,
+        "lane": "full",
+        "lane_reason": "security_path",
+        "lane_effective": "full",
+        "lane_escalated": null
+      }
+    ],
+    "catchup_completed_at": "2026-12-25T06:04:24Z",
+    "catchup_head_sha": "94d19db941a2b290acd11bc8d544ddf76fb6ef52",
+    "parks_consecutive": 0,
+    "minted_stubs": [
+      "00207-triage-malformed-loser-wedges-sync-v1.md",
+      "00208-triage-partition-conflicts-missing-ddb-guard-v1.md",
+      "00209-triage-independent-resolution-test-can-false-gr-v1.md",
+      "00210-triage-bundle-ref-pruned-by-fetch-prune-v1.md",
+      "00211-triage-single-write-lease-not-held-v1.md",
+      "00212-triage-cycle-2-hit-rework-cap-2-with-an-unresol-v1.md",
+      "00213-triage-skip-warning-never-reaches-read-verbs-v1.md",
+      "00214-triage-frontmatter-cap-bounds-parse-not-read-v1.md",
+      "00215-triage-readpool-bypasses-rebuild-lock-v1.md",
+      "00216-triage-eviction-keys-off-file-stem-not-indexed-v1.md",
+      "00217-triage-node-validation-fallback-creates-second-v1.md",
+      "00218-triage-node-warning-has-no-propagation-plan-v1.md",
+      "00219-triage-nightly-macos-connectionreset-in-a-migra-v1.md",
+      "00220-triage-call-r-does-not-replace-the-per-verb-act-v1.md",
+      "00221-triage-adding-a-verb-still-has-several-touch-po-v1.md",
+      "00222-triage-push-has-no-wall-clock-deadline-or-pusho-v1.md",
+      "00223-triage-native-libgit2-stall-timeouts-are-instal-v1.md",
+      "00224-triage-push-has-no-deadline-pushoptions-or-call-v1.md",
+      "00225-triage-silent-stall-protection-is-installed-onl-v1.md",
+      "00226-triage-r4-r14-only-partly-resolved-config-parsi-v1.md",
+      "00227-triage-r2-r15-not-resolved-probe-overlap-with-b-v1.md",
+      "00228-triage-r1-resolved-configured-remote-timeout-se-v1.md",
+      "00229-triage-documentation-names-an-api-that-does-not-v1.md",
+      "00230-triage-nosql-docs-and-code-comment-describe-a-m-v1.md",
+      "00231-triage-nosql-mirror-writes-can-now-be-silently-v1.md",
+      "00232-triage-nosql-reads-still-bypass-the-mirror-s-op-v1.md",
+      "00233-triage-integration-nosql-get-stays-bounded-whil-v1.md",
+      "00234-triage-r1-cycle-2-doogatservice-update-emits-un-v1.md",
+      "00235-triage-r2-cycle-2-the-result-records-extra-fiel-v1.md",
+      "00236-triage-cycle-2-r1-the-graphql-validation-error-v1.md",
+      "00237-triage-cap-2-reached-with-5-unresolved-high-fin-v1.md",
+      "00238-triage-spec-violation-the-apply-path-routes-the-v1.md",
+      "00239-triage-r1-phase-2-acceptance-is-not-met-for-res-v1.md",
+      "00240-triage-r2-the-add-unique-duplicate-check-is-ski-v1.md",
+      "00241-triage-r3-live-table-columns-turns-query-failur-v1.md",
+      "00242-triage-r4-a-column-absent-from-sqlite-is-not-da-v1.md",
+      "00243-triage-r5-rename-resolution-checks-live-column-v1.md",
+      "00256-triage-the-read-only-export-writes-to-git-histo-v1.md",
+      "00257-triage-body-column-renames-can-rewrite-headings-v1.md"
+    ],
+    "skips": [
+      {
+        "prd": "00187-idempotent-upsert-return-existing-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T03:35:31Z"
+      },
+      {
+        "prd": "00188-ephemeral-serve-test-mode-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T03:35:31Z"
+      },
+      {
+        "prd": "00189-rust-typedef-codegen-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T03:35:31Z"
+      },
+      {
+        "prd": "00190-close-read-freshness-hole-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T03:35:31Z"
+      },
+      {
+        "prd": "00191-ffi-git-sync-mobile-replica-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T03:35:31Z"
+      },
+      {
+        "prd": "00192-nosql-http-full-crud-parity-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T03:35:31Z"
+      },
+      {
+        "prd": "00193-pgwire-ffi-conformance-legs-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T03:35:31Z"
+      },
+      {
+        "prd": "00194-ffi-bindings-ci-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T03:35:31Z"
+      },
+      {
+        "prd": "00195-guard-batch-rmw-lost-updates-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T03:35:31Z"
+      },
+      {
+        "prd": "00196-route-sql-dml-through-write-pipeline-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T03:35:31Z"
+      },
+      {
+        "prd": "00197-derive-transport-renders-from-core-types-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T03:35:31Z"
+      },
+      {
+        "prd": "00198-verify-zone-default-null-write-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T03:35:31Z"
+      },
+      {
+        "prd": "00199-prune-dead-abstractions-and-hygiene-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T03:35:31Z"
+      },
+      {
+        "prd": "00205-index-eviction-by-indexed-identity-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T03:35:31Z"
+      },
+      {
+        "prd": "00247-migrate-chrono-to-jiff-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T03:35:31Z"
+      },
+      {
+        "prd": "00248-rebuild-lock-waiter-reindexes-incrementally-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T03:35:31Z"
+      },
+      {
+        "prd": "00187-idempotent-upsert-return-existing-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:45:58Z"
+      },
+      {
+        "prd": "00188-ephemeral-serve-test-mode-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:45:58Z"
+      },
+      {
+        "prd": "00189-rust-typedef-codegen-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:45:58Z"
+      },
+      {
+        "prd": "00190-close-read-freshness-hole-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:45:58Z"
+      },
+      {
+        "prd": "00191-ffi-git-sync-mobile-replica-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:45:58Z"
+      },
+      {
+        "prd": "00192-nosql-http-full-crud-parity-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:45:58Z"
+      },
+      {
+        "prd": "00193-pgwire-ffi-conformance-legs-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:45:58Z"
+      },
+      {
+        "prd": "00194-ffi-bindings-ci-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:45:58Z"
+      },
+      {
+        "prd": "00195-guard-batch-rmw-lost-updates-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:45:58Z"
+      },
+      {
+        "prd": "00196-route-sql-dml-through-write-pipeline-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:45:58Z"
+      },
+      {
+        "prd": "00197-derive-transport-renders-from-core-types-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:45:58Z"
+      },
+      {
+        "prd": "00198-verify-zone-default-null-write-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:45:58Z"
+      },
+      {
+        "prd": "00199-prune-dead-abstractions-and-hygiene-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:45:58Z"
+      },
+      {
+        "prd": "00205-index-eviction-by-indexed-identity-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:45:58Z"
+      },
+      {
+        "prd": "00247-migrate-chrono-to-jiff-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:45:58Z"
+      },
+      {
+        "prd": "00248-rebuild-lock-waiter-reindexes-incrementally-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:45:58Z"
+      },
+      {
+        "prd": "00187-idempotent-upsert-return-existing-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:46:21Z"
+      },
+      {
+        "prd": "00188-ephemeral-serve-test-mode-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:46:21Z"
+      },
+      {
+        "prd": "00189-rust-typedef-codegen-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:46:21Z"
+      },
+      {
+        "prd": "00190-close-read-freshness-hole-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:46:21Z"
+      },
+      {
+        "prd": "00191-ffi-git-sync-mobile-replica-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:46:21Z"
+      },
+      {
+        "prd": "00192-nosql-http-full-crud-parity-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:46:21Z"
+      },
+      {
+        "prd": "00193-pgwire-ffi-conformance-legs-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:46:21Z"
+      },
+      {
+        "prd": "00194-ffi-bindings-ci-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:46:21Z"
+      },
+      {
+        "prd": "00195-guard-batch-rmw-lost-updates-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:46:21Z"
+      },
+      {
+        "prd": "00196-route-sql-dml-through-write-pipeline-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:46:21Z"
+      },
+      {
+        "prd": "00197-derive-transport-renders-from-core-types-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:46:21Z"
+      },
+      {
+        "prd": "00198-verify-zone-default-null-write-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:46:21Z"
+      },
+      {
+        "prd": "00199-prune-dead-abstractions-and-hygiene-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:46:21Z"
+      },
+      {
+        "prd": "00205-index-eviction-by-indexed-identity-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:46:21Z"
+      },
+      {
+        "prd": "00247-migrate-chrono-to-jiff-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:46:21Z"
+      },
+      {
+        "prd": "00248-rebuild-lock-waiter-reindexes-incrementally-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T05:46:21Z"
+      },
+      {
+        "prd": "00187-idempotent-upsert-return-existing-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:24Z"
+      },
+      {
+        "prd": "00188-ephemeral-serve-test-mode-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:24Z"
+      },
+      {
+        "prd": "00189-rust-typedef-codegen-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:24Z"
+      },
+      {
+        "prd": "00190-close-read-freshness-hole-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:24Z"
+      },
+      {
+        "prd": "00191-ffi-git-sync-mobile-replica-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:24Z"
+      },
+      {
+        "prd": "00192-nosql-http-full-crud-parity-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:24Z"
+      },
+      {
+        "prd": "00193-pgwire-ffi-conformance-legs-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:24Z"
+      },
+      {
+        "prd": "00194-ffi-bindings-ci-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:24Z"
+      },
+      {
+        "prd": "00195-guard-batch-rmw-lost-updates-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:24Z"
+      },
+      {
+        "prd": "00196-route-sql-dml-through-write-pipeline-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:24Z"
+      },
+      {
+        "prd": "00197-derive-transport-renders-from-core-types-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:24Z"
+      },
+      {
+        "prd": "00198-verify-zone-default-null-write-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:24Z"
+      },
+      {
+        "prd": "00199-prune-dead-abstractions-and-hygiene-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:24Z"
+      },
+      {
+        "prd": "00205-index-eviction-by-indexed-identity-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:24Z"
+      },
+      {
+        "prd": "00247-migrate-chrono-to-jiff-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:24Z"
+      },
+      {
+        "prd": "00248-rebuild-lock-waiter-reindexes-incrementally-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:24Z"
+      },
+      {
+        "prd": "00187-idempotent-upsert-return-existing-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:52Z"
+      },
+      {
+        "prd": "00188-ephemeral-serve-test-mode-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:52Z"
+      },
+      {
+        "prd": "00189-rust-typedef-codegen-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:52Z"
+      },
+      {
+        "prd": "00190-close-read-freshness-hole-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:52Z"
+      },
+      {
+        "prd": "00191-ffi-git-sync-mobile-replica-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:52Z"
+      },
+      {
+        "prd": "00192-nosql-http-full-crud-parity-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:52Z"
+      },
+      {
+        "prd": "00193-pgwire-ffi-conformance-legs-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:52Z"
+      },
+      {
+        "prd": "00194-ffi-bindings-ci-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:52Z"
+      },
+      {
+        "prd": "00195-guard-batch-rmw-lost-updates-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:52Z"
+      },
+      {
+        "prd": "00196-route-sql-dml-through-write-pipeline-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:52Z"
+      },
+      {
+        "prd": "00197-derive-transport-renders-from-core-types-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:52Z"
+      },
+      {
+        "prd": "00198-verify-zone-default-null-write-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:52Z"
+      },
+      {
+        "prd": "00199-prune-dead-abstractions-and-hygiene-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:52Z"
+      },
+      {
+        "prd": "00205-index-eviction-by-indexed-identity-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:52Z"
+      },
+      {
+        "prd": "00247-migrate-chrono-to-jiff-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:52Z"
+      },
+      {
+        "prd": "00248-rebuild-lock-waiter-reindexes-incrementally-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:31:52Z"
+      },
+      {
+        "prd": "00187-idempotent-upsert-return-existing-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:07Z"
+      },
+      {
+        "prd": "00188-ephemeral-serve-test-mode-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:07Z"
+      },
+      {
+        "prd": "00189-rust-typedef-codegen-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:07Z"
+      },
+      {
+        "prd": "00190-close-read-freshness-hole-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:07Z"
+      },
+      {
+        "prd": "00191-ffi-git-sync-mobile-replica-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:07Z"
+      },
+      {
+        "prd": "00192-nosql-http-full-crud-parity-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:07Z"
+      },
+      {
+        "prd": "00193-pgwire-ffi-conformance-legs-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:07Z"
+      },
+      {
+        "prd": "00194-ffi-bindings-ci-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:07Z"
+      },
+      {
+        "prd": "00195-guard-batch-rmw-lost-updates-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:07Z"
+      },
+      {
+        "prd": "00196-route-sql-dml-through-write-pipeline-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:07Z"
+      },
+      {
+        "prd": "00197-derive-transport-renders-from-core-types-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:07Z"
+      },
+      {
+        "prd": "00198-verify-zone-default-null-write-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:07Z"
+      },
+      {
+        "prd": "00199-prune-dead-abstractions-and-hygiene-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:07Z"
+      },
+      {
+        "prd": "00205-index-eviction-by-indexed-identity-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:07Z"
+      },
+      {
+        "prd": "00247-migrate-chrono-to-jiff-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:07Z"
+      },
+      {
+        "prd": "00248-rebuild-lock-waiter-reindexes-incrementally-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:07Z"
+      },
+      {
+        "prd": "00253-ffi-field-value-json-form-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:07Z"
+      },
+      {
+        "prd": "00254-anchor-frontmatter-opening-delimiter-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:07Z"
+      },
+      {
+        "prd": "00255-stop-git-auto-maintenance-in-bundle-import-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:07Z"
+      },
+      {
+        "prd": "00187-idempotent-upsert-return-existing-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:15Z"
+      },
+      {
+        "prd": "00188-ephemeral-serve-test-mode-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:15Z"
+      },
+      {
+        "prd": "00189-rust-typedef-codegen-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:15Z"
+      },
+      {
+        "prd": "00190-close-read-freshness-hole-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:15Z"
+      },
+      {
+        "prd": "00191-ffi-git-sync-mobile-replica-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:15Z"
+      },
+      {
+        "prd": "00192-nosql-http-full-crud-parity-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:15Z"
+      },
+      {
+        "prd": "00193-pgwire-ffi-conformance-legs-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:15Z"
+      },
+      {
+        "prd": "00194-ffi-bindings-ci-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:15Z"
+      },
+      {
+        "prd": "00195-guard-batch-rmw-lost-updates-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:15Z"
+      },
+      {
+        "prd": "00196-route-sql-dml-through-write-pipeline-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:15Z"
+      },
+      {
+        "prd": "00197-derive-transport-renders-from-core-types-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:15Z"
+      },
+      {
+        "prd": "00198-verify-zone-default-null-write-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:15Z"
+      },
+      {
+        "prd": "00199-prune-dead-abstractions-and-hygiene-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:15Z"
+      },
+      {
+        "prd": "00205-index-eviction-by-indexed-identity-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:15Z"
+      },
+      {
+        "prd": "00247-migrate-chrono-to-jiff-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:15Z"
+      },
+      {
+        "prd": "00248-rebuild-lock-waiter-reindexes-incrementally-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:15Z"
+      },
+      {
+        "prd": "00253-ffi-field-value-json-form-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:15Z"
+      },
+      {
+        "prd": "00254-anchor-frontmatter-opening-delimiter-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:15Z"
+      },
+      {
+        "prd": "00255-stop-git-auto-maintenance-in-bundle-import-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T08:44:15Z"
+      }
+    ]
+  },
+  "qwen_gate_failures_consecutive": 0,
+  "qwen_breaker": {
+    "tripped": false,
+    "after_task": null,
+    "failed_tasks": [],
+    "batch_id": "202607161128"
+  },
+  "schema_version": 1,
+  "codex_probe": {
+    "batch_id": "202607161128",
+    "verdict": "unhealthy",
+    "backend": "codex",
+    "detail": "sandbox_apply: Operation not permitted",
+    "hook_doctor": "stale",
+    "checked_at": "2026-12-25T03:55:00Z"
+  },
+  "session_model": "sonnet",
+  "lane": "full",
+  "lane_reason": "security_path",
+  "lane_effective": "full",
+  "applied_review_batches": [
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00172-collapse-actor-plumbing-v1-review-1.md::tail-sweep",
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00173-unify-server-error-mapping-paths-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00173-unify-server-error-mapping-paths-v1-review-2.md::tail-sweep",
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00174-decouple-maintenance-from-write-actor-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00176-route-search-through-contract-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00176-route-search-through-contract-v1-review-2.md::tail-sweep",
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00177-ffi-crud-through-contract-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00178-structured-fields-input-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00183-split-oversized-modules-round-2-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00184-schema-apply-v2-index-evolution-ffi-zone-parity-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00186-offline-sdl-export-and-capability-handshake-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00186-offline-sdl-export-and-capability-handshake-v1-review-2.md::decision-gate",
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00250-schema-apply-string-default-round-trips-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00250-schema-apply-string-default-round-trips-v1-review-2.md::decision-gate",
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00250-schema-apply-string-default-round-trips-v1-review-2.md::tail-sweep",
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00251-schema-apply-title-template-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00251-schema-apply-title-template-v1-review-2.md::decision-gate",
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00251-schema-apply-title-template-v1-review-2.md::tail-sweep"
+  ],
+  "catchup_probe": {
+    "batch_id": "202607161128",
+    "gh": "ok",
+    "engram": "ok",
+    "checked_at": "2026-10-19T07:30:23Z"
+  }
+}
