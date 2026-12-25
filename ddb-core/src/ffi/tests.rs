@@ -638,13 +638,13 @@ types:
 ";
 
 /// Identical to `APPLY_GADGET_ONE_COLUMN` (same serial/TEXT/body column) but adds a
-/// top-level `title_template` on the `gadget` type. A title_template change on an
+/// top-level `stale_after_days` on the `gadget` type. A stale_after_days change on an
 /// existing type has no DDL path, so the core verb surfaces it as an unsupported
 /// change (zero ops) reported in both `report.unsupported` and `report.warnings`.
-const APPLY_GADGET_WITH_TITLE_TEMPLATE: &str = "\
+const APPLY_GADGET_WITH_STALE_AFTER_DAYS: &str = "\
 types:
   - name: gadget
-    title_template: \"{serial}\"
+    stale_after_days: 30
     columns:
       - name: serial
         data_type: TEXT
@@ -981,7 +981,7 @@ fn apply_schema_allow_destructive_permits_drop() {
     );
 }
 
-/// An unsupported change (a `title_template` edit on an existing type, which has no
+/// An unsupported change (a `stale_after_days` edit on an existing type, which has no
 /// DDL path) must surface in BOTH `report.unsupported: Vec<String>` and
 /// `report.warnings: Vec<SchemaWarningRecord>` (warning code
 /// `SCHEMA_UNSUPPORTED_CHANGE`). A cheat that blanks `warnings`/`unsupported` after
@@ -992,15 +992,15 @@ fn apply_schema_surfaces_unsupported_change_as_warning() {
     let (_tmp, driver) = fresh_driver();
     driver.reindex().unwrap();
 
-    // Establish a live `gadget` type with no title_template.
+    // Establish a live `gadget` type with no stale_after_days.
     driver
         .apply_schema(APPLY_GADGET_ONE_COLUMN.into(), false, false)
         .expect("initial gadget apply should succeed");
 
-    // Dry-run a doc that only adds a title_template: an unsupported change. dry_run
+    // Dry-run a doc that only adds a stale_after_days: an unsupported change. dry_run
     // keeps this read-only so the assertions describe the plan, not a mutation.
     let report = driver
-        .apply_schema(APPLY_GADGET_WITH_TITLE_TEMPLATE.into(), true, false)
+        .apply_schema(APPLY_GADGET_WITH_STALE_AFTER_DAYS.into(), true, false)
         .expect("dry-run apply with unsupported change should succeed");
 
     assert!(
@@ -1012,8 +1012,8 @@ fn apply_schema_surfaces_unsupported_change_as_warning() {
         report
             .unsupported
             .iter()
-            .any(|entry| entry.contains("title_template")),
-        "an unsupported entry must mention title_template, got {:?}",
+            .any(|entry| entry.contains("stale_after_days")),
+        "an unsupported entry must mention stale_after_days, got {:?}",
         report.unsupported
     );
 
@@ -1036,8 +1036,8 @@ fn apply_schema_surfaces_unsupported_change_as_warning() {
     assert!(
         report.warnings.iter().any(|w| w.code
             == crate::app_contract::SCHEMA_UNSUPPORTED_CHANGE
-            && w.message.to_lowercase().contains("title_template")),
-        "the SCHEMA_UNSUPPORTED_CHANGE warning must carry a non-empty message mentioning title_template, got {:?}",
+            && w.message.to_lowercase().contains("stale_after_days")),
+        "the SCHEMA_UNSUPPORTED_CHANGE warning must carry a non-empty message mentioning stale_after_days, got {:?}",
         report.warnings
     );
 }

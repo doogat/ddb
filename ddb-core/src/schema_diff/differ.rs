@@ -876,29 +876,120 @@ mod tests {
         assert_eq!(warnings, vec![default_warning("seq")]);
     }
 
-    // ---- 11: non-alterable type attribute ----
+    // ---- 11: title_template changes ----
+
+    /// Table with TEXT columns `cols` and the given `title_template`.
+    fn ttbl(name: &str, cols: &[&str], template: Option<&str>) -> TableSchema {
+        let mut t = tbl(name, cols.iter().map(|c| col(c, "TEXT")).collect());
+        t.title_template = template.map(Into::into);
+        t
+    }
+
+    fn set_tt(table: &str, template: &str) -> PlanOp {
+        PlanOp::SetTitleTemplate {
+            table: table.into(),
+            template: template.into(),
+        }
+    }
+
+    fn drop_tt(table: &str) -> PlanOp {
+        PlanOp::DropTitleTemplate {
+            table: table.into(),
+        }
+    }
 
     #[test]
-    fn changed_title_template_records_unsupported_and_emits_no_op() {
-        let mut desired = tbl("a", vec![]);
-        desired.title_template = Some("{{name}}".into());
-        let live = tbl("a", vec![]); // title_template None
+    fn added_title_template_emits_set_title_template() {
+        for (table, template) in [("contact", "{name}"), ("task", "{name}: it's {state}")] {
+            let desired = ttbl(table, &["name", "state"], Some(template));
+            let live = ttbl(table, &["name", "state"], None);
+            let plan = diff(&doc(vec![desired]), &[Some(live)]);
+
+            assert_eq!(plan.ops, vec![set_tt(table, template)]);
+            assert!(plan.unsupported.is_empty(), "{:?}", plan.unsupported);
+        }
+    }
+
+    #[test]
+    fn changed_title_template_emits_set_title_template() {
+        // The second pair differs only by a suffix: a prefix match is a change.
+        for (old, new) in [("{name}", "{state}"), ("{name}", "{name}!")] {
+            let desired = ttbl("contact", &["name", "state"], Some(new));
+            let live = ttbl("contact", &["name", "state"], Some(old));
+            let plan = diff(&doc(vec![desired]), &[Some(live)]);
+
+            assert_eq!(plan.ops, vec![set_tt("contact", new)], "{old} -> {new}");
+            assert!(plan.unsupported.is_empty(), "{:?}", plan.unsupported);
+        }
+    }
+
+    #[test]
+    fn removed_title_template_emits_drop_title_template() {
+        for (table, template) in [("contact", "{name}"), ("task", "{name.title}")] {
+            let desired = ttbl(table, &["name"], None);
+            let live = ttbl(table, &["name"], Some(template));
+            let plan = diff(&doc(vec![desired]), &[Some(live)]);
+
+            assert_eq!(plan.ops, vec![drop_tt(table)]);
+            assert!(plan.unsupported.is_empty(), "{:?}", plan.unsupported);
+        }
+    }
+
+    #[test]
+    fn unchanged_title_template_emits_no_op() {
+        // `{name.title}` also proves a dotted placeholder alone, with no
+        // rename, triggers nothing.
+        for template in ["{name}", "{name.title}"] {
+            let same = ttbl("contact", &["name"], Some(template));
+            let plan = diff(&doc(vec![same.clone()]), &[Some(same)]);
+
+            assert!(plan.is_empty(), "{:?}", plan.ops);
+            assert!(plan.unsupported.is_empty(), "{:?}", plan.unsupported);
+        }
+    }
+
+    #[test]
+    fn title_template_change_keeps_the_stale_after_days_warning() {
+        let mut desired = ttbl("contact", &["name"], Some("{name}"));
+        desired.stale_after_days = Some(30);
+        let live = ttbl("contact", &["name"], None);
         let plan = diff(&doc(vec![desired]), &[Some(live)]);
 
+        assert_eq!(plan.ops, vec![set_tt("contact", "{name}")]);
+        assert_eq!(plan.unsupported.len(), 1, "{:?}", plan.unsupported);
         assert!(
-            plan.ops.is_empty(),
-            "no op exists for a title_template change"
+            plan.unsupported[0].contains("stale_after_days"),
+            "{:?}",
+            plan.unsupported
         );
+    }
+
+    #[test]
+    fn created_type_with_title_template_emits_set_after_create() {
+        let plain = ttbl("task", &["name"], Some("{name}"));
+        let plan = diff(&doc(vec![plain.clone()]), &[None]);
         assert_eq!(
-            plan.unsupported.len(),
-            1,
-            "exactly one warning for one unsupported change"
+            plan.ops,
+            vec![PlanOp::CreateType(plain), set_tt("task", "{name}")]
         );
-        assert!(
-            plan.unsupported[0].contains("title_template"),
-            "warning must name the unsupported attribute: {}",
-            plan.unsupported[0]
+        assert!(plan.unsupported.is_empty(), "{:?}", plan.unsupported);
+
+        let mut keyed = ttbl("contact", &["email"], Some("<{email}>"));
+        keyed.search_key = Some("email".into());
+        let plan = diff(&doc(vec![keyed.clone()]), &[None]);
+        assert_eq!(
+            plan.ops,
+            vec![
+                PlanOp::CreateType(keyed),
+                PlanOp::SetSearchKey {
+                    table: "contact".into(),
+                    column: Some("email".into()),
+                },
+                set_tt("contact", "<{email}>"),
+            ],
+            "SetSearchKey sits between CreateType and SetTitleTemplate"
         );
+        assert!(plan.unsupported.is_empty(), "{:?}", plan.unsupported);
     }
 
     // ---- 12: origin is not diffed ----
@@ -1433,14 +1524,13 @@ mod tests {
             "{:?}",
             plan.ops
         );
-        assert_eq!(plan.ops.len(), 2, "{:?}", plan.ops);
-        assert_eq!(plan.unsupported.len(), 1, "{:?}", plan.unsupported);
         assert!(
-            plan.unsupported[0].contains("title_template"),
+            plan.ops.contains(&set_tt("membership", "{{person}}")),
             "{:?}",
-            plan.unsupported
+            plan.ops
         );
-        assert!(!mentions_unique_together(&plan.unsupported));
+        assert_eq!(plan.ops.len(), 3, "{:?}", plan.ops);
+        assert!(plan.unsupported.is_empty(), "{:?}", plan.unsupported);
     }
 
     #[test]
@@ -1677,5 +1767,205 @@ mod tests {
             drop_uc("t", &["a", "b", "c"]).describe(),
             "drop unique constraint (a, b, c) on t"
         );
+    }
+
+    // ---- 18: title_template op ordering and rename interplay ----
+
+    fn rename_op(table: &str, from: &str, to: &str) -> PlanOp {
+        PlanOp::RenameColumn {
+            table: table.into(),
+            from: from.into(),
+            to: to.into(),
+        }
+    }
+
+    fn drop_col(table: &str, column: &str) -> PlanOp {
+        PlanOp::DropColumn {
+            table: table.into(),
+            column: column.into(),
+        }
+    }
+
+    #[test]
+    fn set_title_templates_sort_between_other_ops_and_drops_across_types() {
+        let add = |table: &str| PlanOp::AddColumn {
+            table: table.into(),
+            column: col("added", "TEXT"),
+        };
+        // Declared b-before-a: each group keeps declared order, not name order.
+        let desired_b = ttbl("b", &["kept", "added"], Some("{added}"));
+        let live_b = ttbl("b", &["kept", "gone"], Some("{gone}"));
+        let desired_a = ttbl("a", &["kept", "added"], Some("{kept}"));
+        let live_a = ttbl("a", &["kept", "gone"], None);
+        let plan = diff(
+            &doc(vec![desired_b, desired_a]),
+            &[Some(live_b), Some(live_a)],
+        );
+
+        assert_eq!(
+            plan.ops,
+            vec![
+                add("b"),
+                add("a"),
+                set_tt("b", "{added}"),
+                set_tt("a", "{kept}"),
+                drop_col("b", "gone"),
+                drop_col("a", "gone"),
+            ]
+        );
+        assert!(plan.unsupported.is_empty(), "{:?}", plan.unsupported);
+    }
+
+    #[test]
+    fn drop_title_template_sorts_before_an_earlier_types_set() {
+        let plan = diff(
+            &doc(vec![
+                ttbl("a", &["name"], Some("{name}")),
+                ttbl("b", &["name"], None),
+            ]),
+            &[
+                Some(ttbl("a", &["name"], None)),
+                Some(ttbl("b", &["name"], Some("{name}"))),
+            ],
+        );
+
+        assert_eq!(plan.ops, vec![drop_tt("b"), set_tt("a", "{name}")]);
+    }
+
+    #[test]
+    fn rename_of_dereferenced_column_drops_template_first_and_sets_it_last() {
+        let plan = diff(
+            &doc_with_renames(
+                vec![ttbl("task", &["ref"], Some("{ref.title}"))],
+                vec![rename("task", "link", "ref")],
+            ),
+            &[Some(ttbl("task", &["link", "gone"], Some("{link.title}")))],
+        );
+
+        assert_eq!(
+            plan.ops,
+            vec![
+                drop_tt("task"),
+                rename_op("task", "link", "ref"),
+                set_tt("task", "{ref.title}"),
+                drop_col("task", "gone"),
+            ]
+        );
+        assert!(plan.unsupported.is_empty(), "{:?}", plan.unsupported);
+    }
+
+    #[test]
+    fn rename_of_dereferenced_column_sets_even_an_identical_template() {
+        let template = "{link.title}";
+        let plan = diff(
+            &doc_with_renames(
+                vec![ttbl("task", &["ref"], Some(template))],
+                vec![rename("task", "link", "ref")],
+            ),
+            &[Some(ttbl("task", &["link"], Some(template)))],
+        );
+
+        assert_eq!(
+            plan.ops,
+            vec![
+                drop_tt("task"),
+                rename_op("task", "link", "ref"),
+                set_tt("task", template),
+            ]
+        );
+    }
+
+    #[test]
+    fn rename_of_dereferenced_column_with_template_removed_drops_it_once() {
+        let plan = diff(
+            &doc_with_renames(
+                vec![ttbl("task", &["ref"], None)],
+                vec![rename("task", "link", "ref")],
+            ),
+            &[Some(ttbl("task", &["link"], Some("{link.title}")))],
+        );
+
+        assert_eq!(
+            plan.ops,
+            vec![drop_tt("task"), rename_op("task", "link", "ref")]
+        );
+    }
+
+    #[test]
+    fn dereference_by_only_the_second_rename_drops_template_before_both() {
+        let plan = diff(
+            &doc_with_renames(
+                vec![ttbl("task", &["label", "ref"], Some("{ref.title}"))],
+                vec![
+                    rename("task", "name", "label"),
+                    rename("task", "link", "ref"),
+                ],
+            ),
+            &[Some(ttbl(
+                "task",
+                &["name", "link"],
+                Some("{name} {link.title}"),
+            ))],
+        );
+
+        assert_eq!(
+            plan.ops,
+            vec![
+                drop_tt("task"),
+                rename_op("task", "name", "label"),
+                rename_op("task", "link", "ref"),
+                set_tt("task", "{ref.title}"),
+            ]
+        );
+    }
+
+    #[test]
+    fn rename_without_live_dereference_of_from_emits_no_drop_title_template() {
+        // Bare placeholder, longer and suffix-sharing column names, and dotted
+        // text outside a placeholder are all near misses of `{link.`.
+        for old in ["{link}", "{linked.title}", "{uplink.title}", "link.title"] {
+            // Only the DESIRED template dereferences; the live one decides.
+            let plan = diff(
+                &doc_with_renames(
+                    vec![ttbl("task", &["ref"], Some("{ref.title}{link.title}"))],
+                    vec![rename("task", "link", "ref")],
+                ),
+                &[Some(ttbl("task", &["link"], Some(old)))],
+            );
+
+            assert_eq!(
+                plan.ops,
+                vec![
+                    rename_op("task", "link", "ref"),
+                    set_tt("task", "{ref.title}{link.title}"),
+                ],
+                "live template {old}"
+            );
+        }
+    }
+
+    #[test]
+    fn invalid_or_foreign_rename_emits_no_drop_title_template() {
+        // `ref` already exists in live, so the directive is invalid.
+        let plan = diff(
+            &doc_with_renames(
+                vec![ttbl("task", &["link", "ref"], Some("{ref.title}"))],
+                vec![rename("task", "link", "ref")],
+            ),
+            &[Some(ttbl("task", &["link", "ref"], Some("{link.title}")))],
+        );
+        assert_eq!(plan.ops, vec![set_tt("task", "{ref.title}")]);
+        assert_eq!(plan.unsupported.len(), 1, "{:?}", plan.unsupported);
+
+        // A valid rename on `note` must not touch the template of `task`.
+        let task = ttbl("task", &["link"], Some("{link.title}"));
+        let plan = diff(
+            &doc_with_renames(
+                vec![task.clone(), ttbl("note", &["ref"], None)],
+                vec![rename("note", "link", "ref")],
+            ),
+            &[Some(task), Some(ttbl("note", &["link"], None))],
+        );
+        assert_eq!(plan.ops, vec![rename_op("note", "link", "ref")]);
     }
 }

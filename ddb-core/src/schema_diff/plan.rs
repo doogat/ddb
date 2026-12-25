@@ -921,6 +921,102 @@ mod tests {
         assert_eq!(op.kind(), "drop_column");
     }
 
+    fn set_title_template(table: &str, template: &str) -> PlanOp {
+        PlanOp::SetTitleTemplate {
+            table: table.into(),
+            template: template.into(),
+        }
+    }
+
+    fn drop_title_template(table: &str) -> PlanOp {
+        PlanOp::DropTitleTemplate {
+            table: table.into(),
+        }
+    }
+
+    #[test]
+    fn set_title_template_render_doubles_embedded_quotes() {
+        // Double quotes and backslashes stay as they are: only ' is escaped.
+        for (template, literal) in [
+            ("{name}", "'{name}'"),
+            ("it's {who}'s", "'it''s {who}''s'"),
+            ("'{a}'", "'''{a}'''"),
+            ("''", "''''''"),
+            (r#"\"{a}""#, r#"'\"{a}"'"#),
+        ] {
+            assert_eq!(
+                set_title_template("contact", template).render_sql(),
+                format!(r#"ALTER TABLE "contact" SET TITLE TEMPLATE {literal}"#)
+            );
+        }
+        assert_eq!(
+            set_title_template("meeting-minutes", "{day}").render_sql(),
+            r#"ALTER TABLE "meeting-minutes" SET TITLE TEMPLATE '{day}'"#
+        );
+    }
+
+    #[test]
+    fn drop_title_template_render_quotes_the_table() {
+        assert_eq!(
+            drop_title_template("contact").render_sql(),
+            r#"ALTER TABLE "contact" DROP TITLE TEMPLATE"#
+        );
+        assert_eq!(
+            drop_title_template("meeting-minutes").render_sql(),
+            r#"ALTER TABLE "meeting-minutes" DROP TITLE TEMPLATE"#
+        );
+    }
+
+    #[test]
+    fn title_template_ops_report_exact_kind_table_detail_and_non_destructive() {
+        let plan = SchemaPlan {
+            ops: vec![
+                set_title_template("contact", "{name}"),
+                set_title_template("task", "it's {state}"),
+                drop_title_template("contact"),
+                drop_title_template("task"),
+            ],
+            unsupported: vec![],
+        };
+        assert!(!plan.has_destructive());
+
+        let expected = [
+            (
+                "set_title_template",
+                "contact",
+                "set title template of contact",
+            ),
+            ("set_title_template", "task", "set title template of task"),
+            (
+                "drop_title_template",
+                "contact",
+                "drop title template of contact",
+            ),
+            ("drop_title_template", "task", "drop title template of task"),
+        ];
+        let report = SchemaApplyReport::from_plan(&plan, true, false);
+        assert_eq!(report.ops.len(), expected.len());
+        for ((op, r), (kind, table, detail)) in plan.ops.iter().zip(&report.ops).zip(expected) {
+            assert_eq!(op.kind(), kind);
+            assert_eq!(op.describe(), detail);
+            assert!(!op.is_destructive(), "{op:?}");
+            assert_eq!(r.kind, kind);
+            assert_eq!(r.table, table);
+            assert_eq!(r.detail, detail);
+            assert!(!r.destructive, "{op:?}");
+        }
+    }
+
+    #[test]
+    fn render_create_type_does_not_emit_title_template() {
+        let mut s = schema("contact", vec![simple_col("email", "TEXT")], false, None);
+        s.title_template = Some("{email}".into());
+        assert_eq!(
+            PlanOp::CreateType(s).render_sql(),
+            r#"CREATE TABLE "contact" ("email" TEXT)"#
+        );
+    }
+
     #[test]
     fn render_hyphenated_identifiers_are_quoted_in_create_and_add() {
         // The bug this contract fixes: hyphenated names pass SchemaDoc
