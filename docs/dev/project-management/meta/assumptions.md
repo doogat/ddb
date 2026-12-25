@@ -49,3 +49,10 @@
 - Tess, open: fixed types outside the nine (for example `TagInfo`, `SyncResult`) can still be replaced by a typedef that generates the same name. Contract 3 reserves only the nine.
 - Orchestrator: added a second CHANGELOG line, for duplicate table names, beyond the one line the contract named.
 - Reviewer findings noted, not fixed: Pat (LOW) the `capabilities` typedef case in `tests/graphql_capabilities.rs` repeats a unit test (the rework design asks for it there); a redundant `Members` annotation in `type_name_collisions.rs`.
+
+## Task 9 - Report health capabilities as an object (rework cycle 1)
+
+- Tess: `content-type` is exactly `application/json`, with no `charset` suffix.
+- Tess: the test host's monotonic clock goes back at least 100 s (the uptime test subtracts 100 s from `Instant::now()`).
+- Not tested in this task: the 503 body. Task 13 owns it, with the degraded status and `index_reachable: false`.
+- Reviewer findings noted, not fixed: Pat (LOW) `expected_capabilities()` in `tests/e2e/health_capabilities.rs` repeats `EXPECTED_FLAGS`; the name `seconds` for a range in the uptime test.
