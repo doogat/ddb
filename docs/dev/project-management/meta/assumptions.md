@@ -9,3 +9,8 @@
 
 - Ivan: the YAML declares `name` as TEXT in zone body and `n` as INTEGER in zone frontmatter, following the other scenarios.
 - Ivan: `no changes` is expected on stdout.
+
+## Task 4 - Report a desired default the engine cannot store (rework)
+
+- Tess: `CURRENT_TIMESTAMPS` and `NOT_CURRENT_TIMESTAMP` are typos that must warn.
+- Ivan: the `CURRENT_TIMESTAMP` exception applies only to a column with no stored default.
