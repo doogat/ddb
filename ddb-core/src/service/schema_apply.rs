@@ -1882,4 +1882,109 @@ types:
             assert_stored_once(md, new, old, row);
         }
     }
+
+    /// `WIDGET_ONE_COLUMN` plus a title template holding a single quote.
+    const WIDGET_QUOTED_TITLE_TEMPLATE: &str = "\
+types:
+  - name: widget
+    title_template: \"{label}'s widget\"
+    columns:
+      - name: label
+        data_type: VARCHAR(255)
+        zone: frontmatter
+        required: true
+";
+
+    fn op_kinds(report: &crate::schema_diff::plan::SchemaApplyReport) -> Vec<&str> {
+        report.ops.iter().map(|op| &*op.kind).collect()
+    }
+
+    #[test]
+    fn apply_converges_for_title_template() {
+        let (_tmp, mut svc) = fresh_svc();
+        let with = cmd(WIDGET_QUOTED_TITLE_TEMPLATE, false, false);
+        let first = svc.apply_schema(with).unwrap();
+        assert_eq!(
+            op_kinds(&first.value),
+            ["create_type", "set_title_template"]
+        );
+        let schema = svc.describe_type("widget").unwrap().unwrap();
+        assert_eq!(schema.title_template.as_deref(), Some("{label}'s widget"));
+
+        let second = svc
+            .apply_schema(cmd(WIDGET_QUOTED_TITLE_TEMPLATE, false, false))
+            .unwrap();
+        assert!(second.value.ops.is_empty(), "{:?}", second.value.ops);
+        assert!(second.warnings.is_empty(), "{:?}", second.warnings);
+
+        let third = svc
+            .apply_schema(cmd(WIDGET_ONE_COLUMN, false, true))
+            .unwrap();
+        assert_eq!(op_kinds(&third.value), ["drop_title_template"]);
+
+        let fourth = svc
+            .apply_schema(cmd(WIDGET_ONE_COLUMN, false, true))
+            .unwrap();
+        assert!(fourth.value.ops.is_empty(), "{:?}", fourth.value.ops);
+    }
+
+    /// Type `task` with a REFERENCES column `link` and a template that
+    /// dereferences it.
+    const TASK_TEMPLATE_OVER_LINK: &str = "\
+types:
+  - name: person
+    columns:
+      - name: nickname
+        data_type: TEXT
+        zone: frontmatter
+  - name: task
+    title_template: \"{link.title}\"
+    columns:
+      - name: link
+        data_type: TEXT
+        zone: reference
+        references: person
+";
+
+    /// Renames `task.link` -> `ref` and moves the template along with it.
+    const TASK_TEMPLATE_OVER_REF: &str = "\
+types:
+  - name: person
+    columns:
+      - name: nickname
+        data_type: TEXT
+        zone: frontmatter
+  - name: task
+    title_template: \"{ref.title}\"
+    columns:
+      - name: ref
+        data_type: TEXT
+        zone: reference
+        references: person
+        rename_from: link
+";
+
+    #[test]
+    fn apply_renames_a_column_the_live_title_template_dereferences() {
+        let (_tmp, mut svc) = fresh_svc();
+        svc.apply_schema(cmd(TASK_TEMPLATE_OVER_LINK, false, false))
+            .unwrap();
+        svc.execute_sql("INSERT INTO person (nickname) VALUES ('ada')")
+            .unwrap();
+        let person = select_rows(&mut svc, "SELECT id FROM person")[0][0].clone();
+        svc.execute_sql(&format!("INSERT INTO task (link) VALUES ('{person}')"))
+            .unwrap();
+        let before = select_rows(&mut svc, "SELECT link FROM task");
+
+        let report = svc
+            .apply_schema(cmd(TASK_TEMPLATE_OVER_REF, false, true))
+            .expect("renaming a dereferenced column must apply");
+        assert!(report.value.applied);
+        assert_eq!(select_rows(&mut svc, "SELECT \"ref\" FROM task"), before);
+
+        let again = svc
+            .apply_schema(cmd(TASK_TEMPLATE_OVER_REF, false, true))
+            .unwrap();
+        assert!(again.value.ops.is_empty(), "{:?}", again.value.ops);
+    }
 }
