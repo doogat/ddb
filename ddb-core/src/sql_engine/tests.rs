@@ -3054,6 +3054,49 @@ fn alter_table_title_template_persists() {
 }
 
 #[test]
+fn set_title_template_accepts_a_doubled_quote() {
+    let (_dir, repo, index) = setup();
+    let mut engine = SqlEngine::new(&index, &repo);
+    engine
+        .execute("CREATE TABLE t (name VARCHAR(100))")
+        .unwrap();
+
+    // (SQL literal body, stored template)
+    let cases = [
+        ("it''s {name}", "it's {name}"),
+        ("''{name}'' and ''{name}''", "'{name}' and '{name}'"),
+        ("a''''b", "a''b"),
+        ("''", "'"),
+    ];
+    for (literal, stored) in cases {
+        engine
+            .execute(&format!("ALTER TABLE t SET TITLE TEMPLATE '{literal}'"))
+            .unwrap();
+        let schema = engine.load_schema("t").unwrap();
+        assert_eq!(schema.title_template.as_deref(), Some(stored));
+    }
+}
+
+#[test]
+fn set_title_template_rejects_an_unpaired_quote_or_empty_literal() {
+    let (_dir, repo, index) = setup();
+    let mut engine = SqlEngine::new(&index, &repo);
+    engine
+        .execute("CREATE TABLE t (name VARCHAR(100))")
+        .unwrap();
+    engine
+        .execute("ALTER TABLE t SET TITLE TEMPLATE 'kept {name}'")
+        .unwrap();
+
+    for literal in ["'it's {name}'", "'it'''s {name}'", "'{name}''", "''"] {
+        let sql = format!("ALTER TABLE t SET TITLE TEMPLATE {literal}");
+        assert!(engine.execute(&sql).is_err(), "accepted: {sql}");
+        let schema = engine.load_schema("t").unwrap();
+        assert_eq!(schema.title_template.as_deref(), Some("kept {name}"));
+    }
+}
+
+#[test]
 fn alter_table_set_zone_quoted_identifiers() {
     let (_dir, repo, index) = setup();
     let mut engine = SqlEngine::new(&index, &repo);
