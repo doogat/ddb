@@ -84,12 +84,17 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   If 00175 stalls again, 00252 runs without its REST leg and reports that. Then the REST leg stays open for the release decision.
   Free disk space, measured 2026-12-25 10:24: 44 GB. If a test fails with "database or disk is full", clean the dev profile of the five workspace crates.
   After the loop drains, it runs agoge for about 35 minutes and then commits each changed file under `docs/dev/project-management/`. Do not edit files in this checkout until `wrapper.log` shows the agoge line.
+  Checked 2026-12-25 13:08 CET with the code of the installed plugin, read-only: the loop takes 00175, then 00252; 19 PRDs are gated; both get lane full and reuse their design; the plan gate finds no drift.
+  Citation check (`ground_prd.py` of the create-prd skill) on both PRDs: 247 rows, 0 failed. The resume edits had added 7 failed rows; fc8482b repairs them. Both PRDs name the known flaky e2e test under Risks (75c02cf).
+  No `state.json` exists (the batch drained), so the loop starts a new batch. Phase 0 deletes the old `contract-card.md` ("never un-park 00175") at that start.
+  Optional before the start: `kill 88611 91547`. Two `ddb serve` processes of the agoge run of 2026-12-25 still hold ports 38920 and 38930 (measured 13:00 CET).
 13a. [ ] Cut v0.2.8 with dev/bin/release (waiting for 00186, 00175, 00250-00252 and a green nightly)
   Decided by the maintainer on 2026-12-24. Conditions: PRD 00186 is reviewed and done; PRDs 00175, 00250, 00251 and 00252 are done; one nightly is green on the commit to release.
   The release workflow runs the full validation when the commit has no `full-validation/passed` status, so `macos-full` must get a runner (see the step "Check that the nightly is green").
   `dev/bin/release` is the only release path. jink PRD 00033 waits for 00250, 00251 and 00252, so this release unblocks it.
   Known flaky test until PRD 00248 ships: `concurrent_cold_start_creates_bootstrap_the_index_and_lose_no_commit` (Test run 51592298272 on 9b34b3a, 2026-12-24). It can make one validation run red; the next run decides. To run PRD 00248 before the release, delete its `eligibility:` line.
   Measured 2026-12-25 10:25: the same test failed two more Test runs (51755776748 on abc898d, 51757531794 on 81fa0a6; 642 passed, 1 failed). That is 3 of the 9 Test runs since 2026-12-24.
+  Measured 2026-12-25 13:08 CET: the Test run on 9956580 passed, so 3 of the 10 completed Test runs since 2026-12-24 failed on this test.
   State 2026-12-25: 00186, 00250 and 00251 are done. 00175 and 00252 are in backlog.
 - [ ] Split PRD 00206 (waiting for PRD 00180 to ship)
 - [ ] Write the jink SET ZONE note (waiting for PRD 00198 to ship)
@@ -132,6 +137,8 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Annotation: "The job was not acquired by Runner of type hosted even after multiple attempts" and a GitHub notice on macOS arm64 capacity. It is not a ddb defect. On 2026-12-22 the same job waited 10 minutes and then ran.
   Effect: `mark-validated` is skipped, so the nightly stays red and runs again each night. Check: `gh run list --repo doogat/ddb --workflow Nightly --limit 3`, then the jobs of the newest run.
   Measured 2026-12-25 10:22 CET: the newest Nightly is still 51565850129 (2026-12-24, 5b83de5, failure). The run of 2026-12-25 has not started (earlier runs started between 11:13 and 11:43 CET).
+  Measured 2026-12-25 13:08 CET: nightly 51772077281 (9956580) is red for the same cause. `macos-full` got no runner for 15 minutes (same annotation, no step). The four other jobs passed (linux-clippy, linux-core, linux-e2e, windows-full).
+  That is three nights in a row with no macOS runner, and run 1 of the "three more runs" below.
   If the job gets no runner in three more runs, decide on another runner label for `macos-full` in `.github/workflows/full-validation.yml`. Optional, by the user: `gh run rerun <run id> --repo doogat/ddb --failed` (the agent token cannot start runs).
 - [ ] Run PRD 00255 stop-git-auto-maintenance-in-bundle-import
   Saved 2026-12-24 (ba8ed04), scope: repo. The discovery review step was skipped on purpose. The test repair (clone with `--no-local` in the e2e helper and its FFI twin) is 5b142c7.
