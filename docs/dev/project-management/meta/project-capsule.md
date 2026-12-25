@@ -1,6 +1,6 @@
 # Project Capsule: Doogat DB
 
-Generated: 2026-10-20 (00185 build entering; full catchup — GitHub State, Active Work and Related context refreshed). Prior header: 2026-10-20 (00184 build entering). Older architecture and other-PRD entries retain their original verification scope.
+Generated: 2026-12-25 (00186 handing off to review; full catchup). Older architecture and other-PRD entries retain their original verification scope.
 
 **Capsule pruned this session.** Prior version had grown to ~56K tokens via a chained "Prior header follows" history reaching back to 2026-05 plus 12 duplicate `## GitHub State` blocks and 3 duplicate `## Project Health` blocks. That history is not lost — every completed PRD's story lives in `dev/local/prds/done/`, its review trail in `dev/local/reviews/<prd>-audit.md`, and the cross-PRD narrative in the `project_*` memory files (see § Project Memories). This capsule now carries only current state; update it going forward instead of appending another header chain.
 
@@ -63,7 +63,13 @@ Generated: 2026-10-20 (00185 build entering; full catchup — GitHub State, Acti
 
 ## Active Work
 
-### Batch 202607161128 (autopilot, STOPPED by maintainer after 00171; backlog remains)
+### Current (2026-12-25)
+
+- `prds/wip/`: 00186 offline SDL export and capability handshake. 5/5 tasks done, review is next.
+- Review scope warning: `work_start_sha` 76b1aae is from 2026-10-20. `76b1aae..HEAD` also holds unrelated work (dependency bumps, hold-stub triage fixes, collision-loser rendering, nosql flush, test fixes). 00186's own commits run from 6347a9f to 062d09c.
+- Loop order since 2026-12-24: 00186, 00175, 00250-00252; other backlog PRDs are gated on tag v0.2.8. 23 PRDs in `backlog/`.
+
+### Batch 202607161128 history
 
 - [x] **00163 git-tree-construction-correctness-v1** (DONE 2026-07-17, in `done/`) — delete-freshness + merge-lock legs of the git write-path data-loss class.
 - [x] **00200 make-merge-tree-three-way-v1** (DONE 2026-07-18, in `done/`) — true three-way conflicted-merge tree (Alternative B), closing the last data-loss leg.
@@ -127,6 +133,8 @@ Numeric order = autopilot execution order (memory `project_ddb_growth_roadmap`);
 
 ## Related context
 
+2026-12-25 (topic `offline sdl export and capability handshake`): repo and portfolio hits are 00186's own PRD (`prds/wip/00186-…:107-111`, `:8-11`, 0.03) plus one old ddb transcript turn (0.031). No outside prior art. Index is partly stale (code stale=146, prd stale=10; `engram status --scope portfolio` exits nonzero). Harvest upserted the review files; FT-* and task-note files fail to parse.
+
 2026-10-20 (00184 build entering, topic `schema apply v2 index evolution ffi zone parity`): engram reachable this run. Repo and portfolio scope return the same five rows, all self-hits inside the PRD's own file — no external prior art. Staleness stamp (`engram status --scope portfolio`, nonzero exit): memory 192 stale=24 dead=1, prd 9156 stale=0 dead=2961, discovery 531 stale=0 dead=50, transcripts 17713 stale=0 dead=17604, code 57589 stale=70 dead=21 (skipped=5900), findings 34368 clean, decision 25 stale=1.
 
 2026-10-19 (00183 task-3 resume, topic `split oversized modules round 2`): engram reachable this run. Repo and portfolio scope return the same five rows, all self-hits or adjacent prior art — `prds/wip/00183-…-v1.md:8-11` (0.032, the PRD's own capability line), `dev/local/reviews/00200-make-merge-tree-three-way-v1-review-01.md:73` (0.029, the G3 oversize finding that *created* this PRD: size violations were pre-existing, not introduced, and were handed to 00183), `prds/done/00156-split-oversized-core-modules-v1.md:1-2` (0.016, round 1 of this same sweep — the closest thing to a playbook). No external prior art. Review harvest upserted the `*-review-NN.md` files; the `*-audit.md` renders and the FT-/task-note files still fail to parse (`missing frontmatter`, `frontmatter must contain reviewers`) and are NOT harvested. Staleness stamp (`engram status --scope portfolio`, nonzero exit): memory 192 stale=24 dead=1, prd 9156 dead=2961, transcripts 17713 dead=17604, code 57515 stale=70 (skipped=5849), findings 34368 clean, decision 25 stale=1.
@@ -135,7 +143,12 @@ Numeric order = autopilot execution order (memory `project_ddb_growth_roadmap`);
 
 Engram re-queried 2026-08-16 (fifth run, topic `master Migrate smoke/integration shell scenarios to the Rust e2e crate`): only self-hits, 00171's own PRD file (repo and portfolio scope return the identical five rows, all within the PRD itself or adjacent Phase-2-titled sections of other backlog PRDs); no external prior art. Staleness stamp (`engram status --scope portfolio`, 2026-08-16, nonzero exit): memory stale=14, prd stale=1, transcripts stale=2 dead=5640, code stale=4 (skipped=3598), discovery/findings clean; many sibling repos report absent prd/decision/discovery layers. Review harvest: `dev/local/reviews/*-review-NN.md` files upserted (30 total, incl. 00170's two cycles); the `*-audit.md` renders still fail to parse (`missing frontmatter`) and are NOT harvested — the audit trail survives only as files, so it dies with a `dev/local` GC.
 
-## GitHub State (refreshed 2026-10-20, 00186 build entering)
+## GitHub State (refreshed 2026-12-25)
+
+- 0 open issues, 0 open PRs, master only. Latest release v0.2.7; 593 unreleased commits.
+- HEAD runs of Test and CodeQL were in progress; Docs green. Last failed Test (9b34b3a, 2026-12-24): `concurrent_cold_start_creates_bootstrap_the_index_and_lose_no_commit`, `no such table: _ddb_fts` (638 passed, 1 failed, 2 ignored), recorded in PRD 00248. Nightly failed 2026-12-23 and 2026-12-24 at 5b83de5 (cause not checked).
+
+### Prior snapshot (2026-10-20)
 
 - 0 open issues, 0 open PRs, no stale remote branches. Latest release v0.2.7 (2026-07-17); 481 unreleased commits on master (unchanged count — local work since 00185 not yet pushed). Newest failed run is Test `39399072239` at `3c87d5d9`; next-newest Nightly `39394646226` at `b159ae3c` (2026-10-20) — same recurring `coverage` job failure below.
 - **Nightly also RED (run `39226530581` at `b159ae3c`), but infrastructurally, not logically:** `integration_bundle_import_ref_namespace::bundle_import_retry_cleans_only_its_payload_namespace` panicked on a `git clone` that failed with `fatal: failed to copy file to 'repo/.git/objects/pack/pack-….rev': No such file or directory` — a runner filesystem failure during clone, no assertion fired. 612 passed / 1 failed / 2 ignored. Do not chase this as a product bug; re-check whether it recurs on the next Nightly.
