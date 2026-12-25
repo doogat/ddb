@@ -69,7 +69,8 @@ template before the rename and then sets it again.
 The document declares the template of each listed type. An absent or null
 `title_template` key removes the live template. A non-string value is rejected. Trailing
 line breaks are trimmed, so a block scalar (`|` or `>`) works, and a line break that
-remains is rejected. Quote the
+remains is rejected. An empty string (`title_template: ""`) does not count as absent: the
+engine rejects it and the apply fails with `SCHEMA_APPLY_PARTIAL`. Quote the
 template in YAML, because an unquoted `{` starts a mapping:
 
 ```yaml
