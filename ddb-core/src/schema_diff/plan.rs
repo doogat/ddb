@@ -77,6 +77,13 @@ pub enum PlanOp {
         table: String,
         on: bool,
     },
+    SetTitleTemplate {
+        table: String,
+        template: String,
+    },
+    DropTitleTemplate {
+        table: String,
+    },
     RenameColumn {
         table: String,
         from: String,
@@ -180,6 +187,16 @@ impl PlanOp {
                     format!("ALTER TABLE {} DROP SINGLETON", quote_ident(table))
                 }
             }
+            PlanOp::SetTitleTemplate { table, template } => {
+                format!(
+                    "ALTER TABLE {} SET TITLE TEMPLATE '{}'",
+                    quote_ident(table),
+                    template.replace('\'', "''")
+                )
+            }
+            PlanOp::DropTitleTemplate { table } => {
+                format!("ALTER TABLE {} DROP TITLE TEMPLATE", quote_ident(table))
+            }
             PlanOp::RenameColumn { table, from, to } => {
                 format!(
                     "ALTER TABLE {} RENAME COLUMN {} TO {}",
@@ -221,6 +238,8 @@ impl PlanOp {
             PlanOp::SetZone { .. } => "set_zone",
             PlanOp::SetSearchKey { .. } => "set_search_key",
             PlanOp::SetSingleton { .. } => "set_singleton",
+            PlanOp::SetTitleTemplate { .. } => "set_title_template",
+            PlanOp::DropTitleTemplate { .. } => "drop_title_template",
             PlanOp::RenameColumn { .. } => "rename_column",
             PlanOp::DropColumn { .. } => "drop_column",
             PlanOp::AddUniqueConstraint { .. } => "add_unique_constraint",
@@ -269,6 +288,8 @@ impl PlanOp {
                     format!("clear singleton on {table}")
                 }
             }
+            PlanOp::SetTitleTemplate { table, .. } => format!("set title template of {table}"),
+            PlanOp::DropTitleTemplate { table } => format!("drop title template of {table}"),
             PlanOp::RenameColumn { table, from, to } => {
                 format!("rename column {from} to {to} on {table}")
             }
@@ -293,6 +314,8 @@ impl PlanOp {
             | PlanOp::SetZone { table, .. }
             | PlanOp::SetSearchKey { table, .. }
             | PlanOp::SetSingleton { table, .. }
+            | PlanOp::SetTitleTemplate { table, .. }
+            | PlanOp::DropTitleTemplate { table }
             | PlanOp::RenameColumn { table, .. }
             | PlanOp::DropColumn { table, .. }
             | PlanOp::AddUniqueConstraint { table, .. }

@@ -19,8 +19,25 @@ pub fn diff(desired: &SchemaDoc, live: &[Option<TableSchema>]) -> SchemaPlan {
     for (i, desired_type) in desired.types.iter().enumerate() {
         match live.get(i).and_then(Option::as_ref) {
             Some(current) => {
+                let first_op = plan.ops.len();
                 let renamed_cols = apply_renames(desired_type, current, desired, &mut plan);
-                diff_type(desired_type, current, &renamed_cols, &mut plan);
+                let mut current = current.clone();
+                // A template that dereferences a renamed column (`{from.x}`)
+                // is dropped before the renames and set again after them.
+                if current.title_template.as_ref().is_some_and(|t| {
+                    renamed_cols
+                        .iter()
+                        .any(|(from, _)| t.contains(&format!("{{{from}.")))
+                }) {
+                    plan.ops.insert(
+                        first_op,
+                        PlanOp::DropTitleTemplate {
+                            table: desired_type.table_name.clone(),
+                        },
+                    );
+                    current.title_template = None;
+                }
+                diff_type(desired_type, &current, &renamed_cols, &mut plan);
             }
             None => {
                 plan.ops.push(PlanOp::CreateType(desired_type.clone()));
@@ -30,16 +47,23 @@ pub fn diff(desired: &SchemaDoc, live: &[Option<TableSchema>]) -> SchemaPlan {
                         column: desired_type.search_key.clone(),
                     });
                 }
+                if let Some(template) = &desired_type.title_template {
+                    plan.ops.push(PlanOp::SetTitleTemplate {
+                        table: desired_type.table_name.clone(),
+                        template: template.clone(),
+                    });
+                }
             }
         }
     }
 
-    // Destructive ops sort after every additive op (stable partition).
-    let (additive, drops): (Vec<PlanOp>, Vec<PlanOp>) = std::mem::take(&mut plan.ops)
-        .into_iter()
-        .partition(|op| !matches!(op, PlanOp::DropColumn { .. }));
-    plan.ops = additive;
-    plan.ops.extend(drops);
+    // Stable sort: title templates are set after every other op except the
+    // column drops, which come last.
+    plan.ops.sort_by_key(|op| match op {
+        PlanOp::DropColumn { .. } => 2,
+        PlanOp::SetTitleTemplate { .. } => 1,
+        _ => 0,
+    });
 
     plan
 }
@@ -311,8 +335,8 @@ fn diff_dropped_columns(
     }
 }
 
-/// Diff the per-type attributes: emit the supported ops (search_key, singleton)
-/// and flag unsupported type-attribute changes. `origin` is never diffed.
+/// Diff the per-type attributes: emit the supported ops (search_key, singleton,
+/// title_template) and flag unsupported type-attribute changes. `origin` is never diffed.
 fn diff_type_attributes(desired: &TableSchema, current: &TableSchema, plan: &mut SchemaPlan) {
     let table = &desired.table_name;
 
@@ -328,13 +352,19 @@ fn diff_type_attributes(desired: &TableSchema, current: &TableSchema, plan: &mut
             on: desired.singleton,
         });
     }
+    if desired.title_template != current.title_template {
+        plan.ops.push(match &desired.title_template {
+            Some(template) => PlanOp::SetTitleTemplate {
+                table: table.clone(),
+                template: template.clone(),
+            },
+            None => PlanOp::DropTitleTemplate {
+                table: table.clone(),
+            },
+        });
+    }
 
     // origin is never diffed.
-    if desired.title_template != current.title_template {
-        plan.unsupported.push(format!(
-            "type {table}: title_template change is unsupported"
-        ));
-    }
     if desired.crdt_strategy != current.crdt_strategy {
         plan.unsupported
             .push(format!("type {table}: crdt_strategy change is unsupported"));
