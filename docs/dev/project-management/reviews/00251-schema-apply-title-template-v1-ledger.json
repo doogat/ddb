@@ -1,0 +1,90 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "high",
+    "issue": "Body-column renames can rewrite headings that share the old name's prefix. Design review dispatch 3 explicitly excluded this existing heading-matching defect from the buffered-read fix",
+    "file": "ddb-core/src/sql_engine/ddl/rename.rs:356",
+    "reason": "pre-existing heading-matching defect, excluded by design review dispatch 3; this PRD only fixed the stale read. Needs its own PRD"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "differ.rs (2175 lines), desired.rs (1737), plan.rs (1622) and service/schema_apply.rs (1990) exceed the 800-line limit; all were already over and this diff grows them, mostly with inline tests (record as a follow-up split)",
+    "file": "ddb-core/src/schema_diff/differ.rs:909",
+    "reason": "all four files were over 800 lines before this PRD, and the PRD prescribes inline tests; a module split is separate work"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The non-string `title_template` check is inlined in the already oversized `SchemaDoc::from_yaml`; extract it into a `validate_title_template_value(map, &name)?` helper beside `validate_zone_tokens`, which the design says it mirrors",
+    "file": "ddb-core/src/schema_diff/desired.rs:69",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "No showboat walkthrough for 00251; AGENTS.md requires one per PRD that adds user-facing behavior, and apply now sets, changes and removes title templates (create it under docs/dev/project-management/walkthroughs/ with the showboat CLI)",
+    "file": "N/A",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The CLI smoke test accepts `no changes` alongside `SCHEMA_UNSUPPORTED_CHANGE`. Add the negative stderr assertion already used by the adjacent test to both applies",
+    "file": "tests/e2e/schema_apply.rs:543",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The invalid-literal test passes against the old regex. Seed the retained template with a doubled quote and assert its decoded value survives every rejected statement",
+    "file": "ddb-core/src/sql_engine/tests.rs:3081",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The null-template test compares complete debug strings after already checking the relevant field. Remove the debug comparison and the auxiliary keyless document, or compare the typed schemas directly",
+    "file": "ddb-core/src/schema_diff/desired.rs:1593",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The operation-order documentation says every rename follows additive changes and every drop comes last. The stable sort preserves per-type rename order, and template drops can precede renames. Replace both ordering paragraphs with the three actual groups and state that restoration requires a desired template",
+    "file": "docs/src/technical/schema-apply.md:62",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Cross-type ordering is tested only at the plan level. Add a service test with an existing target whose new field is referenced by an earlier type's template. Apply both changes together and assert the stored template and zero operations on reapply. This checks that validation sees buffered target changes",
+    "file": "ddb-core/src/schema_diff/differ.rs:62",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The supplied test results do not identify the two required server integration targets. Check the CI results for `cargo test -p ddb-server --test graphql_apply_schema_t161 --test rest_apply_schema_t161`",
+    "file": "N/A",
+    "reason": "checked in the review session at 21af117: both server targets pass (6 and 4 tests)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Behaviour beyond the PRD: a drop and reset of the template around a column rename, and rejection of a non-string `title_template` (null treated as absent). Both look like needed safeguards and are documented; recorded for scope awareness, no change requested",
+    "file": "ddb-core/src/schema_diff/differ.rs:25",
+    "reason": "no change requested; both safeguards are in the reviewed design"
+  }
+]
