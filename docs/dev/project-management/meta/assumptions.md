@@ -29,3 +29,13 @@
 - Tess: a damaged but current index makes `render_sdl` return `Err`; an implementation that repairs the index would fail that test. The test finds the `.db` file in `.ddb/` and needs the column `doogats.path`.
 - Tess: the rebuild error text is the OS cause (`Is a directory`); it names neither the lock file nor the repo.
 - Reviewer finding dismissed: Pat (LOW) noted five tests beyond the five listed cases. They come from the adversarial round (step 2.9) and stay.
+
+## Task 7 - Keep generated query field names off fixed fields (rework cycle 1)
+
+- Tess: typedef `tag` gives list name `tags` and type `Tag`; singletons `search` and `sql` have types `Search` and `Sql`.
+- Tess: row tests use `VARCHAR(50)`, because a `TEXT` column read back as null with the fixture's frontmatter column.
+- Tess: `ALTER TABLE bookmarks SET SINGLETON` after the insert is a valid way to seed a singleton row.
+- Tess, open: typedef `search` generates a type `SearchConnection`, the same name as the type of the fixed `search` field. Not tested. It predates this PRD, and the rework design reserves no name beyond its nine (Contract 3).
+- Ivan: `table_name` is unique in `type_schemas`; task 8 removes duplicates before this code runs.
+- Ivan: when both aggregate names are taken, the error has the same form as the list error. No test covers it.
+- Reviewer finding noted, not fixed: Pat (LOW) `type_name_owned` in `register_per_type_singleton_field` is a needless local. The line predates this task.
