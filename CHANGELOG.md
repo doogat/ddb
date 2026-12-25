@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **schema**: `ddb schema apply` now removes a live title template that the document does not declare.
 - **graphql**: generated query fields now yield to the new `capabilities` field, so clients of these typedefs must query the new field: typedef `capability` moves its list field from `capabilities` to `capabilities_list` (`capabilitiesAggregate` keeps its name); singleton typedef `capabilities` moves its singular field from `capabilities` to `capabilities_singleton` (its mutations keep their names); singleton typedef `capabilities_list` beside a typedef `capability` moves its singular field from `capabilities_list` to `capabilities_list_singleton`.
 - **server**: generated GraphQL types now follow typedef path order, so the same repo gives the same schema whatever the index history.
 - **nosql**: a NoSQL read (`ddb scan` and the NoSQL HTTP reads) now flushes its index rebuild to disk once, not once per document. A read is about twice as fast (measured on macOS with 21 documents: 168 ms before, 87 ms after). A read still rebuilds the index, so its cost still grows with the number of documents.

@@ -52,6 +52,8 @@ per change. Plan op kinds:
 | `set_zone` | effective storage zone differs | `ALTER TABLE ... SET ZONE ...` |
 | `set_search_key` | `search_key` differs | `ALTER TABLE ... SET SEARCH KEY ...` (or `DROP SEARCH KEY`) |
 | `set_singleton` | `singleton` flag differs | `ALTER TABLE ... SET SINGLETON` (or `DROP SINGLETON`) |
+| `set_title_template` | desired `title_template` differs | `ALTER TABLE ... SET TITLE TEMPLATE '...'` |
+| `drop_title_template` | live template, none desired (or before a rename, see below) | `ALTER TABLE ... DROP TITLE TEMPLATE` |
 | `rename_column` | explicit `rename_from` directive | `ALTER TABLE ... RENAME COLUMN ...` (destructive) |
 | `drop_column` | column in live, not desired | `ALTER TABLE ... DROP COLUMN ...` (destructive) |
 | `add_unique_constraint` | a `unique_together` constraint in desired, not live | `ALTER TABLE ... ADD UNIQUE (...)` |
@@ -59,6 +61,18 @@ per change. Plan op kinds:
 
 Ops apply in a safe order: per-type create, add, alter, zone, search-key, and singleton
 changes first, then every rename, then every drop last.
+
+A title template is set after the additive ops and before the column drops. If a rename
+targets a column that the live template dereferences as `{from.x}`, the plan drops the
+template before the rename and then sets it again.
+
+The document declares the template of each listed type. An absent or null
+`title_template` key removes the live template. A non-string value is rejected. Quote the
+template in YAML, because an unquoted `{` starts a mapping:
+
+```yaml
+title_template: "{email}"
+```
 
 ### Dry-run
 
@@ -107,7 +121,7 @@ Some desired-vs-live differences have no targeted ALTER DDL. The differ still de
 and returns each as a warning with code `SCHEMA_UNSUPPORTED_CHANGE`; they are never
 silently ignored. Unsupported changes include per-column `required`, `default_value`,
 `references`, `allowed_values`, `on_delete`, and `search_boost`, and per-type
-`title_template`, `folder`, `crdt_strategy`, `template_sections`, and `stale_after_days`.
+`folder`, `crdt_strategy`, `template_sections`, and `stale_after_days`.
 `unique_together` on an existing type is **not** in this list — see below.
 
 A desired default is a SQL literal (`'backlog'`, not `backlog`), and a default equal to
