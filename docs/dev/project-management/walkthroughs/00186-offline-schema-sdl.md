@@ -1,25 +1,18 @@
 # Offline schema export: ddb schema sdl
 
-*2026-12-12T22:26:02Z by Showboat 0.6.1*
-<!-- showboat-id: 371745d3-b072-4c38-bf33-489a833af4a6 -->
+*2026-12-25T02:47:58Z by Showboat 0.6.1*
+<!-- showboat-id: 7264b556-7797-45bc-bd20-54e1255b7c9d -->
 
-ddb schema sdl prints the GraphQL SDL for a repo's installed typedefs without starting a server: no listener, no auth token, no network port. Use it to generate a typed GraphQL client offline. Every block below runs in a scratch repo under /tmp and calls the workspace build at target/debug/ddb. Each block cds into the scratch dir itself, so the walkthrough does not depend on the caller's cwd.
-
-```bash
-rm -rf /tmp/ddb-demo-schema-sdl && mkdir -p /tmp/ddb-demo-schema-sdl && cd /tmp/ddb-demo-schema-sdl && /Users/bob/git/src/github.com/doogat/ddb/target/debug/ddb --log-level error init
-```
-
-```output
-initialized ddb at .
-```
+ddb schema sdl prints the GraphQL SDL for a repo's installed typedefs without starting a server: no listener, no auth token, no network port. Use it to generate a typed GraphQL client offline. Every block below is self-contained: it makes its own scratch directory with mktemp, removes only that directory on exit, and calls the workspace build at target/debug/ddb.
 
 Write a small desired-schema file with one type, task, and one integer column, then apply it.
 
 ```bash
-cd /tmp/ddb-demo-schema-sdl && printf 'types:\n  - name: task\n    columns:\n      - name: priority\n        data_type: integer\n' > schema.yaml && cat schema.yaml && /Users/bob/git/src/github.com/doogat/ddb/target/debug/ddb --log-level error schema apply schema.yaml
+set -e; d=$(mktemp -d); trap "rm -rf \"$d\"" EXIT; cd "$d"; ddb=/Users/bob/git/src/github.com/doogat/ddb/target/debug/ddb; $ddb --log-level error init; printf "types:\n  - name: task\n    columns:\n      - name: priority\n        data_type: integer\n" > schema.yaml; cat schema.yaml; $ddb --log-level error schema apply schema.yaml
 ```
 
 ```output
+initialized ddb at .
 types:
   - name: task
     columns:
@@ -31,7 +24,7 @@ create_type task destructive=false -- create type task -- CREATE TABLE "task" ("
 Print the SDL to stdout. No server runs. The full SDL is long, so this block keeps only the generated Task type, which carries the new priority column.
 
 ```bash
-set -o pipefail && cd /tmp/ddb-demo-schema-sdl && /Users/bob/git/src/github.com/doogat/ddb/target/debug/ddb --log-level error schema sdl | sed -n '/^type Task {/,/^}/p'
+set -eo pipefail; d=$(mktemp -d); trap "rm -rf \"$d\"" EXIT; cd "$d"; ddb=/Users/bob/git/src/github.com/doogat/ddb/target/debug/ddb; $ddb --log-level error init >/dev/null; printf "types:\n  - name: task\n    columns:\n      - name: priority\n        data_type: integer\n" > schema.yaml; $ddb --log-level error schema apply schema.yaml >/dev/null; $ddb --log-level error schema sdl | sed -n "/^type Task {/,/^}/p"
 ```
 
 ```output
@@ -55,7 +48,7 @@ type Task {
 Write the SDL to a file with --out. Stdout stays empty. Then show the file's contents. This is the file a codegen tool reads.
 
 ```bash
-cd /tmp/ddb-demo-schema-sdl && /Users/bob/git/src/github.com/doogat/ddb/target/debug/ddb --log-level error schema sdl --out schema.graphql && cat schema.graphql
+set -e; d=$(mktemp -d); trap "rm -rf \"$d\"" EXIT; cd "$d"; ddb=/Users/bob/git/src/github.com/doogat/ddb/target/debug/ddb; $ddb --log-level error init >/dev/null; printf "types:\n  - name: task\n    columns:\n      - name: priority\n        data_type: integer\n" > schema.yaml; $ddb --log-level error schema apply schema.yaml >/dev/null; $ddb --log-level error schema sdl --out schema.graphql; cat schema.graphql
 ```
 
 ```output
@@ -92,20 +85,6 @@ A doogat whose sequence parent reference points to a non-existent doogat.
 type BrokenSequence {
 	doogatId: ID!
 	brokenParentId: ID!
-}
-
-"""
-Server version and supported capability flags.
-"""
-type Capabilities {
-	"""
-	Server version.
-	"""
-	version: String!
-	"""
-	Supported capability flag names, in stable order.
-	"""
-	flags: [String!]!
 }
 
 """
@@ -610,7 +589,7 @@ type Query {
 	"""
 	Server version and capability flags for client handshake.
 	"""
-	capabilities: Capabilities!
+	capabilities: ServerCapabilities!
 	"""
 	Find doogats that mention this doogat's title as plain text without a wikilink.
 	"""
@@ -823,6 +802,20 @@ A node in a sequence hierarchy (parent-child relationship).
 type SequenceNode {
 	id: ID!
 	title: String!
+}
+
+"""
+Server version and supported capability flags.
+"""
+type ServerCapabilities {
+	"""
+	Server version.
+	"""
+	version: String!
+	"""
+	Supported capability flag names, in stable order.
+	"""
+	flags: [String!]!
 }
 
 """
@@ -1058,12 +1051,4 @@ schema {
 	mutation: Mutation
 	subscription: Subscription
 }
-```
-
-```bash
-rm -rf /tmp/ddb-demo-schema-sdl && echo cleaned
-```
-
-```output
-cleaned
 ```
