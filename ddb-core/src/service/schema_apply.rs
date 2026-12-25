@@ -1551,6 +1551,53 @@ types:
         }
     }
 
+    /// Desired schema repeating, as SQL literals, every default that
+    /// `PROBE_CREATE_TABLE` declares.
+    const PROBE_SAME_DEFAULTS: &str = r#"
+types:
+  - name: probe
+    columns:
+      - { name: project, data_type: TEXT }
+      - { name: quoted, data_type: TEXT, default_value: "'Bob''s Battlestation'" }
+      - { name: plain, data_type: TEXT, default_value: "'active'" }
+      - { name: num, data_type: INTEGER, default_value: "7" }
+      - { name: flag, data_type: BOOLEAN, default_value: "true" }
+      - { name: stamp, data_type: TEXT, default_value: "CURRENT_TIMESTAMP" }
+      - { name: seq, data_type: INTEGER, default_value: "NEXT" }
+      - { name: scoped, data_type: INTEGER, default_value: "NEXT(project)" }
+"#;
+
+    const PROBE_CREATE_TABLE: &str = "CREATE TABLE probe (project TEXT, \
+        quoted TEXT DEFAULT 'Bob''s Battlestation', plain TEXT DEFAULT 'active', \
+        num INTEGER DEFAULT 7, flag BOOLEAN DEFAULT true, \
+        stamp TEXT DEFAULT CURRENT_TIMESTAMP, seq INTEGER DEFAULT NEXT, \
+        scoped INTEGER DEFAULT NEXT(project))";
+
+    #[test]
+    fn apply_reports_no_change_for_defaults_written_by_create_table() {
+        let (_tmp, mut svc) = fresh_svc();
+        svc.execute_sql(PROBE_CREATE_TABLE).unwrap();
+
+        let report = svc
+            .apply_schema(cmd(PROBE_SAME_DEFAULTS, true, false))
+            .unwrap();
+        assert!(report.value.ops.is_empty(), "{:?}", report.value.ops);
+        assert!(
+            report.value.unsupported.is_empty(),
+            "{:?}",
+            report.value.unsupported
+        );
+
+        // Same table, one default really changed: only that column warns.
+        let changed = PROBE_SAME_DEFAULTS.replace("'active'", "'archived'");
+        let report = svc.apply_schema(cmd(&changed, true, false)).unwrap();
+        assert!(report.value.ops.is_empty(), "{:?}", report.value.ops);
+        assert_eq!(
+            report.value.unsupported,
+            vec!["column probe.plain: default_value change is unsupported".to_string()]
+        );
+    }
+
     #[test]
     fn drop_then_readd_unique_together_round_trips() {
         // Additional case: dropping a unique_together then re-adding it

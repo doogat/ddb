@@ -705,6 +705,125 @@ mod tests {
         );
     }
 
+    // ---- 10b: default_value is compared in the writer's stored form ----
+
+    /// Warnings from diffing table `t`, one TEXT column per
+    /// `(name, live stored default, desired SQL literal)`. Asserts no ops.
+    fn default_warnings(cols: &[(&str, Option<&str>, Option<&str>)]) -> Vec<String> {
+        let with_default = |name: &str, value: Option<&str>| {
+            let mut c = col(name, "TEXT");
+            c.default_value = value.map(Into::into);
+            c
+        };
+        let live = tbl("t", cols.iter().map(|c| with_default(c.0, c.1)).collect());
+        let desired = tbl("t", cols.iter().map(|c| with_default(c.0, c.2)).collect());
+        let plan = diff(&doc(vec![desired]), &[Some(live)]);
+        assert!(plan.ops.is_empty(), "defaults emit no ops: {:?}", plan.ops);
+        plan.unsupported
+    }
+
+    fn default_warning(column: &str) -> String {
+        format!("column t.{column}: default_value change is unsupported")
+    }
+
+    #[test]
+    fn quoted_string_default_equal_to_stored_form_is_unchanged() {
+        let warnings = default_warnings(&[
+            (
+                "title",
+                Some("Bob's Battlestation"),
+                Some("'Bob''s Battlestation'"),
+            ),
+            ("status", Some("active"), Some("'active'")),
+        ]);
+        assert!(warnings.is_empty(), "{warnings:?}");
+    }
+
+    #[test]
+    fn changed_string_default_still_reports_unsupported() {
+        let warnings = default_warnings(&[("status", Some("active"), Some("'archived'"))]);
+        assert_eq!(warnings, vec![default_warning("status")]);
+    }
+
+    #[test]
+    fn only_columns_whose_stored_default_differs_are_reported() {
+        let warnings = default_warnings(&[
+            ("same", Some("active"), Some("'active'")),
+            ("prefix", Some("Bob"), Some("'Bob''s'")),
+            ("shorter", Some("active"), Some("'activ'")),
+            ("case", Some("active"), Some("'Active'")),
+        ]);
+        assert_eq!(
+            warnings,
+            vec![
+                default_warning("prefix"),
+                default_warning("shorter"),
+                default_warning("case"),
+            ]
+        );
+    }
+
+    #[test]
+    fn next_defaults_compare_in_stored_form() {
+        let warnings = default_warnings(&[
+            ("upper", Some("NEXT"), Some("NEXT")),
+            ("lower", Some("NEXT"), Some("next")),
+            ("scoped", Some("NEXT(project)"), Some("NEXT(project)")),
+        ]);
+        assert!(warnings.is_empty(), "{warnings:?}");
+
+        let warnings = default_warnings(&[
+            ("other", Some("NEXT(project)"), Some("NEXT(proj)")),
+            ("gained", Some("NEXT"), Some("NEXT(project)")),
+        ]);
+        assert_eq!(
+            warnings,
+            vec![default_warning("other"), default_warning("gained")]
+        );
+    }
+
+    #[test]
+    fn one_sided_default_reports_unsupported() {
+        let warnings = default_warnings(&[
+            ("added", None, Some("'active'")),
+            ("removed", Some("active"), None),
+            ("neither", None, None),
+        ]);
+        assert_eq!(
+            warnings,
+            vec![default_warning("added"), default_warning("removed")]
+        );
+    }
+
+    #[test]
+    fn current_timestamp_default_matches_a_live_column_without_default() {
+        // The writer stores nothing for CURRENT_TIMESTAMP.
+        let warnings = default_warnings(&[("stamp", None, Some("CURRENT_TIMESTAMP"))]);
+        assert!(warnings.is_empty(), "{warnings:?}");
+    }
+
+    #[test]
+    fn live_text_that_only_matches_the_raw_literal_reports_unsupported() {
+        let warnings = default_warnings(&[
+            ("boolish", Some("TRUE"), Some("TRUE")),
+            ("quoted", Some("'active'"), Some("'active'")),
+        ]);
+        assert_eq!(
+            warnings,
+            vec![default_warning("boolish"), default_warning("quoted")]
+        );
+    }
+
+    #[test]
+    fn invalid_next_default_reports_unsupported_exactly_once() {
+        let warnings = default_warnings(&[("seq", None, Some("NEXT()"))]);
+        assert_eq!(warnings, vec![default_warning("seq")]);
+
+        // Even identical raw text is not "unchanged": there is no raw fallback.
+        let warnings = default_warnings(&[("seq", Some("NEXT()"), Some("NEXT()"))]);
+        assert_eq!(warnings, vec![default_warning("seq")]);
+    }
+
     // ---- 11: non-alterable type attribute ----
 
     #[test]
