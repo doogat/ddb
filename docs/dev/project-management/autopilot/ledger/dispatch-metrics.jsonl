@@ -819,3 +819,9 @@
 {"id":"0b7540ec","kind":"pat","task":"1","queued_at":1798170720,"prompt_bytes":20704}
 {"id":"0b7540ec","ended_at":1798170748,"elapsed_s":28,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1798170777,"phase":"build","prd":"00250-schema-apply-string-default-round-trips-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798170782,"phase":"build","prd":"00250-schema-apply-string-default-round-trips-v1.md"}
+{"id":"b91a681b","kind":"ivan","task":"2","queued_at":1798170808,"prompt_bytes":4759}
+{"id":"b91a681b","ended_at":1798170823,"elapsed_s":15,"outcome":"ok","detail":null}
+{"id":"9aba0636","kind":"ivan","task":"3","queued_at":1798170884,"prompt_bytes":5314}
+{"id":"9aba0636","ended_at":1798170921,"elapsed_s":37,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798172321,"phase":"review","prd":"00250-schema-apply-string-default-round-trips-v1.md"}
