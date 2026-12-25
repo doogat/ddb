@@ -31,3 +31,11 @@
 
 - e2e: 642 passed, 1 failed (`integration_58_b`, connection reset), 2 ignored; the failed test passed alone.
 - Review LOW, not fixed: duplicated two-row setup in schema_apply tests; `diff()` could move the rename/template block to a helper.
+
+## Review cycle 1 rework (tasks 8-11)
+
+- Tess: a template of only line breaks trims to `""`; tabs are kept like spaces; "trim" removes only `\n` and `\r`, so `"x\n "` is rejected.
+- Tess: a one-line template that contains `---` among other text is accepted; a bare `---` template is untested.
+- Verification: gate 2242 passed, 0 failed (9b4b8c6); e2e 641 passed, 2 failed with connection refused, 2 ignored; both passed on rerun.
+- Review LOW, not fixed: `SchemaDoc::from_yaml` is still over 50 lines.
+- The per-task reviewer ran as a native subagent: `sonnet-run.sh` cannot refresh OAuth in the sandbox.
