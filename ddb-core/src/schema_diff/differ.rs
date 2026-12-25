@@ -4,6 +4,7 @@
 
 use crate::schema_diff::desired::SchemaDoc;
 use crate::schema_diff::plan::{PlanOp, SchemaPlan};
+use crate::sql_engine::stored_default_form;
 use crate::types::{ColumnDef, TableSchema};
 
 /// Diff `desired` against `live`, producing an ordered plan of DDL ops.
@@ -225,6 +226,15 @@ fn diff_existing_column(
     flag_unsupported_column_attrs(table, desired_col, current_col, plan);
 }
 
+/// `desired` is a SQL literal and `live` is what the writer stored, so compare
+/// in stored form. A literal with no stored form always counts as changed.
+fn default_unchanged(desired: Option<&str>, live: Option<&str>) -> bool {
+    match desired {
+        None => live.is_none(),
+        Some(literal) => stored_default_form(literal).is_ok_and(|stored| stored.as_deref() == live),
+    }
+}
+
 /// Flag every column attribute that has no DDL op to converge it
 /// (required/default_value/references/on_delete/search_boost/allowed_values).
 /// Each differing attribute records one unsupported-change warning.
@@ -240,7 +250,10 @@ fn flag_unsupported_column_attrs(
             table, desired_col.name
         ));
     }
-    if desired_col.default_value != current_col.default_value {
+    if !default_unchanged(
+        desired_col.default_value.as_deref(),
+        current_col.default_value.as_deref(),
+    ) {
         plan.unsupported.push(format!(
             "column {}.{}: default_value change is unsupported",
             table, desired_col.name

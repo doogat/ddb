@@ -1,5 +1,7 @@
 use regex::Regex;
-use sqlparser::ast::{CharacterLength, ColumnOption, DataType, Expr};
+use sqlparser::ast::{CharacterLength, ColumnOption, DataType, Expr, Statement};
+use sqlparser::dialect::GenericDialect;
+use sqlparser::parser::Parser;
 use std::sync::OnceLock;
 
 use crate::error::Result;
@@ -194,6 +196,23 @@ pub(crate) fn extract_default(
         }
     }
     Ok(None)
+}
+
+/// The string the writer stores for `DEFAULT {literal}`; `Ok(None)` when it
+/// stores nothing. Assumes a literal already validated by
+/// `validate_default_value`.
+pub(crate) fn stored_default_form(literal: &str) -> Result<Option<String>> {
+    use crate::error::DoogatError;
+
+    let sql = format!(r#"CREATE TABLE _v ("c" TEXT DEFAULT {literal})"#);
+    let statements = Parser::parse_sql(&GenericDialect {}, &sql)
+        .map_err(|e| DoogatError::SqlEngine(format!("invalid default {literal}: {e}")))?;
+    if let [Statement::CreateTable(create)] = statements.as_slice() {
+        if let [column] = create.columns.as_slice() {
+            return extract_default(&column.options);
+        }
+    }
+    Err(DoogatError::SqlEngine(format!("invalid default {literal}")))
 }
 
 // --- Type detection ---

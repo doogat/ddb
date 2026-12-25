@@ -25,6 +25,7 @@ pub(crate) use builders::resolve_insert_title;
 pub use builders::{build_typedef_doogat, schema_from_parsed};
 pub use classify::requires_schema_reload;
 pub use ddl::create_table_with_default_seed_commit_msg;
+pub(crate) use helpers::stored_default_form;
 
 use helpers::{
     normalize_alter_column_type, re_add_unique, re_create_table_singleton, re_drop_search_key,

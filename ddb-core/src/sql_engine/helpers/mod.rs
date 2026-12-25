@@ -29,6 +29,7 @@ pub(super) use template::{is_safe_sql_identifier, parse_title_template};
 // `TemplatePlaceholder` is constructed directly only by sql_engine's #[cfg(test)] module.
 #[cfg(test)]
 pub(super) use template::TemplatePlaceholder;
+pub(crate) use types::stored_default_form;
 pub(super) use types::{
     data_type_to_string, extract_allowed_values, extract_default, extract_on_delete,
     extract_references, is_not_null, is_numeric_type, is_short_string_type,
