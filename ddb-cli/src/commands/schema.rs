@@ -21,7 +21,7 @@ pub(crate) fn schema(repo: &std::path::Path, action: SchemaAction) -> ddb_core::
                 .map_err(ddb_core::error::DoogatError::Validation)?;
             match out {
                 Some(path) => std::fs::write(path, sdl)?,
-                None => outln!("{sdl}")?,
+                None => crate::write_stdout(format_args!("{sdl}"))?,
             }
             return Ok(());
         }

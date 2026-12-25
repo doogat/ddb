@@ -135,19 +135,11 @@ fn sdl_out_writes_same_content_and_keeps_it_off_stdout() {
     );
 
     let written = std::fs::read_to_string(&out_path).expect("--out must create the file");
-    assert_eq!(
-        written.trim_end_matches('\n'),
-        printed.trim_end_matches('\n'),
-        "--out content must equal the stdout SDL"
-    );
+    assert_eq!(written, printed, "--out content must equal the stdout SDL");
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(
-        !stdout.contains("type Query"),
-        "--out must not duplicate SDL on stdout:\n{stdout}"
-    );
-    assert!(
-        !stdout.contains("valvelabel"),
-        "--out must not duplicate SDL on stdout:\n{stdout}"
+        stdout.is_empty(),
+        "--out must print nothing on stdout:\n{stdout}"
     );
 }
 

@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **sync**: `ddb sync`, `ddb bundle import` and the GraphQL `sync` mutation list collision losers kept verbatim (PRD 00204).
-- **cli**: `ddb schema sdl` prints the GraphQL SDL for a repo's installed typedefs without starting a server; `--out <path>` writes it to a file instead of stdout.
+- **cli**: `ddb schema sdl` prints the GraphQL SDL for a repo's installed typedefs without starting a server; `--out <path>` writes the same bytes to a file instead of stdout.
 - **server**: `/health` and `/health/ready` now report a `capabilities` object that maps each supported feature flag to `true`, alongside `version`.
 - **graphql**: new `capabilities { version flags }` query field returns the server version and a list of the same feature flags that `/health` reports.
 - **schema-apply**: a `unique_together` change on an EXISTING type now migrates the live table (`ALTER TABLE ... ADD/DROP UNIQUE`) instead of reporting `SCHEMA_UNSUPPORTED_CHANGE`; adding a constraint over rows with existing duplicates fails with a structured error before any typedef write, and re-apply is an idempotent no-op. (PRD 00184)
