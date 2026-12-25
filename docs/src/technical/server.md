@@ -295,6 +295,8 @@ Clients can ask the server which features it supports:
 
 `version` is the server's semver version. `flags` is the same flat array of feature-flag name strings that `/health` reports in its `capabilities` field. Both read from one module, `ddb-server/src/capabilities.rs`, so the two never drift.
 
+The field returns the object type `ServerCapabilities`. If a typedef already generates that type name (for example `server-capabilities`), the typedef keeps it and the handshake type gets `_` appended until its name is free. Clients select `version` and `flags` and must not depend on the type name.
+
 `capabilities` is a fixed `Query` field, so generated fields yield to it. Three query fields move; clients must query the new field:
 
 | Typedef | Old field | New field | Unchanged |
@@ -304,6 +306,10 @@ Clients can ask the server which features it supports:
 | `capabilities_list` (singleton), beside a typedef `capability` | `capabilities_list` | `capabilities_list_singleton` | `update_capabilities_list`, `upsert_capabilities_list` |
 
 The handshake flag `capabilities_handshake` tells a client which naming the server uses: a server that reports it uses the new names. To roll back, run the previous binary. Names are generated at start and nothing is stored.
+
+Nine fixed object type names are reserved: `Doogat`, `TypeDef`, `CheckboxItem`, `UnlinkedMention`, `Suggestion`, `StaleDoogat`, `OrphanDoogat`, `BrokenSequence` and `TagEntry`. A typedef that generates one of them (for example `suggestion` or `tag-entry`) is skipped with a `tracing::warn!`: it gets no generated types, fields, mutations or subscriptions. Its rows stay reachable through `doogats(type: ...)`.
+
+When two typedefs have the same table name, the schema uses the first one and drops each later one with a `tracing::warn!`.
 
 ### Mutations
 

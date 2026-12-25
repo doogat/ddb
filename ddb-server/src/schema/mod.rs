@@ -16,11 +16,26 @@ use ddb_core::types::TableSchema;
 
 use crate::warning_extension::WarningExtensionFactory;
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use crate::actor::ActorHandle;
 use crate::read_pool::ReadPool;
 use crate::reload::SchemaReloader;
+
+/// Fixed object types whose typedef list field also hits a fixed query field.
+/// Such a typedef never built; it is skipped instead of replacing the type.
+const RESERVED_OBJECT_TYPE_NAMES: &[&str] = &[
+    "Doogat",
+    "TypeDef",
+    "CheckboxItem",
+    "UnlinkedMention",
+    "Suggestion",
+    "StaleDoogat",
+    "OrphanDoogat",
+    "BrokenSequence",
+    "TagEntry",
+];
 
 // -- Schema builder --
 
@@ -30,6 +45,9 @@ pub fn build_schema(
     type_schemas: Vec<TableSchema>,
     reloader: Option<Arc<SchemaReloader>>,
 ) -> Result<Schema, String> {
+    let (type_schemas, skipped_schemas) =
+        split_off_reserved_typedefs(drop_duplicate_typedefs(type_schemas));
+
     let mut type_defs = type_defs::build_type_defs();
     let q = queries::build_query_fields(&type_schemas)?;
     let m = mutations::build_mutation_fields(&type_schemas);
@@ -77,6 +95,7 @@ pub fn build_schema(
         .data(TypeSchemaMap(Arc::new(
             type_schemas
                 .iter()
+                .chain(&skipped_schemas)
                 .map(|ts| (ts.table_name.clone(), ts.clone()))
                 .collect(),
         )));
@@ -95,6 +114,43 @@ pub fn build_schema(
         .extension(WarningExtensionFactory)
         .finish()
         .map_err(|e| e.to_string())
+}
+
+/// Keep only the first typedef of each table name.
+fn drop_duplicate_typedefs(type_schemas: Vec<TableSchema>) -> Vec<TableSchema> {
+    let mut seen = HashSet::new();
+    type_schemas
+        .into_iter()
+        .filter(|s| {
+            let is_first = seen.insert(s.table_name.clone());
+            if !is_first {
+                tracing::warn!(
+                    typedef = %s.table_name,
+                    "duplicate typedef table name; keeping the first typedef in the GraphQL schema"
+                );
+            }
+            is_first
+        })
+        .collect()
+}
+
+/// Split into the typedefs to expose and those whose generated object type
+/// name is in `RESERVED_OBJECT_TYPE_NAMES`.
+fn split_off_reserved_typedefs(
+    type_schemas: Vec<TableSchema>,
+) -> (Vec<TableSchema>, Vec<TableSchema>) {
+    type_schemas.into_iter().partition(|s| {
+        let type_name = sanitize_type_name(&s.table_name);
+        let is_reserved = RESERVED_OBJECT_TYPE_NAMES.contains(&type_name.as_str());
+        if is_reserved {
+            tracing::warn!(
+                typedef = %s.table_name,
+                fixed_type = %type_name,
+                "typedef generates the name of a fixed GraphQL type; skipping it in the GraphQL schema"
+            );
+        }
+        !is_reserved
+    })
 }
 
 /// Render the GraphQL SDL for the repo at `repo_path` without serving it:

@@ -17,6 +17,8 @@ use crate::warning_extension::forward_warnings;
 
 use super::base_types::*;
 
+const CAPABILITIES_TYPE_NAME: &str = "ServerCapabilities";
+
 /// Auxiliary types and collections produced by the query builder that must be
 /// registered on the schema alongside the Query object itself.
 pub(crate) struct QueryOutput {
@@ -30,6 +32,7 @@ pub(crate) struct QueryOutput {
 }
 
 pub(crate) fn build_query_fields(type_schemas: &[TableSchema]) -> Result<QueryOutput, String> {
+    let capabilities_type_name = capabilities_type_name(type_schemas);
     let mut query = Object::new("Query");
 
     query = register_doogat_field(query);
@@ -41,10 +44,10 @@ pub(crate) fn build_query_fields(type_schemas: &[TableSchema]) -> Result<QueryOu
     query = register_schema_version_field(query);
     query = register_checkbox_items_field(query);
     query = register_open_actions_field(query);
-    query = register_capabilities_field(query);
+    query = register_capabilities_field(query, &capabilities_type_name);
 
     let mut known_types: HashMap<String, String> = HashMap::new();
-    let mut dynamic_types: Vec<Object> = vec![capabilities_type()];
+    let mut dynamic_types: Vec<Object> = vec![capabilities_type(&capabilities_type_name)];
     let mut dynamic_inputs: Vec<InputObject> = Vec::new();
     let (mut query, sequence_node_type, sequence_info_type, broken_sequence_type) =
         super::per_type_queries::register_dynamic_type_fields(
@@ -457,9 +460,21 @@ fn register_open_actions_field(query: Object) -> Object {
     )
 }
 
-// Capabilities { version, flags }
-fn capabilities_type() -> Object {
-    Object::new("Capabilities")
+/// Handshake type name that no typedef in `type_schemas` generates.
+fn capabilities_type_name(type_schemas: &[TableSchema]) -> String {
+    let mut name = CAPABILITIES_TYPE_NAME.to_string();
+    while type_schemas
+        .iter()
+        .any(|s| sanitize_type_name(&s.table_name) == name)
+    {
+        name.push('_');
+    }
+    name
+}
+
+// ServerCapabilities { version, flags }
+fn capabilities_type(type_name: &str) -> Object {
+    Object::new(type_name)
         .field(
             Field::new("version", TypeRef::named_nn(TypeRef::STRING), |_| {
                 FieldFuture::new(async move {
@@ -487,9 +502,9 @@ fn capabilities_type() -> Object {
 }
 
 // capabilities
-fn register_capabilities_field(query: Object) -> Object {
+fn register_capabilities_field(query: Object, type_name: &str) -> Object {
     query.field(
-        Field::new("capabilities", TypeRef::named_nn("Capabilities"), |_| {
+        Field::new("capabilities", TypeRef::named_nn(type_name), |_| {
             FieldFuture::new(async move {
                 Ok(Some(FieldValue::value(GqlValue::Object(IndexMap::new()))))
             })
