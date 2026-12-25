@@ -38,5 +38,29 @@
     "issue": "A desired bare word equal to a live stored bare word (the bundled kanban typedef stores `default_value: backlog`) now warns, so copying that column into a desired schema never converges until it is written as `'backlog'`. This follows from the mandated writer reduction and is noted in the CHANGELOG and docs",
     "file": "ddb-core/src/bundled_types.rs:121",
     "reason": "single-voice; required by the PRD's stored-form rule and documented in the CHANGELOG and docs"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "A default that apply accepts but the writer cannot store never converges: `CURRENT_DATE` on a new type applies, and the next dry-run reports `default_value change is unsupported` (reproduced; `now()` and bare words take the same path). The PRD says a default apply wrote compares equal, and its reduce-then-compare rule would give none == none here. The code limits that equality to `CURRENT_TIMESTAMP`; the CHANGELOG and docs describe this behavior",
+    "file": "ddb-core/src/schema_diff/differ.rs:236",
+    "reason": "single-voice; the cycle 1 decision: a one-sided default must report, and the PRD names only CURRENT_TIMESTAMP as equal"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Desired `CURRENT_TIMESTAMP` on an existing column with no default prints `no changes` (reproduced), and no default is added, so a one-sided default goes unreported. The writer stores nothing for it, so this cannot be told apart from a matching default without a writer change. The doc sentence \"the exception when the column has no stored default\" does not say the request is ignored",
+    "file": "ddb-core/src/schema_diff/differ.rs:236",
+    "reason": "single-voice; the PRD requires CURRENT_TIMESTAMP to compare equal and forbids a writer change"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The doc says the desired schema uses the same vocabulary as a typedef, but a typedef stores `default_value: todo` (docs/src/guide/building-apps.md:782) while desired needs `'todo'`, so a copied typedef column now warns. The new paragraph also states the bare-word rule twice",
+    "file": "docs/src/technical/schema-apply.md:113",
+    "reason": "single-voice; the same paragraph already says that a desired default is a SQL literal"
   }
 ]
