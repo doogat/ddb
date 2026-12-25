@@ -11,14 +11,15 @@ Source: hold stubs 00237-00243 (review findings against PRD 00184, parked at the
 
 **Design:** a reviewed design exists at `docs/dev/project-management/designs/00252-harden-unique-together-evolution-v1-design.md` (2026-12-25). It is binding for the mechanism, the guards and the test notes. Where it differs from this PRD, the design wins, except for the REST leg: re-check that premise at planning time.
 
-**Resume note (2026-12-25):** the plan gate stopped this PRD (`module_drift`), because the file tree below omitted files that the design must change. The tree is now complete against the plan of 2026-12-25 (`docs/dev/project-management/autopilot/split-notes/00252-harden-unique-together-evolution-v1.md`). One premise of the Problem Statement was wrong and is corrected in place (first bullet).
+**Resume note (2026-12-25):** the plan gate stopped this PRD (rule: module drift), because the file tree below omitted files that the design must change. The tree is now complete against the plan of 2026-12-25 (`docs/dev/project-management/autopilot/split-notes/00252-harden-unique-together-evolution-v1.md`). One premise of the Problem Statement was wrong and is corrected in place (first bullet).
 
 ## Overview
 
 ### Problem Statement
 PRD 00184 shipped `unique_together` evolution on existing types. The code is on `master` and in the CHANGELOG `[Unreleased]` section, with five high review findings open. Each one was checked against the code on 2026-12-12 and is still present:
 
-- **Git can declare a constraint the index cannot build (stub 00240).** `handle_add_unique_constraint` skips the duplicate check when any column of the tuple is not on the live table (`ddb-core/src/sql_engine/ddl/unique_ops.rs:70-112`). `handle_commit` then writes the typedef to git before it rebuilds the table (`ddb-core/src/sql_engine/transaction.rs:31-72`). Corrected 2026-12-25: the rebuild does not fail on a duplicate. It creates the unique index before it inserts the rows (`ddb-core/src/indexer/materialize/tables.rs:43`) and writes each row with `INSERT OR REPLACE` (`ddb-core/src/indexer/materialize/rows.rs:138`), so SQLite deletes the earlier row. The statement succeeds, git holds the constraint and both documents, and the index silently holds only one of them. The caller gets no error at all.
+- **Git can declare a constraint the index cannot build (stub 00240).** `handle_add_unique_constraint` skips the duplicate check when any column of the tuple is not on the live table (`ddb-core/src/sql_engine/ddl/unique_ops.rs:70-112`). `handle_commit` then writes the typedef to git before it rebuilds the table (`ddb-core/src/sql_engine/transaction.rs:31-72`).
+  - Corrected 2026-12-25: the rebuild does not fail on a duplicate. It calls `create_unique_indexes` before it inserts the rows (`ddb-core/src/indexer/materialize/tables.rs:43`). It writes each row with `INSERT OR REPLACE`, built right after `extract_column_values` (`ddb-core/src/indexer/materialize/rows.rs:135-138`), so SQLite deletes the earlier row. The statement succeeds, git holds the constraint and both documents, and the index silently holds only one of them. The caller gets no error at all.
 - **A column absent from SQLite is not empty (stub 00242).** Documents can carry a frontmatter key before the column is declared. The duplicate check reads only the live table (`ddb-core/src/sql_engine/ddl/unique_ops.rs:122-128`), so it never sees those values.
 - **A failed query looks like "all columns are new" (stub 00241).** `live_table_columns` turns a failed `PRAGMA` into an empty list and drops row errors (`ddb-core/src/sql_engine/ddl/unique_ops.rs:21-30`). The check is then skipped without a trace.
 - **A reused column name probes the wrong data (stub 00243).** `live_probe_column` tests the live name before it replays the renames (`ddb-core/src/sql_engine/ddl/unique_ops.rs:42-68`). After `b` is renamed to `c` and `a` is renamed to `b`, a constraint on `b` checks the old `b` data, not the old `a` data.
@@ -102,13 +103,14 @@ CHANGELOG.md                                     # Fixed entry
 - **Location**: `ddb-core/src/sql_engine/ddl/unique_ops.rs`; the guards and the second check in `ddb-core/src/sql_engine/ddl/{rename,drop,alter}.rs`, `ddb-core/src/sql_engine/{mod,transaction}.rs` and `ddb-core/src/service/sql.rs`; visibility changes only in `ddb-core/src/indexer/materialize/` and `ddb-core/src/indexer/mod.rs`
 - **Responsibility**: add and drop a `unique_together` constraint; reject an add that the documents violate, before any typedef write and again at commit.
 - **Exports**: `handle_add_unique_constraint`, `handle_drop_unique_constraint` (signatures unchanged); `check_unique_tuple` and `sql_column_type` (crate-internal, signatures in the design).
+- **New symbols**: `check_unique_tuple`, `sql_column_type`
 
 ### Module: unique_evolution_tests
 - **Maps to capability**: Pre-commit uniqueness validation; Raw unique DDL as a documented surface
 - **Location**: `ddb-core/src/service/unique_evolution_tests.rs`, registered in `ddb-core/src/service/mod.rs`
 - **Responsibility**: regression tests through `DoogatService`, in a new file because `ddb-core/src/service/schema_apply.rs` is already above the 800-line limit.
 - **Exports**: none.
-- **New symbols**: `unique_evolution_tests`, `add_unique_rejects_duplicates_held_only_in_frontmatter`, `add_unique_over_defaulted_new_column_rejects_duplicates`, `failed_add_unique_leaves_head_and_typedef_unchanged`, `add_unique_after_chained_renames_checks_the_renamed_data`, `raw_add_unique_reports_unique_violation`, `raw_drop_unique_lifts_enforcement`
+- **New symbols**: `unique_evolution_tests`, `add_unique_rejects_duplicates_held_only_in_frontmatter`, `add_unique_over_defaulted_new_column_rejects_duplicates`, `failed_add_unique_leaves_head_and_typedef_unchanged`, `add_unique_after_chained_renames_checks_the_renamed_data`, `raw_add_unique_reports_unique_violation`, `raw_drop_unique_lifts_enforcement`, `add_unique_then_duplicate_insert_in_one_transaction_fails_at_commit`
 
 ### Module: e2e and conformance
 - **Maps to capability**: Raw unique DDL as a documented surface; REST conformance

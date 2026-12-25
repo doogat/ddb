@@ -12,7 +12,7 @@ catchup: force
 
 **Design:** a reviewed design exists at `docs/dev/project-management/designs/00175-route-read-delete-through-contract-v1-design.md`. Its contracts are binding and are repeated under "Contracts" below. Its line numbers predate the 00183 module splits: use the paths in this PRD (re-grounded 2026-12-10).
 
-**Resume note (2026-12-25):** the plan gate stopped this PRD twice (`module_drift`), because the file tree below omitted files that the work must change. The tree is now complete against the plan of 2026-12-25 (`docs/dev/project-management/autopilot/split-notes/00175-route-read-delete-through-contract-v1.md`) and against a search of all callers. The design is wrong in three places; "Corrections to the design" below wins over the design text.
+**Resume note (2026-12-25):** the plan gate stopped this PRD twice (rule: module drift), because the file tree below omitted files that the work must change. The tree is now complete against the plan of 2026-12-25 (`docs/dev/project-management/autopilot/split-notes/00175-route-read-delete-through-contract-v1.md`) and against a search of all callers. The design is wrong in three places; "Corrections to the design" below wins over the design text.
 
 ## Overview
 
