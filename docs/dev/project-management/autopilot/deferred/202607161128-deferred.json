@@ -1740,6 +1740,18 @@
       "severity": "high",
       "reason": "pre-existing shared path: GitRepo::open runs the v0 to v1 migration for every CLI verb, not only schema sdl; changing it is outside this PRD's scope",
       "prd": "00186-offline-sdl-export-and-capability-handshake-v1.md"
+    },
+    {
+      "type": "out-of-scope",
+      "severity": "medium",
+      "issue": "Typedef search generates SearchConnection, and typedefs such as tag-info or sync-result still replace a fixed GraphQL type; the design contract reserves only nine names",
+      "prd": "00186-offline-sdl-export-and-capability-handshake-v1.md"
+    },
+    {
+      "type": "flaky-test",
+      "severity": "low",
+      "issue": "e2e suite at default parallelism failed 2 of 2 full runs on edb56dc with one connection reset each, on a different test each time; 641 passed with --test-threads=4. Cause not verified; ServerGuard::start in tests/e2e/common.rs drops the server stderr pipe after readiness is one suspect",
+      "prd": "00186-offline-sdl-export-and-capability-handshake-v1.md"
     }
   ]
 }

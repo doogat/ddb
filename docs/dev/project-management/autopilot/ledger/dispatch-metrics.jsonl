@@ -785,3 +785,13 @@
 {"id":"8fc8e2ab","kind":"pat","task":"9","queued_at":1798166428,"prompt_bytes":20067}
 {"id":"8fc8e2ab","ended_at":1798166449,"elapsed_s":21,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798166488,"phase":"review","prd":"00186-offline-sdl-export-and-capability-handshake-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798166505,"phase":"review","prd":"00186-offline-sdl-export-and-capability-handshake-v1.md"}
+{"id":"800b2582","kind":"ivan","task":"10","queued_at":1798166532,"prompt_bytes":6582}
+{"id":"800b2582","ended_at":1798166733,"elapsed_s":201,"outcome":"ok","detail":null}
+{"id":"2917fbc9","kind":"pat","task":"10","queued_at":1798166779,"prompt_bytes":19687}
+{"id":"2917fbc9","ended_at":1798166811,"elapsed_s":32,"outcome":"ok","detail":null}
+{"id":"36ecf906","kind":"pat","task":"11","queued_at":1798166852,"prompt_bytes":6969}
+{"id":"36ecf906","ended_at":1798166864,"elapsed_s":12,"outcome":"ok","detail":null}
+{"id":"3da5c204","kind":"pat","task":"13","queued_at":1798166924,"prompt_bytes":6599}
+{"id":"3da5c204","ended_at":1798166938,"elapsed_s":14,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798168675,"phase":"review","prd":"00186-offline-sdl-export-and-capability-handshake-v1.md"}

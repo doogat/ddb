@@ -56,3 +56,10 @@
 - Tess: the test host's monotonic clock goes back at least 100 s (the uptime test subtracts 100 s from `Instant::now()`).
 - Not tested in this task: the 503 body. Task 13 owns it, with the degraded status and `index_reachable: false`.
 - Reviewer findings noted, not fixed: Pat (LOW) `expected_capabilities()` in `tests/e2e/health_capabilities.rs` repeats `EXPECTED_FLAGS`; the name `seconds` for a range in the uptime test.
+
+## Task 10 - Capabilities tests, served-schema conformance, typedef collisions (rework cycle 1)
+
+- Ivan: "fresh clone" for the live comparison means two separate clones.
+- Ivan: built-in scalars and `__*` types are excluded from the offline vs introspection comparison.
+- Ivan: introspection omits types that nothing refers to, so the fixture uses every trait to allow strict equality (not verified in library source).
+- Reviewer findings noted, not fixed: Pat (LOW) the served-schema comparison ignores field arguments; a paired `is_some`/`unwrap` in `schema_sdl.rs`; duplicated setup in two `type_name_collisions.rs` tests.
