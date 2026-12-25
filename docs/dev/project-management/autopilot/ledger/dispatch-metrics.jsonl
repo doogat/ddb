@@ -808,3 +808,14 @@
 {"kind":"handoff","site":"build","edge":"resume","at":1798169523,"phase":"build","prd":"00175-route-read-delete-through-contract-v1.md"}
 {"kind":"handoff","site":"build","edge":"resume","at":1798169534,"phase":"build","prd":"00175-route-read-delete-through-contract-v1.md"}
 {"kind":"handoff","site":"build","edge":"leave","at":1798169721,"phase":"build","prd":"00175-route-read-delete-through-contract-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798169731,"phase":"build","prd":"00250-schema-apply-string-default-round-trips-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798169739,"phase":"build","prd":"00250-schema-apply-string-default-round-trips-v1.md"}
+{"id":"1061e08b","kind":"tess","task":"1","queued_at":1798170169,"prompt_bytes":15580}
+{"id":"1061e08b","ended_at":1798170383,"elapsed_s":214,"outcome":"ok","detail":null}
+{"id":"5b4a0da2","kind":"ivan","task":"1","queued_at":1798170452,"prompt_bytes":10298}
+{"id":"5b4a0da2","ended_at":1798170623,"elapsed_s":171,"outcome":"ok","detail":null}
+{"id":"30218bfd","kind":"deslop","task":"1","queued_at":1798170698,"prompt_bytes":11673}
+{"id":"30218bfd","ended_at":1798170713,"elapsed_s":15,"outcome":"ok","detail":null}
+{"id":"0b7540ec","kind":"pat","task":"1","queued_at":1798170720,"prompt_bytes":20704}
+{"id":"0b7540ec","ended_at":1798170748,"elapsed_s":28,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798170777,"phase":"build","prd":"00250-schema-apply-string-default-round-trips-v1.md"}
