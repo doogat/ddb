@@ -1504,6 +1504,94 @@ types:
         );
     }
 
+    /// A two-type doc: `standup` carries `first_value` and `invoice` carries
+    /// `second_value` as the raw YAML after `title_template:`.
+    fn two_templated_types(first_value: &str, second_value: &str) -> String {
+        format!(
+            r#"
+types:
+  - name: standup
+    columns:
+      - name: link
+        data_type: VARCHAR(100)
+        references: contact
+      - name: number
+        data_type: TEXT
+    title_template: {first_value}
+  - name: invoice
+    columns:
+      - name: link
+        data_type: VARCHAR(100)
+        references: contact
+      - name: number
+        data_type: TEXT
+    title_template: {second_value}
+"#
+        )
+    }
+
+    /// A `title_template` that is neither a string nor null (an unquoted
+    /// `{link.title}` is a YAML mapping) is rejected, and the error names the
+    /// offending type rather than its valid neighbour.
+    #[test]
+    fn rejects_non_string_title_template() {
+        let valid = r#""{link.title}""#;
+        for bad in ["{link.title}", "42", "[a, b]", "[]", "{}", "true"] {
+            for (yaml, bad_type, good_type) in [
+                (two_templated_types(bad, valid), "standup", "invoice"),
+                (two_templated_types(valid, bad), "invoice", "standup"),
+            ] {
+                let err = SchemaDoc::from_yaml(&yaml)
+                    .err()
+                    .unwrap_or_else(|| panic!("title_template: {bad} must be rejected"))
+                    .to_string();
+                assert!(err.contains(bad_type), "{bad}: must name {bad_type}: {err}");
+                assert!(!err.contains(good_type), "{bad}: wrong type named: {err}");
+            }
+        }
+    }
+
+    /// A null `title_template` means absent, while quoted strings (including
+    /// ones that merely look like null) are kept unchanged.
+    #[test]
+    fn null_title_template_means_absent() {
+        let kept = [
+            (r#""{link.title}""#, "{link.title}"),
+            (r#""Invoice {number}""#, "Invoice {number}"),
+            (r#""null""#, "null"),
+            (r#""~""#, "~"),
+            (r#""""#, ""),
+        ];
+        // The same two types with no `title_template` key at all.
+        let keyless: String = two_templated_types("x", "y")
+            .lines()
+            .filter(|line| !line.contains("title_template"))
+            .map(|line| format!("{line}\n"))
+            .collect();
+        let keyless = SchemaDoc::from_yaml(&keyless).expect("doc without templates parses");
+
+        for null in ["", "null", "~"] {
+            for (raw, expected) in kept {
+                for (yaml, null_at, kept_at) in [
+                    (two_templated_types(null, raw), 0, 1),
+                    (two_templated_types(raw, null), 1, 0),
+                ] {
+                    let doc = SchemaDoc::from_yaml(&yaml).expect("null and string templates parse");
+                    assert_eq!(doc.types.len(), 2);
+                    let absent = &doc.types[null_at];
+                    assert_eq!(absent.title_template, None, "null {null:?}");
+                    // No trace of the key: identical to never having written it.
+                    assert_eq!(
+                        format!("{absent:?}"),
+                        format!("{:?}", keyless.types[null_at]),
+                        "null {null:?}"
+                    );
+                    assert_eq!(doc.types[kept_at].title_template.as_deref(), Some(expected));
+                }
+            }
+        }
+    }
+
     use proptest::prelude::*;
 
     /// One generated column's expected shape: (new_name, data_type,
