@@ -188,3 +188,38 @@ fn sdl_outside_a_repo_fails() {
         .failure()
         .stdout(predicate::str::contains("type Query").not());
 }
+
+#[test]
+fn sdl_in_a_fresh_clone_prints_every_typedef() {
+    let origin = repo_with(TWO_TYPES_YAML);
+    let tmp = tempfile::tempdir().unwrap();
+    let clone = tmp.path().join("clone");
+    let cloned = std::process::Command::new("git")
+        .args(["clone", "-q"])
+        .args([origin.path(), clone.as_path()])
+        .output()
+        .unwrap();
+    assert!(
+        cloned.status.success(),
+        "git clone failed: {}",
+        String::from_utf8_lossy(&cloned.stderr)
+    );
+    assert!(
+        !clone.join(".ddb").exists(),
+        "a fresh clone must have no index"
+    );
+
+    let out = DdbTestRepo::ddb_at(&clone)
+        .args(["schema", "sdl"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "schema sdl failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let sdl = String::from_utf8(out.stdout).unwrap();
+    let ids = identifiers(&sdl);
+    assert!(ids.contains("valvelabel"), "missing valvelabel:\n{sdl}");
+    assert!(ids.contains("pumpcount"), "missing pumpcount:\n{sdl}");
+}
