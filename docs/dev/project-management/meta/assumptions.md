@@ -39,3 +39,13 @@
 - Ivan: `table_name` is unique in `type_schemas`; task 8 removes duplicates before this code runs.
 - Ivan: when both aggregate names are taken, the error has the same form as the list error. No test covers it.
 - Reviewer finding noted, not fixed: Pat (LOW) `type_name_owned` in `register_per_type_singleton_field` is a needless local. The line predates this task.
+
+## Task 8 - Keep typedefs from replacing fixed GraphQL types (rework cycle 1)
+
+- Tess: a dropped or skipped typedef leaves the SDL equal to that of a schema without it, also when a dropped duplicate is a singleton.
+- Tess: `server-capabilities` together with `server-capabilities_` gives the handshake type `ServerCapabilities__`. Only `server-capabilities_` leaves it `ServerCapabilities`.
+- Tess: a REFERENCES column to a skipped typedef keeps the generic members (`target: Doogat`, `targets`, `target_id`).
+- Not tested: the `tracing::warn!` output for dropped and skipped typedefs. The calls were checked by reading the diff.
+- Tess, open: fixed types outside the nine (for example `TagInfo`, `SyncResult`) can still be replaced by a typedef that generates the same name. Contract 3 reserves only the nine.
+- Orchestrator: added a second CHANGELOG line, for duplicate table names, beyond the one line the contract named.
+- Reviewer findings noted, not fixed: Pat (LOW) the `capabilities` typedef case in `tests/graphql_capabilities.rs` repeats a unit test (the rework design asks for it there); a redundant `Members` annotation in `type_name_collisions.rs`.
