@@ -53,7 +53,7 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   `nightly.yml` has `workflow_dispatch`. The proof is the `collision` e2e tests in the `windows-full` log.
   No decision needed, measured 2026-12-16: nightly 49820103437 (26c2c45) ran every Windows binary. The five `collision` e2e tests pass on Windows, so the CRLF fix is verified. ddb-core: 1774 passed, 5 ignored (the quarantine works).
   The same run shows two e2e tests that fail on Windows each night; see the step "Decide: two e2e tests that fail on Windows".
->>> - [ ] Apply the reworded message of the hook `reinject_contract_card.py` (waiting for the user: approve two warrant requests)
+- [x] Apply the reworded message of the hook `reinject_contract_card.py` (waiting for the user: approve two warrant requests)
   The hook is `~/.claude/hooks/reinject_contract_card.py` (buvis dotfiles, not this repo). It reads `contract_card` from the state file under the cwd and does not check that the session runs an autopilot skill.
   Answer 2026-12-22: reword the hook message. The card binds a session that runs an autopilot skill; each other session ignores it. The dotfiles commit goes through warrant.
   Prepared 2026-12-23: patch `~/.claude/docs/dev/tmp/reinject-contract-card-conditional-message.patch` (hook and its test; `git apply --check` passes). The new test fails against the old hook and all six tests pass with the patch.
@@ -62,20 +62,35 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   A request expires. To submit one again, use `~/bin/warrant request --no-wait --cwd /Users/bob --reason "..." --` and then the command:
   Request 1: `git --git-dir=/Users/bob/.buvis --work-tree=/Users/bob apply /Users/bob/.claude/docs/dev/tmp/reinject-contract-card-conditional-message.patch`
   Request 2: `git --git-dir=/Users/bob/.buvis --work-tree=/Users/bob commit -m "fix(hooks): bind the contract card only to a session that runs an autopilot skill" -- .claude/hooks/reinject_contract_card.py .claude/hooks/tests/test_reinject_contract_card.py`
+  Done, measured 2026-12-25 10:23: both requests ran with exit 0 (`warrant wait`). The dotfiles commit is d86acd2d (2026-12-25 01:46) and it is pushed (`status -sb` shows no commit ahead).
 - [x] Start /run-autopilot for the ddb backlog (waiting for the user)
   Start condition: `git status --short docs/dev/project-management/prds/backlog` prints nothing, and the Decide steps for 00250, 00251 and 00252 are done.
   The loop takes wip 00186 first: build complete, review not run.
   `autoclaude` in the ddb checkout is the unattended form of this step. State checked 2026-12-25: phase `build`, next phase `build`, 5 of 5 tasks done, no pause or park marker, no loop process.
   Run order since 2026-12-24 (maintainer decision, step "Decide: when to cut the release v0.2.8"): 00186, 00175, 00250, 00251, 00252, then the loop reports the backlog as drained.
   Each other backlog PRD has the line `eligibility: git rev-parse -q --verify refs/tags/v0.2.8` (0e39203), so the loop skips it until the tag v0.2.8 exists. After the release, start the loop again for the rest.
-13b. [ ] Resume hold PRDs 00175 and 00252: fix each PRD tree, move to backlog (waiting for the user)
+13b. [x] Resume hold PRDs 00175 and 00252: fix each PRD tree, move to backlog (waiting for the user)
   Both stalled 2026-12-25 at the plan gate (`module_drift`): the PRD tree omits files that the work must change.
   Files and resume steps: `autopilot/split-notes/`, one note for each PRD. Then start `autoclaude`.
+  Done 2026-12-25: each PRD tree lists the omitted files, and each PRD and design corrects the design errors that the planner found (text in 367cf6a, move to backlog in 0a6b6c9).
+  00175: the delete result needs `IntentEmit` and `ReloadSignal` impls; delete must keep the reindex warnings; `ReadPool::get_doogat` has four callers; `building-apps.md` documents the old shapes.
+  00252: the rebuild does not fail on a duplicate, it drops a row (`INSERT OR REPLACE`); the design now plans the REST leg when `driver_rest.rs` exists (00175 builds it).
+  Check: the gate code (`plan_expansion` in the plugin's `cli/policy.py`) with the task lists of both split notes gives 5 and 4 drift modules for the old PRD text and none for the new text.
+  The three design fixes of 00252 that no reviewer had re-checked were read against the code; no new blocker (note in the design review log). No codex re-check ran.
+>>> 13c. [ ] Start autoclaude for PRDs 00175 and 00252 (waiting for the user)
+  Run `autoclaude` in a terminal in the ddb checkout. An agent session cannot start it: the loop needs the setup token and its own sandbox.
+  The loop takes 00175, then 00252. Each other backlog PRD waits for the tag v0.2.8 (eligibility gate).
+  Start condition: `git status --short docs/dev/project-management/prds/backlog` prints nothing, and no ddb entry is in `~/.claude/autopilot-loops/`.
+  If 00175 stalls again, 00252 runs without its REST leg and reports that. Then the REST leg stays open for the release decision.
+  Free disk space, measured 2026-12-25 10:24: 44 GB. If a test fails with "database or disk is full", clean the dev profile of the five workspace crates.
+  After the loop drains, it runs agoge for about 35 minutes and then commits each changed file under `docs/dev/project-management/`. Do not edit files in this checkout until `wrapper.log` shows the agoge line.
 13a. [ ] Cut v0.2.8 with dev/bin/release (waiting for 00186, 00175, 00250-00252 and a green nightly)
   Decided by the maintainer on 2026-12-24. Conditions: PRD 00186 is reviewed and done; PRDs 00175, 00250, 00251 and 00252 are done; one nightly is green on the commit to release.
   The release workflow runs the full validation when the commit has no `full-validation/passed` status, so `macos-full` must get a runner (see the step "Check that the nightly is green").
   `dev/bin/release` is the only release path. jink PRD 00033 waits for 00250, 00251 and 00252, so this release unblocks it.
   Known flaky test until PRD 00248 ships: `concurrent_cold_start_creates_bootstrap_the_index_and_lose_no_commit` (Test run 51592298272 on 9b34b3a, 2026-12-24). It can make one validation run red; the next run decides. To run PRD 00248 before the release, delete its `eligibility:` line.
+  Measured 2026-12-25 10:25: the same test failed two more Test runs (51755776748 on abc898d, 51757531794 on 81fa0a6; 642 passed, 1 failed). That is 3 of the 9 Test runs since 2026-12-24.
+  State 2026-12-25: 00186, 00250 and 00251 are done. 00175 and 00252 are in backlog.
 - [ ] Split PRD 00206 (waiting for PRD 00180 to ship)
 - [ ] Write the jink SET ZONE note (waiting for PRD 00198 to ship)
 - [ ] Write PRD 00249 again with /create-prd; it removes the six Windows ignore marks (waiting for PRD 00191 to land)
@@ -116,6 +131,7 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Nightly 51306610353 (2026-12-23) and 51565850129 (2026-12-24), both on 5b83de5: `macos-full` was cancelled after 15 minutes with no step.
   Annotation: "The job was not acquired by Runner of type hosted even after multiple attempts" and a GitHub notice on macOS arm64 capacity. It is not a ddb defect. On 2026-12-22 the same job waited 10 minutes and then ran.
   Effect: `mark-validated` is skipped, so the nightly stays red and runs again each night. Check: `gh run list --repo doogat/ddb --workflow Nightly --limit 3`, then the jobs of the newest run.
+  Measured 2026-12-25 10:22 CET: the newest Nightly is still 51565850129 (2026-12-24, 5b83de5, failure). The run of 2026-12-25 has not started (earlier runs started between 11:13 and 11:43 CET).
   If the job gets no runner in three more runs, decide on another runner label for `macos-full` in `.github/workflows/full-validation.yml`. Optional, by the user: `gh run rerun <run id> --repo doogat/ddb --failed` (the agent token cannot start runs).
 - [ ] Run PRD 00255 stop-git-auto-maintenance-in-bundle-import
   Saved 2026-12-24 (ba8ed04), scope: repo. The discovery review step was skipped on purpose. The test repair (clone with `--no-local` in the e2e helper and its FFI twin) is 5b142c7.
