@@ -515,6 +515,35 @@ types:
 }
 
 #[test]
+fn smoke_apply_title_template_twice_converges() {
+    // The first apply creates the type together with its title template; the
+    // second apply of the same schema finds nothing to do.
+    let repo = DdbTestRepo::init();
+    let yaml = "\
+types:
+  - name: titledwidget
+    title_template: \"{label}\"
+    columns:
+      - name: label
+        data_type: TEXT
+        zone: frontmatter
+";
+    let schema = write_schema(&repo, "titledwidget", yaml);
+
+    repo.ddb()
+        .args(["schema", "apply", &schema])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("set_title_template"));
+
+    repo.ddb()
+        .args(["schema", "apply", &schema])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("no changes"));
+}
+
+#[test]
 fn unique_together_on_existing_duplicate_data_fails_clearly_via_cli() {
     // PRD 00184 task 5: adding a `unique_together` to an EXISTING type whose
     // live rows already violate it must surface a clear, non-zero CLI error
