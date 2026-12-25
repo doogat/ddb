@@ -803,3 +803,5 @@
 {"id":"6401c143","ended_at":1798169425,"elapsed_s":679,"outcome":"ok","detail":null}
 {"id":"0da8b88d","ended_at":1798169425,"elapsed_s":679,"outcome":"error","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798169449,"phase":"done","prd":"00186-offline-sdl-export-and-capability-handshake-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798169469,"phase":"done","prd":"00186-offline-sdl-export-and-capability-handshake-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798169511,"phase":"build","prd":"00186-offline-sdl-export-and-capability-handshake-v1.md"}

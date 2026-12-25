@@ -1752,6 +1752,76 @@
       "severity": "low",
       "issue": "e2e suite at default parallelism failed 2 of 2 full runs on edb56dc with one connection reset each, on a different test each time; 641 passed with --test-threads=4. Cause not verified; ServerGuard::start in tests/e2e/common.rs drops the server stderr pipe after readiness is one suspect",
       "prd": "00186-offline-sdl-export-and-capability-handshake-v1.md"
+    },
+    {
+      "cycle": 1,
+      "issue": "The read-only export writes to git history: run in a non-ddb git repo with one commit (`--repo` defaults to \".\"), `ddb schema sdl` exits 0 with base SDL, commits \"migrate: add .ddb-version (v0 \u2192 v1)\" and leaves an untracked `.ddb/` (reproduced; with no initial commit it errors but still stages `.ddb-version`)",
+      "severity": "\ud83d\udfe0",
+      "file": "ddb-core/src/git_ops/repo_core.rs:107",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "type": "deferred_decision",
+      "prd": "00186-offline-sdl-export-and-capability-handshake-v1.md"
+    },
+    {
+      "cycle": 1,
+      "issue": "Repository, index and actor initialization failures all become validation errors. Preserve their original error categories through rendering and restrict validation errors to invalid schema input.",
+      "severity": "\ud83d\udfe1",
+      "file": "ddb-cli/src/commands/schema.rs:21",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "type": "deferred_decision",
+      "prd": "00186-offline-sdl-export-and-capability-handshake-v1.md"
+    },
+    {
+      "cycle": 1,
+      "issue": "The resolver test recursively searches unrelated Rust files, including comments and tests. It can accept an unused registry call and reject unrelated literals. Remove the source scan and retain the runtime registry agreement tests.",
+      "severity": "\ud83d\udfe1",
+      "file": "ddb-server/tests/graphql_capabilities.rs:152",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "type": "deferred_decision",
+      "prd": "00186-offline-sdl-export-and-capability-handshake-v1.md"
+    },
+    {
+      "cycle": 1,
+      "issue": "The walkthrough hardcodes one developer's executable path and records the entire schema, exceeding the file-size limit and coupling verification to unrelated schema changes. Regenerate through Showboat using the workspace binary from PATH, a byte comparison and focused output extracts.",
+      "severity": "\ud83d\udfe1",
+      "file": "docs/dev/project-management/walkthroughs/00186-offline-schema-sdl.md:58",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "type": "deferred_decision",
+      "prd": "00186-offline-sdl-export-and-capability-handshake-v1.md"
+    },
+    {
+      "cycle": 1,
+      "issue": "The capability documentation omits the distinction between compiled availability and runtime configuration, and leaves the relation-negation probe implicit. Document the flag semantics and the three downstream probe mappings.",
+      "severity": "\ud83d\udfe1",
+      "file": "docs/src/technical/server.md:288",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "type": "deferred_decision",
+      "prd": "00186-offline-sdl-export-and-capability-handshake-v1.md"
+    },
+    {
+      "cycle": 2,
+      "issue": "The new capability-object tests repeat the exact flag roster and restore the redundant near-miss checks removed under R2. Compare the object against `EXPECTED_FLAGS` and assert every value is true.",
+      "severity": "\ud83d\udfe1",
+      "file": "ddb-server/src/capabilities.rs:60",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "type": "deferred_decision",
+      "prd": "00186-offline-sdl-export-and-capability-handshake-v1.md"
+    },
+    {
+      "cycle": 2,
+      "issue": "The six-flag health object is written out twice here (also at ddb-server/src/lib.rs:392) and again at tests/e2e/health_capabilities.rs:38, beside `EXPECTED_FLAGS` in that same file. Each later flag PRD must edit every copy. Compare with `capabilities_object()` in the lib tests, because capabilities.rs already pins the exact shape, and build the e2e object from `EXPECTED_FLAGS`.",
+      "severity": "\u26aa",
+      "file": "ddb-server/src/lib.rs:305",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "type": "deferred_decision",
+      "prd": "00186-offline-sdl-export-and-capability-handshake-v1.md"
     }
   ]
 }

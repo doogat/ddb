@@ -65,9 +65,10 @@ Generated: 2026-12-25 (00186 handing off to review; full catchup). Older archite
 
 ### Current (2026-12-25)
 
-- `prds/wip/`: 00186 offline SDL export and capability handshake. 5/5 tasks done, review is next.
-- Review scope warning: `work_start_sha` 76b1aae is from 2026-10-20. `76b1aae..HEAD` also holds unrelated work (dependency bumps, hold-stub triage fixes, collision-loser rendering, nosql flush, test fixes). 00186's own commits run from 6347a9f to 062d09c.
-- Loop order since 2026-12-24: 00186, 00175, 00250-00252; other backlog PRDs are gated on tag v0.2.8. 23 PRDs in `backlog/`.
+- [x] 00186 offline-sdl-export-and-capability-handshake-v1 (2 cycles, in `done/`). Open HIGH: `ddb schema sdl` commits a migration in a non-ddb git repo (hold stub 00256).
+- Loop order since 2026-12-24: 00186, 00175, 00250-00252; other backlog PRDs are gated on tag v0.2.8. 23 PRDs in `backlog/`, next is 00175.
+
+Observations: batch 202607161128.
 
 ### Batch 202607161128 history
 
