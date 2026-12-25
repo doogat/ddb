@@ -1822,6 +1822,13 @@
       "reason": "deferred by review-close",
       "type": "deferred_decision",
       "prd": "00186-offline-sdl-export-and-capability-handshake-v1.md"
+    },
+    {
+      "type": "stall",
+      "site": "plan_expansion",
+      "detail": "module_drift 5 > 1 (ddb-core/src/ffi, ddb-server/src/actor, ddb-server/src/schema, ddb-server/src/schema/base_types, docs/src/guide); 9 tasks, expansion 1.80; the PRD tree omits files the work must change; note docs/dev/project-management/autopilot/split-notes/00175-route-read-delete-through-contract-v1.md",
+      "op_id": "1cd4e514dad9",
+      "prd": "00175-route-read-delete-through-contract-v1.md"
     }
   ]
 }

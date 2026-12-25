@@ -805,3 +805,6 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1798169449,"phase":"done","prd":"00186-offline-sdl-export-and-capability-handshake-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798169469,"phase":"done","prd":"00186-offline-sdl-export-and-capability-handshake-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798169511,"phase":"build","prd":"00186-offline-sdl-export-and-capability-handshake-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798169523,"phase":"build","prd":"00175-route-read-delete-through-contract-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798169534,"phase":"build","prd":"00175-route-read-delete-through-contract-v1.md"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798169721,"phase":"build","prd":"00175-route-read-delete-through-contract-v1.md"}
