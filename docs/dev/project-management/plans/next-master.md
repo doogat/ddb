@@ -65,6 +65,7 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
 - [ ] Start /run-autopilot for the ddb backlog (waiting for the user)
   Start condition: `git status --short docs/dev/project-management/prds/backlog` prints nothing, and the Decide steps for 00250, 00251 and 00252 are done.
   The loop takes wip 00186 first: build complete, review not run.
+  `autoclaude` in the ddb checkout is the unattended form of this step. State checked 2026-12-25: phase `build`, next phase `build`, 5 of 5 tasks done, no pause or park marker, no loop process.
   Run order since 2026-12-24 (maintainer decision, step "Decide: when to cut the release v0.2.8"): 00186, 00175, 00250, 00251, 00252, then the loop reports the backlog as drained.
   Each other backlog PRD has the line `eligibility: git rev-parse -q --verify refs/tags/v0.2.8` (0e39203), so the loop skips it until the tag v0.2.8 exists. After the release, start the loop again for the rest.
 13a. [ ] Cut v0.2.8 with dev/bin/release (waiting for 00186, 00175, 00250-00252 and a green nightly)
