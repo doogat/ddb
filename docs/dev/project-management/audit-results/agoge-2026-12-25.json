@@ -1,0 +1,501 @@
+{
+ "fixture": "ddb",
+ "authorization": {
+  "route": "invocation",
+  "source": "autoclaude-drain"
+ },
+ "target_integrity": {
+  "status": "changed",
+  "violations": [
+   {
+    "phase": "lanes",
+    "kind": "tracked",
+    "path": "docs/dev/project-management/prds/hold/00175-route-read-delete-through-contract-v1.md",
+    "before": null,
+    "after": " M e92141334536f13cbc362d5d3e8911c2dabeca8e35a14c6c33ad4b0b296e5c8c"
+   }
+  ],
+  "touched": []
+ },
+ "findings": [
+  {
+   "domain": "integration",
+   "severity": "CRITICAL",
+   "paths": [
+    "ddb-core/src/id_minting.rs",
+    "ddb-core/src/service/write_helpers.rs",
+    "ddb-core/src/service/create.rs"
+   ],
+   "status": "verified",
+   "title": "Two creates in the same second both report success and one silently overwrites the other",
+   "lanes": [
+    "heidi"
+   ]
+  },
+  {
+   "domain": "journey",
+   "severity": "CRITICAL",
+   "paths": [
+    "ddb-core/src/crdt_resolver/frontmatter.rs"
+   ],
+   "status": "verified",
+   "title": "After two devices each add a column to one table, sync destroys the table",
+   "lanes": [
+    "walter"
+   ]
+  },
+  {
+   "domain": "performance",
+   "severity": "CRITICAL",
+   "paths": [
+    "ddb-core/src/consistency/singleton_sweep.rs",
+    "ddb-core/src/sync_manager"
+   ],
+   "status": "verified",
+   "title": "A sync with nothing to sync takes over 3 minutes at 1,000 typed documents",
+   "lanes": [
+    "peggy"
+   ]
+  },
+  {
+   "domain": "ux",
+   "severity": "HIGH",
+   "paths": [
+    "ddb-server/src/lib.rs",
+    "docs/src/guide/building-apps.md",
+    "docs/src/technical/server.md"
+   ],
+   "status": "verified",
+   "title": "The GraphQL playground cannot be opened from a normal browser and shows a blank page",
+   "lanes": [
+    "judy"
+   ]
+  },
+  {
+   "domain": "ux",
+   "severity": "HIGH",
+   "paths": [
+    "ddb-core/src/app_contract/error.rs"
+   ],
+   "status": "verified",
+   "title": "A mistyped table name in a SQL query shows 'internal error' over GraphQL",
+   "lanes": [
+    "judy"
+   ]
+  },
+  {
+   "domain": "integration",
+   "severity": "HIGH",
+   "paths": [
+    "ddb-core/src/service/create.rs",
+    "ddb-core/src/service/update.rs",
+    "ddb-core/src/service/write_helpers.rs",
+    "ddb-core/src/service/validation.rs"
+   ],
+   "status": "verified",
+   "title": "CLI, REST and GraphQL accept text in INTEGER columns; GraphQL then reads it as null",
+   "lanes": [
+    "heidi",
+    "walter"
+   ]
+  },
+  {
+   "domain": "integration",
+   "severity": "HIGH",
+   "paths": [
+    "ddb-core/src/service/update.rs"
+   ],
+   "status": "verified",
+   "title": "Unsetting a body-zone column reports success and changes nothing",
+   "lanes": [
+    "heidi"
+   ]
+  },
+  {
+   "domain": "integration",
+   "severity": "HIGH",
+   "paths": [
+    "ddb-core/src/service/read.rs",
+    "ddb-server/src/rest.rs",
+    "ddb-server/src/nosql_api.rs"
+   ],
+   "status": "verified",
+   "title": "A corrupt file that exists is reported as 'not found' and drops out of lists without a warning",
+   "lanes": [
+    "heidi"
+   ]
+  },
+  {
+   "domain": "journey",
+   "severity": "HIGH",
+   "paths": [
+    "ddb-core/src/service/create.rs"
+   ],
+   "status": "verified",
+   "title": "Create silently drops a TEXT column value when a body is also given",
+   "lanes": [
+    "walter"
+   ]
+  },
+  {
+   "domain": "journey",
+   "severity": "HIGH",
+   "paths": [
+    "ddb-core/src/consistency/mod.rs"
+   ],
+   "status": "verified",
+   "title": "`ddb fix` rewrites user titles by capitalizing the first letter",
+   "lanes": [
+    "walter"
+   ]
+  },
+  {
+   "domain": "journey",
+   "severity": "HIGH",
+   "paths": [
+    "ddb-core/src/parser",
+    "ddb-core/src/sql_engine/dml"
+   ],
+   "status": "verified",
+   "title": "A Markdown heading inside a TEXT value truncates reads, and a later update leaves the old tail in the file",
+   "lanes": [
+    "walter"
+   ]
+  },
+  {
+   "domain": "journey",
+   "severity": "HIGH",
+   "paths": [
+    "ddb-core/src/sync_manager",
+    "ddb-core/src/indexer/materialize"
+   ],
+   "status": "verified",
+   "title": "Two devices creating the same table offline get duplicate type files, and one side's columns become unwritable",
+   "lanes": [
+    "walter"
+   ]
+  },
+  {
+   "domain": "journey",
+   "severity": "HIGH",
+   "paths": [
+    "ddb-core/src/indexer/materialize"
+   ],
+   "status": "verified",
+   "title": "Dropped columns and their values still come back from SELECT",
+   "lanes": [
+    "walter"
+   ]
+  },
+  {
+   "domain": "release",
+   "severity": "HIGH",
+   "paths": [
+    "README.md",
+    "CHANGELOG.md"
+   ],
+   "status": "verified",
+   "title": "The published v0.2.7 macOS download does not start on a host that has only openssl@4",
+   "lanes": [
+    "wendy"
+   ]
+  },
+  {
+   "domain": "release",
+   "severity": "HIGH",
+   "paths": [
+    "ddb-server/src/schema",
+    "ddb-core/src/indexer"
+   ],
+   "status": "verified",
+   "title": "The first singleton upsert leaves body TEXT columns NULL in SQL until a reindex",
+   "lanes": [
+    "wendy"
+   ]
+  },
+  {
+   "domain": "performance",
+   "severity": "HIGH",
+   "paths": [
+    "ddb-core/src/git_ops/read.rs",
+    "ddb-core/src/indexer/rebuild.rs"
+   ],
+   "status": "verified",
+   "title": "Reindex and the first query grow quadratically with documents in one folder",
+   "lanes": [
+    "peggy"
+   ]
+  },
+  {
+   "domain": "performance",
+   "severity": "HIGH",
+   "paths": [
+    "ddb-server/src/nosql_api.rs",
+    "ddb-server/src/actor"
+   ],
+   "status": "verified",
+   "title": "Every NoSQL read rebuilds the whole NoSQL index, about 10 s per single GET at 5,000 documents",
+   "lanes": [
+    "peggy"
+   ]
+  },
+  {
+   "domain": "ux",
+   "severity": "MEDIUM",
+   "paths": [
+    "ddb-server/src/lib.rs"
+   ],
+   "status": "verified",
+   "title": "Every subscription fails in the playground with a message that blames the URL",
+   "lanes": [
+    "judy"
+   ]
+  },
+  {
+   "domain": "ux",
+   "severity": "MEDIUM",
+   "paths": [
+    "docs/src/guide/getting-started.md",
+    "ddb-cli/src/updater.rs"
+   ],
+   "status": "unverified",
+   "title": "The guide's auto-update opt-out appears to be ignored on macOS",
+   "lanes": [
+    "judy"
+   ]
+  },
+  {
+   "domain": "integration",
+   "severity": "MEDIUM",
+   "paths": [
+    "ddb-core/src/service/update.rs"
+   ],
+   "status": "verified",
+   "title": "Update accepts unknown fields that create rejects, and writes them to the file",
+   "lanes": [
+    "heidi"
+   ]
+  },
+  {
+   "domain": "journey",
+   "severity": "MEDIUM",
+   "paths": [
+    "ddb-core/src/indexer/rebuild.rs"
+   ],
+   "status": "verified",
+   "title": "`reindex` warns 'missing required field title' for every row of a table declared `title TEXT NOT NULL`",
+   "lanes": [
+    "walter"
+   ]
+  },
+  {
+   "domain": "journey",
+   "severity": "MEDIUM",
+   "paths": [
+    "ddb-core/src/sql_engine/ddl"
+   ],
+   "status": "verified",
+   "title": "Renaming or dropping a column silently breaks the title template",
+   "lanes": [
+    "walter"
+   ]
+  },
+  {
+   "domain": "journey",
+   "severity": "MEDIUM",
+   "paths": [
+    "ddb-server/src/rest.rs"
+   ],
+   "status": "verified",
+   "title": "REST create accepts an unknown body key and discards the content",
+   "lanes": [
+    "walter"
+   ]
+  },
+  {
+   "domain": "release",
+   "severity": "MEDIUM",
+   "paths": [
+    "ddb-core/src/types",
+    "CHANGELOG.md",
+    "docs/src/technical/rest-api.md"
+   ],
+   "status": "verified",
+   "title": "Large integers are silently rounded and integers are stored as floats",
+   "lanes": [
+    "wendy"
+   ]
+  },
+  {
+   "domain": "release",
+   "severity": "MEDIUM",
+   "paths": [
+    "docs/src/technical/schema-apply.md"
+   ],
+   "status": "verified",
+   "title": "Docs promise a detailed REST error for a failed schema apply, but REST returns 'internal error'",
+   "lanes": [
+    "wendy"
+   ]
+  },
+  {
+   "domain": "ux",
+   "severity": "LOW",
+   "paths": [
+    "docs/src/guide/getting-started.md"
+   ],
+   "status": "verified",
+   "title": "The first-run guide shows a status output that a new user does not get",
+   "lanes": [
+    "judy"
+   ]
+  },
+  {
+   "domain": "ux",
+   "severity": "LOW",
+   "paths": [
+    "ddb-server/src/lib.rs"
+   ],
+   "status": "verified",
+   "title": "A query with a syntax error leaves the previous response on screen",
+   "lanes": [
+    "judy"
+   ]
+  },
+  {
+   "domain": "ux",
+   "severity": "LOW",
+   "paths": [
+    "docs/src/SUMMARY.md"
+   ],
+   "status": "verified",
+   "title": "In the documentation book the User Guide comes after all the internals chapters",
+   "lanes": [
+    "judy"
+   ]
+  },
+  {
+   "domain": "ux",
+   "severity": "LOW",
+   "paths": [
+    "ddb-server/src/lib.rs"
+   ],
+   "status": "mocked",
+   "title": "Without the CDN the playground stays on its loading text with no error",
+   "lanes": [
+    "judy"
+   ]
+  },
+  {
+   "domain": "integration",
+   "severity": "LOW",
+   "paths": [
+    "ddb-core/src/app_contract"
+   ],
+   "status": "verified",
+   "title": "GraphQL sync reports every remote failure as 'internal error'",
+   "lanes": [
+    "heidi"
+   ]
+  },
+  {
+   "domain": "integration",
+   "severity": "LOW",
+   "paths": [
+    "ddb-server/src/pgwire.rs"
+   ],
+   "status": "verified",
+   "title": "PostgreSQL protocol clients get the same generic error code for every constraint violation",
+   "lanes": [
+    "heidi"
+   ]
+  },
+  {
+   "domain": "journey",
+   "severity": "LOW",
+   "paths": [
+    "ddb-core/src/schema_diff/differ.rs"
+   ],
+   "status": "verified",
+   "title": "Re-applying a schema file that keeps `rename_from` warns 'rename is unsupported' after it worked",
+   "lanes": [
+    "walter"
+   ]
+  },
+  {
+   "domain": "journey",
+   "severity": "LOW",
+   "paths": [
+    "ddb-core/src/sync_manager"
+   ],
+   "status": "verified",
+   "title": "`sync` reports 'up-to-date, 0 commits' when it has just pushed local commits",
+   "lanes": [
+    "walter"
+   ]
+  },
+  {
+   "domain": "release",
+   "severity": "LOW",
+   "paths": [
+    "ddb-server/src/rest.rs"
+   ],
+   "status": "verified",
+   "title": "Invalid YAML sent to REST schema apply is reported as a server fault",
+   "lanes": [
+    "wendy"
+   ]
+  },
+  {
+   "domain": "release",
+   "severity": "LOW",
+   "paths": [
+    "ddb-core/src/indexer",
+    "CHANGELOG.md"
+   ],
+   "status": "verified",
+   "title": "`ddb reindex` reports one bad file as two warnings",
+   "lanes": [
+    "wendy"
+   ]
+  },
+  {
+   "domain": "release",
+   "severity": "LOW",
+   "paths": [
+    "docs/src/technical/server.md"
+   ],
+   "status": "verified",
+   "title": "server.md says `updateDoogat` never returns warnings, but it does",
+   "lanes": [
+    "wendy"
+   ]
+  },
+  {
+   "domain": "release",
+   "severity": "LOW",
+   "paths": [
+    "ddb-core/src/service",
+    "ddb-core/src/sql_engine"
+   ],
+   "status": "verified",
+   "title": "A deleted document's ID can be reissued at once",
+   "lanes": [
+    "wendy"
+   ]
+  },
+  {
+   "domain": "performance",
+   "severity": "LOW",
+   "paths": [
+    "ddb-server/src/rest.rs",
+    "ddb-server/src/schema"
+   ],
+   "status": "verified",
+   "title": "A fixed-size list page gets slower as the corpus grows",
+   "lanes": [
+    "peggy"
+   ]
+  }
+ ]
+}
