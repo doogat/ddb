@@ -283,6 +283,10 @@ mod health_ready_tests {
 
         let response = health_ready(Extension(actor), Extension(StartTime(started))).await;
         assert_eq!(response.status(), axum::http::StatusCode::OK);
+        assert_eq!(
+            response.headers()[axum::http::header::CONTENT_TYPE],
+            "application/json"
+        );
 
         use axum::response::IntoResponse;
         let body = axum::body::to_bytes(response.into_response().into_body(), usize::MAX)
@@ -335,9 +339,16 @@ mod health_ready_tests {
         );
         assert_eq!(json["status"], "ok");
         assert_eq!(json["index_reachable"], true);
-        let uptime = json["uptime_seconds"]
-            .as_f64()
-            .unwrap_or_else(|| panic!("uptime_seconds must be a number; got: {json}"));
-        assert!(uptime >= 5.0, "uptime must count from start; got: {json}");
+
+        let older = ready_body(Instant::now() - std::time::Duration::from_secs(100)).await;
+        for (body, seconds) in [(&json, 5.0..60.0), (&older, 100.0..160.0)] {
+            let uptime = body["uptime_seconds"]
+                .as_f64()
+                .unwrap_or_else(|| panic!("uptime_seconds must be a number; got: {body}"));
+            assert!(
+                seconds.contains(&uptime),
+                "uptime must be seconds since start, in {seconds:?}; got: {body}"
+            );
+        }
     }
 }
