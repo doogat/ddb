@@ -68,9 +68,9 @@ Generated: 2026-12-25 (00186 handing off to review; full catchup). Older archite
 - [x] 00186 offline-sdl-export-and-capability-handshake-v1 (2 cycles, in `done/`). Open HIGH: `ddb schema sdl` commits a migration in a non-ddb git repo (hold stub 00256).
 - [!] 00175 route-read-delete-through-contract-v1 (STALLED 2026-12-25, in `hold/`): plan-expansion gate, `module_drift`; no code changed. The PRD tree omits files the work must change. Cause and resume steps: `autopilot/split-notes/00175-route-read-delete-through-contract-v1.md`.
 - [x] 00250 schema-apply-string-default-round-trips-v1 (2 cycles, in `done/`). One MEDIUM deferred: unquoted YAML scalar defaults are dropped on parse (`schema_parse.rs:43`).
-- Loop order since 2026-12-24: 00186, 00175, 00250-00252; other backlog PRDs are gated on tag v0.2.8. 00251 schema-apply-title-template-v1 is in `wip/` (build, task 1 of 7 done at 94d19db).
-
-Related context for 00251 (query `schema apply title template`, 2026-12-25): only self-hits and its hold stub 00244; no outside prior art.
+- [x] 00251 schema-apply-title-template-v1 (2 cycles, in `done/`). Four deferred items in the batch deferred JSON; hold stub 00257 (body-column rename rewrites headings that share a prefix).
+- [ ] 00252 harden-unique-together-evolution-v1 (in `backlog/`, next).
+- Loop order since 2026-12-24: 00186, 00175, 00250-00252; other backlog PRDs are gated on tag v0.2.8.
 
 Observations: batch 202607161128.
 

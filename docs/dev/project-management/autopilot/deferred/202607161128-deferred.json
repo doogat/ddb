@@ -1839,6 +1839,42 @@
       "action": "deferred",
       "reason": "deferred by review-close",
       "prd": "00250-schema-apply-string-default-round-trips-v1.md"
+    },
+    {
+      "type": "deferred_decision",
+      "cycle": 1,
+      "severity": "high",
+      "issue": "Body-column renames can rewrite headings that share the old name prefix. Design review dispatch 3 excluded this existing heading-matching defect from the buffered-read fix",
+      "file": "ddb-core/src/sql_engine/ddl/rename.rs:356",
+      "reason": "deferred by review-close",
+      "prd": "00251-schema-apply-title-template-v1.md"
+    },
+    {
+      "type": "deferred_decision",
+      "cycle": 1,
+      "severity": "medium",
+      "issue": "differ.rs (2175 lines), desired.rs (1737), plan.rs (1622) and service/schema_apply.rs (1990) exceed the 800-line limit; all were already over and this diff grows them, mostly with inline tests",
+      "file": "ddb-core/src/schema_diff/differ.rs:909",
+      "reason": "deferred by review-close; follow-up split",
+      "prd": "00251-schema-apply-title-template-v1.md"
+    },
+    {
+      "type": "deferred_decision",
+      "cycle": 1,
+      "severity": "medium",
+      "issue": "ALTER TABLE SET TITLE TEMPLATE over plain SQL still accepts a multi-line template: a standalone --- line corrupts the typedef",
+      "file": "ddb-core/src/sql_engine/ddl/zone_ops.rs",
+      "reason": "pre-existing over SQL; cycle 1 rework closes only the schema apply input",
+      "prd": "00251-schema-apply-title-template-v1.md"
+    },
+    {
+      "type": "deferred_decision",
+      "cycle": 2,
+      "severity": "low",
+      "issue": "schema-apply.md op-order paragraph is wrong: the code sorts only DropColumn and SetTitleTemplate, and renames stay interleaved by type",
+      "file": "docs/src/technical/schema-apply.md:62",
+      "reason": "deferred by review-close",
+      "prd": "00251-schema-apply-title-template-v1.md"
     }
   ]
 }
