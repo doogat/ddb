@@ -1,3 +1,4 @@
+use ddb_core::types::{ColumnDef, OnDeleteAction, TableSchema, Zone};
 use ddb_server::actor::ActorHandle;
 use ddb_server::events::EventBus;
 use ddb_server::read_pool::ReadPool;
@@ -87,12 +88,12 @@ async fn capabilities_query_rejects_unknown_subfield() {
         !response.errors.is_empty(),
         "querying a non-existent `enabled` subfield must surface a GraphQL error"
     );
-    // Bind to intent: the type is named `Capabilities` and exposes exactly
-    // `version` and `flags`, nothing more.
-    let data = run_query(r#"{ __type(name: "Capabilities") { fields { name } } }"#).await;
+    // Bind to intent: the type is named `ServerCapabilities` and exposes
+    // exactly `version` and `flags`, nothing more.
+    let data = run_query(r#"{ __type(name: "ServerCapabilities") { fields { name } } }"#).await;
     let mut names: Vec<&str> = data["__type"]["fields"]
         .as_array()
-        .unwrap_or_else(|| panic!("type `Capabilities` must exist; got: {data}"))
+        .unwrap_or_else(|| panic!("type `ServerCapabilities` must exist; got: {data}"))
         .iter()
         .filter_map(|f| f["name"].as_str())
         .collect();
@@ -115,7 +116,7 @@ async fn capabilities_types_are_non_null_string_and_string_list() {
     let data = run_query(
         r#"{
             query: __type(name: "Query") { fields { name type { ...T } } }
-            caps: __type(name: "Capabilities") { fields { name type { ...T } } }
+            caps: __type(name: "ServerCapabilities") { fields { name type { ...T } } }
         }
         fragment T on __Type {
             kind name ofType { kind name ofType { kind name ofType { kind name } } }
@@ -135,17 +136,64 @@ async fn capabilities_types_are_non_null_string_and_string_list() {
     let cap_field = field_type("query", "capabilities");
     let inner = expect_non_null(&cap_field, "Query.capabilities");
     assert_eq!(inner["kind"], "OBJECT", "got: {cap_field}");
-    assert_eq!(inner["name"], "Capabilities", "got: {cap_field}");
+    assert_eq!(inner["name"], "ServerCapabilities", "got: {cap_field}");
 
     let version = field_type("caps", "version");
-    let inner = expect_non_null(&version, "Capabilities.version");
+    let inner = expect_non_null(&version, "ServerCapabilities.version");
     assert_eq!(inner["name"], "String", "got: {version}");
 
     let flags = field_type("caps", "flags");
-    let list = expect_non_null(&flags, "Capabilities.flags");
+    let list = expect_non_null(&flags, "ServerCapabilities.flags");
     assert_eq!(list["kind"], "LIST", "got: {flags}");
-    let item = expect_non_null(&list["ofType"], "Capabilities.flags items");
+    let item = expect_non_null(&list["ofType"], "ServerCapabilities.flags items");
     assert_eq!(item["name"], "String", "got: {flags}");
+}
+
+#[tokio::test]
+async fn capabilities_query_is_unaffected_by_a_capabilities_typedef() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (actor, pool) = setup(tmp.path()).await;
+    let typedef = TableSchema {
+        table_name: "capabilities".into(),
+        columns: vec![ColumnDef {
+            name: "region".into(),
+            data_type: "TEXT".into(),
+            references: None,
+            zone: Some(Zone::Frontmatter),
+            required: false,
+            search_boost: None,
+            allowed_values: None,
+            default_value: None,
+            on_delete: OnDeleteAction::Restrict,
+        }],
+        crdt_strategy: None,
+        template_sections: vec![],
+        folder: false,
+        stale_after_days: None,
+        title_template: None,
+        origin: None,
+        unique_together: None,
+        search_key: None,
+        singleton: false,
+    };
+    let schema = ddb_server::schema::build_schema(actor, pool, vec![typedef], None)
+        .expect("schema must build");
+
+    let response = schema.execute("{ capabilities { version flags } }").await;
+    assert!(
+        response.errors.is_empty(),
+        "expected no GraphQL errors, got: {:?}",
+        response.errors
+    );
+    assert_eq!(
+        response.data.into_json().unwrap(),
+        serde_json::json!({
+            "capabilities": {
+                "version": ddb_server::capabilities::version(),
+                "flags": ddb_server::capabilities::capabilities(),
+            },
+        })
+    );
 }
 
 /// Concatenated source of every `.rs` file under `src/schema/`.

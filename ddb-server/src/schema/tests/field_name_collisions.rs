@@ -4,20 +4,20 @@
 use super::*;
 
 /// `(member name, member type)` in declaration order.
-type Members = Vec<(String, String)>;
+pub(super) type Members = Vec<(String, String)>;
 
-fn typedef(name: &str) -> TableSchema {
+pub(super) fn typedef(name: &str) -> TableSchema {
     make_table_schema(name, vec![simple_column("label")])
 }
 
-fn singleton(name: &str) -> TableSchema {
+pub(super) fn singleton(name: &str) -> TableSchema {
     TableSchema {
         singleton: true,
         ..typedef(name)
     }
 }
 
-fn try_sdl(schemas: Vec<TableSchema>) -> Result<String, String> {
+pub(super) fn try_sdl(schemas: Vec<TableSchema>) -> Result<String, String> {
     let tmp = tempfile::tempdir().unwrap();
     let (actor, pool) = test_actor_and_pool(tmp.path());
     build_schema(actor, pool, schemas, None).map(|schema| schema.sdl())
@@ -27,7 +27,7 @@ fn try_sdl(schemas: Vec<TableSchema>) -> Result<String, String> {
 ///
 /// Descriptions go first: some contain `}`, which `sdl_type_members` takes
 /// for the end of the type block.
-fn members(sdl: &str, name: &str) -> Members {
+pub(super) fn members(sdl: &str, name: &str) -> Members {
     let undescribed: String = sdl.split("\"\"\"").step_by(2).collect();
     let mut depth = 0_usize;
     let mut bare = String::new();
@@ -52,12 +52,12 @@ fn query_fields(schemas: Vec<TableSchema>) -> Members {
     members(&sdl, "Query")
 }
 
-fn has(fields: &Members, name: &str) -> bool {
+pub(super) fn has(fields: &Members, name: &str) -> bool {
     fields.iter().any(|(field, _)| field == name)
 }
 
 /// Type of the member called exactly `name`, which must be declared once.
-fn type_of<'a>(fields: &'a Members, name: &str) -> &'a str {
+pub(super) fn type_of<'a>(fields: &'a Members, name: &str) -> &'a str {
     let types: Vec<&str> = fields
         .iter()
         .filter(|(field, _)| field == name)
@@ -312,7 +312,10 @@ async fn typedef_without_a_collision_only_adds_its_plain_names() {
 }
 
 /// Execute `request` and return its data, failing on any GraphQL error.
-async fn run(schema: &async_graphql::dynamic::Schema, request: &str) -> serde_json::Value {
+pub(super) async fn run(
+    schema: &async_graphql::dynamic::Schema,
+    request: &str,
+) -> serde_json::Value {
     let res = schema.execute(request).await;
     assert!(
         res.errors.is_empty(),
@@ -323,7 +326,7 @@ async fn run(schema: &async_graphql::dynamic::Schema, request: &str) -> serde_js
 }
 
 /// Run each SQL statement through the public `executeSql` mutation.
-async fn seed(actor: &ActorHandle, pool: &ReadPool, statements: &[&str]) {
+pub(super) async fn seed(actor: &ActorHandle, pool: &ReadPool, statements: &[&str]) {
     let seeder = build_schema(actor.clone(), pool.clone(), vec![], None).unwrap();
     for sql in statements {
         let request = format!(r#"mutation {{ executeSql(sql: "{sql}") {{ message }} }}"#);
