@@ -22,3 +22,10 @@
 - Ivan: the walkthrough calls the freshly built target/debug/ddb binary by absolute path rather than the PATH ddb, which may be an older install.
 - Ivan: the schema-apply YAML shape used in the walkthrough (types: -> name/columns: -> name/data_type) was discovered by trial against the CLI's own error messages, not by reading schema-apply source (out of allowlist).
 - dev/local/walkthroughs/ is globally gitignored in this environment (00001-structured-fields-input.md is also untracked), so the new walkthrough file is a local artifact, not committed.
+
+## Task 6 - Refresh the index before rendering offline SDL (rework cycle 1)
+
+- Tess: the service lowercases typedef names, so the `bookMark` / `book-mark` test renames the title in the file and commits with git.
+- Tess: a damaged but current index makes `render_sdl` return `Err`; an implementation that repairs the index would fail that test. The test finds the `.db` file in `.ddb/` and needs the column `doogats.path`.
+- Tess: the rebuild error text is the OS cause (`Is a directory`); it names neither the lock file nor the repo.
+- Reviewer finding dismissed: Pat (LOW) noted five tests beyond the five listed cases. They come from the adversarial round (step 2.9) and stay.

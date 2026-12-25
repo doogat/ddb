@@ -731,3 +731,17 @@
 {"id":"15027365","ended_at":1798162871,"elapsed_s":1666,"outcome":"ok","detail":null}
 {"id":"2778e953","ended_at":1798162871,"elapsed_s":967,"outcome":"error","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798162885,"phase":"review","prd":"00186-offline-sdl-export-and-capability-handshake-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798162908,"phase":"review","prd":"00186-offline-sdl-export-and-capability-handshake-v1.md"}
+{"id":"8ce5bc30","kind":"tess","task":"6","queued_at":1798162959,"prompt_bytes":23084}
+{"id":"8ce5bc30","ended_at":1798163272,"elapsed_s":313,"outcome":"ok","detail":null}
+{"id":"d2a9ea03","kind":"devon","task":"6","queued_at":1798163303,"prompt_bytes":2568}
+{"id":"d2a9ea03","ended_at":1798163644,"elapsed_s":341,"outcome":"ok","detail":null}
+{"id":"d70bea19","kind":"tess","task":"6","queued_at":1798163656,"prompt_bytes":10041}
+{"id":"d70bea19","ended_at":1798164110,"elapsed_s":454,"outcome":"ok","detail":null}
+{"id":"eeecdb2a","kind":"ivan","task":"6","queued_at":1798164134,"prompt_bytes":25727}
+{"id":"eeecdb2a","ended_at":1798164228,"elapsed_s":94,"outcome":"ok","detail":null}
+{"id":"62f615b0","kind":"pat","task":"6","queued_at":1798164269,"prompt_bytes":33448}
+{"id":"62f615b0","ended_at":1798164319,"elapsed_s":50,"outcome":"ok","detail":"native agent route"}
+{"id":"1b185b6d","kind":"tess","task":"7","queued_at":1798164326,"prompt_bytes":33776}
+{"id":"1b185b6d","ended_at":1798164332,"elapsed_s":6,"outcome":"killed","detail":"rendered, never dispatched: task-boundary handoff"}
+{"kind":"handoff","site":"review","edge":"leave","at":1798164350,"phase":"review","prd":"00186-offline-sdl-export-and-capability-handshake-v1.md"}
