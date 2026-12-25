@@ -941,3 +941,5 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1798187449,"phase":"done","prd":"00251-schema-apply-title-template-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798187466,"phase":"done","prd":"00251-schema-apply-title-template-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798187500,"phase":"build","prd":"00251-schema-apply-title-template-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798187512,"phase":"build","prd":"00252-harden-unique-together-evolution-v1.md"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798188239,"phase":"build","prd":"00252-harden-unique-together-evolution-v1.md"}

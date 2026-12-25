@@ -69,7 +69,7 @@ Generated: 2026-12-25 (00186 handing off to review; full catchup). Older archite
 - [!] 00175 route-read-delete-through-contract-v1 (STALLED 2026-12-25, in `hold/`): plan-expansion gate, `module_drift`; no code changed. The PRD tree omits files the work must change. Cause and resume steps: `autopilot/split-notes/00175-route-read-delete-through-contract-v1.md`.
 - [x] 00250 schema-apply-string-default-round-trips-v1 (2 cycles, in `done/`). One MEDIUM deferred: unquoted YAML scalar defaults are dropped on parse (`schema_parse.rs:43`).
 - [x] 00251 schema-apply-title-template-v1 (2 cycles, in `done/`). Four deferred items in the batch deferred JSON; hold stub 00257 (body-column rename rewrites headings that share a prefix).
-- [ ] 00252 harden-unique-together-evolution-v1 (in `backlog/`, next).
+- [!] 00252 harden-unique-together-evolution-v1 (STALLED 2026-12-25, in `hold/`): plan-expansion gate, `module_drift`; no code changed. Design is done. Resume steps: `autopilot/split-notes/00252-harden-unique-together-evolution-v1.md`.
 - Loop order since 2026-12-24: 00186, 00175, 00250-00252; other backlog PRDs are gated on tag v0.2.8.
 
 Observations: batch 202607161128.
