@@ -822,6 +822,7 @@ mod tests {
             ("call", None, Some("NOW()")),
             ("longer", None, Some("CURRENT_TIMESTAMPS")),
             ("suffixed", None, Some("NOT_CURRENT_TIMESTAMP")),
+            ("replaced", Some("active"), Some("CURRENT_TIMESTAMP")),
         ]);
         assert_eq!(
             warnings,
@@ -831,6 +832,7 @@ mod tests {
                 default_warning("call"),
                 default_warning("longer"),
                 default_warning("suffixed"),
+                default_warning("replaced"),
             ]
         );
     }
@@ -842,6 +844,7 @@ mod tests {
             ("stamp", None, Some("CURRENT_TIMESTAMP")),
             ("lower", None, Some("current_timestamp")),
             ("mixed", None, Some("Current_Timestamp")),
+            ("padded", None, Some("  CURRENT_TIMESTAMP  ")),
         ]);
         assert!(warnings.is_empty(), "{warnings:?}");
     }
