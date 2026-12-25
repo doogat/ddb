@@ -198,7 +198,8 @@ impl<'a> SqlEngine<'a> {
                 .expect("regex guarantees group 1 or 2")
                 .as_str();
             let template = caps.get(3).expect("regex guarantees group 3").as_str();
-            return Ok(Some(self.handle_title_template(table, Some(template))?));
+            let template = template.replace("''", "'");
+            return Ok(Some(self.handle_title_template(table, Some(&template))?));
         }
         if let Some(caps) = re_drop_title_template().captures(sql) {
             let table = caps
