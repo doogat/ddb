@@ -222,5 +222,141 @@
     "issue": "The capability-flag contract (a flag means \"present in this binary\", not a config toggle) and the meaning of each flag are not documented, although the PRD risk mitigation asks for it",
     "file": "docs/src/technical/server.md:296",
     "reason": "duplicate of R32, which carries it"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "high",
+    "issue": "The new fallback can break an existing schema with singleton typedefs `capabilities_singleton` followed by `capabilities`. The first takes the second's only fallback. Add regression cases for both orders and document the resulting build failure or additional rename in the migration guidance.",
+    "file": "ddb-server/src/schema/per_type_queries.rs:163",
+    "reason": "accepted and documented behavior: rework design Risks, docs/src/technical/server.md:407 and :409, both orders pinned with singleton typedefs tags and tags_singleton at ddb-server/src/schema/tests/field_name_collisions.rs:221"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`capabilities_object_keys_equal_flags_and_omit_unsupported_names` cannot fail while the exact-object test at ddb-server/src/capabilities.rs:60 and the flag pin both pass. It brings back the near-miss repetition that prior finding R2 asked to remove. Delete it and move its \"absent, never false\" comment to the exact-object test.",
+    "file": "ddb-server/src/capabilities.rs:75",
+    "reason": "duplicate of R7, which carries it"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`capabilities_query_is_unaffected_by_a_capabilities_typedef` builds a `capabilities` typedef and checks the handshake result. `capabilities_typedef_does_not_replace_the_handshake_type` (ddb-server/src/schema/tests/type_name_collisions.rs:127) and `rows_of_a_capabilities_typedef_resolve_beside_the_handshake` (ddb-server/src/schema/tests/type_name_collisions.rs:162) already assert the same. Delete this copy and its hand-built `TableSchema`.",
+    "file": "ddb-server/tests/graphql_capabilities.rs:153",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The live conformance comparison discards every field argument and type kind. A missing `where` argument or changed argument type passes unnoticed. Compare argument names, types and declaration kinds on both sides.",
+    "file": "tests/e2e/schema_sdl.rs:245",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The collision tests implement a second SDL parser using description splitting, parentheses counting and line splitting. Reuse `async_graphql::parser::parse_schema`, already used by the freshness tests, while preserving duplicate-field checks.",
+    "file": "ddb-server/src/schema/tests/field_name_collisions.rs:30",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "The new capability-object tests repeat the exact flag roster and restore the redundant near-miss checks removed under R2. Compare the object against `EXPECTED_FLAGS` and assert every value is true.",
+    "file": "ddb-server/src/capabilities.rs:60",
+    "reason": "same defect as R3, raised by two reviewers in separate rows; the gate counts each row as single-voice and creates no task"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The healthy and degraded readiness tests independently copy all six capability names. Use `capabilities_object()` for both response comparisons and retain the independent registry pin in its own module.",
+    "file": "ddb-server/src/lib.rs:302",
+    "reason": "duplicate of R17, which carries it"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The e2e expected health object duplicates the existing `EXPECTED_FLAGS` roster. Build the expected object from that independent fixture so each new flag requires one fixture change.",
+    "file": "tests/e2e/health_capabilities.rs:38",
+    "reason": "duplicate of R17, which carries it"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The unchanged-field regression test filters out baseline members before comparison, hiding removed fixed fields. Compare the complete result with the baseline plus the two expected additions.",
+    "file": "ddb-server/src/schema/tests/field_name_collisions.rs:295",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The handshake assertion accepts any scalar or unrelated object that is neither a connection nor a list. Assert `ServerCapabilities!` for these fixtures, which contain no competing handshake type.",
+    "file": "ddb-server/src/schema/tests/field_name_collisions.rs:76",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The new freshness suite duplicates repository setup, HEAD reading, worktree snapshots and identifier extraction from `render_sdl_offline.rs`. Share these fixtures through a common server-test module.",
+    "file": "ddb-server/tests/render_sdl_freshness.rs:131",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The rebuild-failure assertion accepts either the operating-system error or the lock filename. Require the actual failure cause so a message containing only the filename cannot satisfy the regression.",
+    "file": "ddb-server/tests/render_sdl_freshness.rs:405",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The new collision tests never check the required warning count or diagnostic content. Capture tracing events and assert one warning per fallback, duplicate or reserved typedef, including the affected names.",
+    "file": "ddb-server/src/schema/mod.rs:127",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The walkthrough expands the temporary path while constructing the EXIT trap, causing the shell to interpret that path again during cleanup. Regenerate all three blocks with `trap 'rm -rf -- \"$d\"' EXIT`.",
+    "file": "docs/dev/project-management/walkthroughs/00186-offline-schema-sdl.md:11",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The recorded fast-test gate identifies `edb56dc`, while the review ends at `41b7c73`. Check `git diff --exit-code edb56dc 41b7c73 -- Cargo.toml Cargo.lock .cargo ddb-core ddb-cli ddb-server tests` to establish whether the recorded results cover the reviewed code.",
+    "file": "N/A",
+    "reason": "check run in this cycle: the git diff exits 0, so the recorded test run covers the reviewed code"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "low",
+    "issue": "The six-flag health object is written out twice here (also at ddb-server/src/lib.rs:392) and again at tests/e2e/health_capabilities.rs:38, beside `EXPECTED_FLAGS` in that same file. Each later flag PRD must edit every copy. Compare with `capabilities_object()` in the lib tests, because capabilities.rs already pins the exact shape, and build the e2e object from `EXPECTED_FLAGS`.",
+    "file": "ddb-server/src/lib.rs:305",
+    "reason": "same defect as R8 and R9, raised by two reviewers in separate rows; the gate counts each row as single-voice and creates no task"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Typedefs with any of nine reserved names are skipped from the schema, which the PRD does not ask for. Reproduced with `suggestion`: `schema sdl --out --log-level error` exited 0, printed nothing, and wrote SDL without its column. Unparseable typedefs are also dropped with only a log warning (ddb-core/src/service/utility.rs:66), so a codegen artifact can be incomplete without failing",
+    "file": "ddb-server/src/schema/mod.rs:142",
+    "reason": "single-voice"
   }
 ]
