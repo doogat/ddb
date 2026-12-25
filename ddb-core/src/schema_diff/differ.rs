@@ -748,6 +748,7 @@ mod tests {
                 Some("'Bob''s Battlestation'"),
             ),
             ("status", Some("active"), Some("'active'")),
+            ("flag", Some("true"), Some("TRUE")),
         ]);
         assert!(warnings.is_empty(), "{warnings:?}");
     }
@@ -809,9 +810,35 @@ mod tests {
     }
 
     #[test]
+    fn desired_default_the_writer_cannot_store_reports_unsupported() {
+        let warnings = default_warnings(&[
+            ("word", None, Some("active")),
+            ("neither", None, None),
+            ("typo", None, Some("some_typo")),
+            ("call", None, Some("NOW()")),
+            ("longer", None, Some("CURRENT_TIMESTAMPS")),
+            ("suffixed", None, Some("NOT_CURRENT_TIMESTAMP")),
+        ]);
+        assert_eq!(
+            warnings,
+            vec![
+                default_warning("word"),
+                default_warning("typo"),
+                default_warning("call"),
+                default_warning("longer"),
+                default_warning("suffixed"),
+            ]
+        );
+    }
+
+    #[test]
     fn current_timestamp_default_matches_a_live_column_without_default() {
         // The writer stores nothing for CURRENT_TIMESTAMP.
-        let warnings = default_warnings(&[("stamp", None, Some("CURRENT_TIMESTAMP"))]);
+        let warnings = default_warnings(&[
+            ("stamp", None, Some("CURRENT_TIMESTAMP")),
+            ("lower", None, Some("current_timestamp")),
+            ("mixed", None, Some("Current_Timestamp")),
+        ]);
         assert!(warnings.is_empty(), "{warnings:?}");
     }
 
@@ -820,10 +847,15 @@ mod tests {
         let warnings = default_warnings(&[
             ("boolish", Some("TRUE"), Some("TRUE")),
             ("quoted", Some("'active'"), Some("'active'")),
+            ("bare", Some("backlog"), Some("backlog")),
         ]);
         assert_eq!(
             warnings,
-            vec![default_warning("boolish"), default_warning("quoted")]
+            vec![
+                default_warning("boolish"),
+                default_warning("quoted"),
+                default_warning("bare"),
+            ]
         );
     }
 
