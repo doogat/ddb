@@ -88,7 +88,15 @@ impl SchemaDoc {
                     if key == "columns" {
                         return Some(("columns".to_string(), from_serde_yaml(columns.clone())));
                     }
-                    Some((key.to_string(), from_serde_yaml(v.clone())))
+                    // Block scalars end in a line break, which the stored
+                    // typedef drops; keeping it would never converge.
+                    let v = match v.as_str() {
+                        Some(s) if key == "title_template" => {
+                            s.trim_end_matches(['\n', '\r']).into()
+                        }
+                        _ => v.clone(),
+                    };
+                    Some((key.to_string(), from_serde_yaml(v)))
                 })
                 .collect();
 
