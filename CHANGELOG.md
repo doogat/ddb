@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **server**: generated GraphQL types now follow typedef path order, so the same repo gives the same schema whatever the index history.
 - **nosql**: a NoSQL read (`ddb scan` and the NoSQL HTTP reads) now flushes its index rebuild to disk once, not once per document. A read is about twice as fast (measured on macOS with 21 documents: 168 ms before, 87 ms after). A read still rebuilds the index, so its cost still grows with the number of documents.
 - **service**: an update that sets `type` to a name with no registered `_typedef` now returns an `UNREGISTERED_TYPE_BASE_ONLY` warning on every interface with update (CLI stderr, GraphQL `extensions.warnings`, REST `warnings`, FFI `UpdateResultRecord.warnings`). The update still lands. (PRD 00177)
 - **rest**: BREAKING: `fields` on `POST /rest/doogats` and `PUT /rest/doogats/:id` is now a JSON object (`"fields": { "done": true, "priority": 3 }`) instead of a JSON-encoded string. Booleans and numbers keep their type; a top-level `null` omits the key on create and unsets it on update. The old string form now returns HTTP 400 `VALIDATION_ERROR` and is never reparsed. Direct beta migration, no deprecation window (maintainer decision): send the object instead of `JSON.stringify(...)` of it. (PRD 00178)

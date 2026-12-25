@@ -99,14 +99,15 @@ pub fn build_schema(
 
 /// Render the GraphQL SDL for the repo at `repo_path` without serving it:
 /// builds the same schema the live server builds and binds no listener.
+/// Refreshes the derived index from HEAD first; a failed refresh is an error.
 pub async fn render_sdl(repo_path: std::path::PathBuf) -> Result<String, String> {
     use crate::events::EventBus;
     use ddb_core::service::DoogatService;
 
-    let type_schemas = DoogatService::open(&repo_path)
-        .map_err(|e| e.to_string())?
-        .list_type_schemas()
-        .map_err(|e| e.to_string())?;
+    let svc = DoogatService::open(&repo_path).map_err(|e| e.to_string())?;
+    svc.rebuild_if_stale().map_err(|e| e.to_string())?;
+    let type_schemas = svc.list_type_schemas().map_err(|e| e.to_string())?;
+    drop(svc);
 
     let event_bus = EventBus::new();
     let actor = ActorHandle::spawn(

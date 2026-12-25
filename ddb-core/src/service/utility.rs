@@ -47,9 +47,10 @@ impl<G: GitBackend, I: IndexPort> DoogatService<G, I> {
     }
 
     pub fn list_type_schemas(&self) -> Result<Vec<TableSchema>> {
+        // Path order keeps the result the same however the index was built.
         let rows = self
             .index
-            .query_raw("SELECT path FROM doogats WHERE type = '_typedef'")?;
+            .query_raw("SELECT path FROM doogats WHERE type = '_typedef' ORDER BY path")?;
         let mut schemas = Vec::new();
         for row in rows {
             if let Some(path) = row.first() {
