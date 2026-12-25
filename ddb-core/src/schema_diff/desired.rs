@@ -1605,6 +1605,80 @@ types:
         }
     }
 
+    /// The parsed templates of `two_templated_types(first, second)`.
+    fn parsed_templates(first: &str, second: &str) -> Vec<Option<String>> {
+        SchemaDoc::from_yaml(&two_templated_types(first, second))
+            .expect("templated doc parses")
+            .types
+            .into_iter()
+            .map(|t| t.title_template)
+            .collect()
+    }
+
+    /// Literal, folded and quoted spellings with trailing line breaks parse
+    /// to the same value as the plain one-line template.
+    #[test]
+    fn title_template_trailing_line_breaks_are_trimmed() {
+        for text in ["Invoice {number}", "Standup {link.title}"] {
+            let plain = format!("\"{text}\"");
+            let expected = vec![Some(text.to_string()); 2];
+            assert_eq!(parsed_templates(&plain, &plain), expected);
+            for spelled in [
+                format!("|\n      {text}"),
+                format!(">\n      {text}"),
+                format!("|+\n      {text}\n\n"),
+                format!(">+\n      {text}\n\n"),
+                format!(r#""{text}\n""#),
+                format!(r#""{text}\n\n\n""#),
+                format!(r#""{text}\r""#),
+                format!(r#""{text}\r\n""#),
+                format!(r#""{text}\n\r""#),
+            ] {
+                assert_eq!(
+                    parsed_templates(&spelled, &plain),
+                    expected,
+                    "{spelled:?} first"
+                );
+                assert_eq!(
+                    parsed_templates(&plain, &spelled),
+                    expected,
+                    "{spelled:?} last"
+                );
+            }
+        }
+    }
+
+    /// Only trailing line breaks go: spaces, tabs, leading and inner line
+    /// breaks all stay.
+    #[test]
+    fn title_template_keeps_trailing_spaces_and_inner_line_breaks() {
+        for (raw, expected) in [
+            (r#""x  ""#, "x  "),
+            (r#""y  \n""#, "y  "),
+            (r#""x\n ""#, "x\n "),
+            (r#""x\t\r\n""#, "x\t"),
+            ("|\n      x  ", "x  "),
+            (r#"" x\n""#, " x"),
+            (r#""\nx\n""#, "\nx"),
+            (r#""a\r\nb\n""#, "a\r\nb"),
+            ("|\n      a\n      b", "a\nb"),
+            (r#""x\\n""#, "x\\n"),
+            (r#""\n""#, ""),
+        ] {
+            let expected = Some(expected.to_string());
+            assert_eq!(
+                parsed_templates(raw, r#""z""#),
+                [expected.clone(), Some("z".to_string())],
+                "{raw:?} first"
+            );
+            assert_eq!(
+                parsed_templates(r#""z""#, raw),
+                [Some("z".to_string()), expected],
+                "{raw:?} last"
+            );
+        }
+    }
+
     use proptest::prelude::*;
 
     /// One generated column's expected shape: (new_name, data_type,

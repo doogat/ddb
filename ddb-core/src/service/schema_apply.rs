@@ -1928,6 +1928,50 @@ types:
         assert!(fourth.value.ops.is_empty(), "{:?}", fourth.value.ops);
     }
 
+    /// Two types whose `title_template`, the last key of each, is a block
+    /// scalar: literal on `widget`, folded on `gadget`.
+    const BLOCK_TITLE_TEMPLATES: &str = "\
+types:
+  - name: widget
+    columns:
+      - name: label
+        data_type: VARCHAR(255)
+        zone: frontmatter
+    title_template: |
+      Widget {label}
+  - name: gadget
+    columns:
+      - name: serial
+        data_type: TEXT
+        zone: frontmatter
+    title_template: >
+      Gadget {serial}
+";
+
+    #[test]
+    fn apply_converges_for_block_scalar_title_template() {
+        let (_tmp, mut svc) = fresh_svc();
+        svc.apply_schema(cmd(BLOCK_TITLE_TEMPLATES, false, false))
+            .unwrap();
+        for (name, expected) in [("widget", "Widget {label}"), ("gadget", "Gadget {serial}")] {
+            let schema = svc.describe_type(name).unwrap().unwrap();
+            assert_eq!(schema.title_template.as_deref(), Some(expected));
+        }
+
+        let second = svc
+            .apply_schema(cmd(BLOCK_TITLE_TEMPLATES, false, false))
+            .unwrap();
+        assert!(second.value.ops.is_empty(), "{:?}", second.value.ops);
+        assert!(second.warnings.is_empty(), "{:?}", second.warnings);
+
+        // A real change to a block template must still be planned.
+        let changed = BLOCK_TITLE_TEMPLATES.replace("Gadget {", "Device {");
+        let third = svc.apply_schema(cmd(&changed, false, false)).unwrap();
+        assert_eq!(op_kinds(&third.value), ["set_title_template"]);
+        let schema = svc.describe_type("gadget").unwrap().unwrap();
+        assert_eq!(schema.title_template.as_deref(), Some("Device {serial}"));
+    }
+
     /// Type `task` with a REFERENCES column `link` and a template that
     /// dereferences it.
     const TASK_TEMPLATE_OVER_LINK: &str = "\
