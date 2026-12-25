@@ -925,3 +925,13 @@
 {"id":"11c19421","kind":"pat","task":"10","queued_at":1798184077,"prompt_bytes":5587}
 {"id":"11c19421","ended_at":1798184090,"elapsed_s":13,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798185525,"phase":"review","prd":"00251-schema-apply-title-template-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798185540,"phase":"review","prd":"00251-schema-apply-title-template-v1.md"}
+{"id":"16fef60b","kind":"bob","task":"review-00251c2","queued_at":1798185595,"prompt_bytes":26677}
+{"id":"763bd4ba","kind":"carl","task":"review-00251c2","queued_at":1798185595,"prompt_bytes":19753}
+{"id":"16fef60b","ended_at":1798185713,"elapsed_s":118,"outcome":"ok","detail":null}
+{"id":"763bd4ba","ended_at":1798185714,"elapsed_s":119,"outcome":"error","detail":"exit 1"}
+{"id":"1b8a5944","kind":"carl","task":"review-00251c2","queued_at":1798185715,"detail":"retry of 763bd4ba"}
+{"id":"1b8a5944","ended_at":1798185722,"elapsed_s":7,"outcome":"error","detail":"retry: exit 1"}
+{"id":"16fef60b","ended_at":1798185914,"elapsed_s":319,"outcome":"ok","detail":null}
+{"id":"1b8a5944","ended_at":1798185914,"elapsed_s":199,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798185929,"phase":"review","prd":"00251-schema-apply-title-template-v1.md"}
