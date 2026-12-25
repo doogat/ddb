@@ -240,6 +240,7 @@ Depends on 00172 (closure actor, done).
 - **FFI signature replacement**: read/delete change from String/unit to records. Regenerate bindings and migrate in-repo callers in this PRD; local bindgen validates signatures and 00194 owns platform compilation.
 - **GraphQL type name collision (by reading, not tested)**: a typedef whose generated type name is `DeleteResult` or `BrokenBacklink` can replace the new fixed type. `RESERVED_OBJECT_TYPE_NAMES` (`ddb-server/src/schema/mod.rs:28`) protects only the fixed types that also own a query field; `SyncResult` and `SchemaApplyReport` have the same exposure today. Out of scope here: do not extend the reserved list in this PRD. Record one deferred item at PRD end for the whole class.
 - **Direct-binding retirement could drop a caller**: some path may still call the old method. Mitigation: grep call sites; thin the old method to a decode-and-delegate shim rather than deleting blindly; apply CLAUDE.md's conditional e2e deletion safety net in Claude-routed sessions (this replaces existing code paths).
+- **Known flaky e2e test (not from this PRD)**: `concurrent_cold_start_creates_bootstrap_the_index_and_lose_no_commit` in `tests/e2e/concurrent_writes.rs` failed 3 of the 10 CI Test runs of 2026-12-24 and 2026-12-25 (`no such table: _ddb_fts`). PRD 00248 owns the repair. Mitigation: if it is the only failure of an e2e run, run that test again alone and record both results; do not change the test or the rebuild lock in this PRD.
 
 ## Transport Impact
 

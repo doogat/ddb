@@ -184,6 +184,7 @@ Test notes from the design (2026-12-25): the failure mode of the old code for a 
 - **Cost of reading every document of the type**: the check is no more work than the rebuild that follows a successful add. Mitigation: read each document once; record the measured time for 1,000 documents in the task notes.
 - **Drift from the materializer**: a second way to compute a column value can disagree with the rebuild. Mitigation: the design reuses the materializer's value function; test (2) pins the default case.
 - **Released behavior**: none of this is in a release. Mitigation: ship before v0.2.8, or keep the CHANGELOG entry of PRD 00184 out of that release.
+- **Known flaky e2e test (not from this PRD)**: `concurrent_cold_start_creates_bootstrap_the_index_and_lose_no_commit` in `tests/e2e/concurrent_writes.rs` failed 3 of the 10 CI Test runs of 2026-12-24 and 2026-12-25 (`no such table: _ddb_fts`). PRD 00248 owns the repair. Mitigation: if it is the only failure of an e2e run, run that test again alone and record both results; do not change the test or the rebuild lock in this PRD.
 
 ## Transport Impact
 
