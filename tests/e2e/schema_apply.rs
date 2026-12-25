@@ -479,6 +479,42 @@ types:
 }
 
 #[test]
+fn smoke_apply_quoted_string_default_equal_to_stored_is_no_change() {
+    // A desired default written as a quoted SQL literal matches the stored
+    // form of the same default, so the dry-run plans nothing.
+    let repo = DdbTestRepo::init();
+    repo.ddb()
+        .args([
+            "query",
+            "CREATE TABLE battle (name TEXT DEFAULT 'Bob''s Battlestation', n INTEGER)",
+        ])
+        .assert()
+        .success();
+
+    let yaml = "\
+types:
+  - name: battle
+    columns:
+      - name: name
+        data_type: TEXT
+        zone: body
+        default_value: \"'Bob''s Battlestation'\"
+      - name: n
+        data_type: INTEGER
+        zone: frontmatter
+";
+    let schema = write_schema(&repo, "battle", yaml);
+
+    repo.ddb()
+        .args(["schema", "apply", &schema, "--dry-run"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("no changes"))
+        .stdout(predicate::str::contains("SCHEMA_UNSUPPORTED_CHANGE").not())
+        .stderr(predicate::str::contains("SCHEMA_UNSUPPORTED_CHANGE").not());
+}
+
+#[test]
 fn unique_together_on_existing_duplicate_data_fails_clearly_via_cli() {
     // PRD 00184 task 5: adding a `unique_together` to an EXISTING type whose
     // live rows already violate it must surface a clear, non-zero CLI error
