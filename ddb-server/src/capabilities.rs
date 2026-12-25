@@ -90,6 +90,33 @@ mod tests {
     }
 
     #[test]
+    fn capabilities_object_maps_each_of_the_six_flags_to_true() {
+        assert_eq!(
+            serde_json::Value::Object(capabilities_object()),
+            serde_json::json!({
+                "typed_orderby_base_fields": true,
+                "relation_where_filters": true,
+                "inline_zone_ddl": true,
+                "schema_apply": true,
+                "offline_sdl": true,
+                "capabilities_handshake": true,
+            })
+        );
+    }
+
+    #[test]
+    fn capabilities_object_keys_equal_flags_and_omit_unsupported_names() {
+        let object = capabilities_object();
+        let keys: std::collections::BTreeSet<&str> = object.keys().map(String::as_str).collect();
+        let flags: std::collections::BTreeSet<&str> = FLAGS.iter().copied().collect();
+        assert_eq!(keys, flags);
+        // Unsupported means absent, never `false`.
+        for near_miss in ["schema", "schema_apply_v2", "offline", "orderby", ""] {
+            assert_eq!(object.get(near_miss), None, "unexpected key {near_miss:?}");
+        }
+    }
+
+    #[test]
     fn version_reports_crate_package_version() {
         let v = version();
         assert!(!v.is_empty());

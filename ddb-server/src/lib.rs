@@ -271,8 +271,7 @@ mod health_ready_tests {
     use super::*;
     use crate::events::EventBus;
 
-    #[tokio::test]
-    async fn health_ready_body_lists_capabilities_and_keeps_version() {
+    async fn ready_body(started: Instant) -> serde_json::Value {
         let tmp = tempfile::tempdir().unwrap();
         ddb_core::service::DoogatService::init(tmp.path()).expect("init repo");
         let actor = ActorHandle::spawn(
@@ -282,25 +281,63 @@ mod health_ready_tests {
         )
         .expect("spawn actor");
 
-        let response = health_ready(Extension(actor), Extension(StartTime(Instant::now()))).await;
+        let response = health_ready(Extension(actor), Extension(StartTime(started))).await;
+        assert_eq!(response.status(), axum::http::StatusCode::OK);
 
         use axum::response::IntoResponse;
         let body = axum::body::to_bytes(response.into_response().into_body(), usize::MAX)
             .await
             .unwrap();
-        let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        serde_json::from_slice(&body).unwrap()
+    }
+
+    #[tokio::test]
+    async fn health_ready_body_has_capabilities_object_and_exactly_five_keys() {
+        let json = ready_body(Instant::now()).await;
+
+        assert_eq!(
+            json["capabilities"],
+            serde_json::json!({
+                "typed_orderby_base_fields": true,
+                "relation_where_filters": true,
+                "inline_zone_ddl": true,
+                "schema_apply": true,
+                "offline_sdl": true,
+                "capabilities_handshake": true,
+            })
+        );
+        let keys: std::collections::BTreeSet<&str> = json
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(
+            keys,
+            std::collections::BTreeSet::from([
+                "capabilities",
+                "index_reachable",
+                "status",
+                "uptime_seconds",
+                "version",
+            ])
+        );
+    }
+
+    #[tokio::test]
+    async fn health_ready_body_keeps_version_status_index_and_uptime() {
+        let json = ready_body(Instant::now() - std::time::Duration::from_secs(5)).await;
 
         assert_eq!(
             json["version"].as_str(),
             Some(env!("CARGO_PKG_VERSION")),
             "version key must be unchanged; got: {json}"
         );
-        let caps: Vec<String> = json["capabilities"]
-            .as_array()
-            .unwrap_or_else(|| panic!("capabilities must be a JSON array; got: {json}"))
-            .iter()
-            .map(|v| v.as_str().unwrap().to_string())
-            .collect();
-        assert_eq!(caps, crate::capabilities::capabilities());
+        assert_eq!(json["status"], "ok");
+        assert_eq!(json["index_reachable"], true);
+        let uptime = json["uptime_seconds"]
+            .as_f64()
+            .unwrap_or_else(|| panic!("uptime_seconds must be a number; got: {json}"));
+        assert!(uptime >= 5.0, "uptime must count from start; got: {json}");
     }
 }
