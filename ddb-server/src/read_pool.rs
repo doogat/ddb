@@ -284,6 +284,7 @@ impl ReadPool {
 mod tests {
     use super::*;
     use crate::test_fixtures::{commit_files, BYSTANDER, DECOY, TARGET, UNKNOWN};
+    use ddb_core::app_contract::ReadCommand;
 
     #[test]
     fn default_pool_size_is_bounded() {
@@ -338,27 +339,73 @@ mod tests {
     #[tokio::test]
     async fn get_doogat_returns_the_stored_file_and_its_parsed_doogat() {
         let (_dir, path) = setup_repo();
+        let soup = format!("---\nid: {TARGET}\ntitle: Soup\ntype: note\ntags: [hot]\nservings: 4\n---\nSee [[{DECOY}]].\n\n\n---\n- origin:: [[{DECOY}]]\n");
         let crlf = "Cr\u{e8}me br\u{fb}l\u{e9}e\r\n\r\n  two  \r\nno final newline";
         let place = format!("---\ntype: place\ntitle: Caf\u{e9}\nid: {DECOY}\n---\n{crlf}");
+        let empty = note(BYSTANDER, "Empty", "");
+        let soup_body = format!("See [[{DECOY}]].\n\n");
+        let place_body = crlf.replace("\r\n", "\n");
         let cases = [
-            (TARGET, "Soup", "note", note(TARGET, "Soup", "Boil.\n\n\n")),
-            (DECOY, "Caf\u{e9}", "place", place),
-            (BYSTANDER, "Empty", "note", note(BYSTANDER, "Empty", "")),
+            (TARGET, "Soup", "note", soup_body.as_str(), soup.as_str()),
+            (DECOY, "Caf\u{e9}", "place", &place_body, &place),
+            (BYSTANDER, "Empty", "note", "", &empty),
         ];
-        let files = cases.each_ref().map(|(id, _, _, raw)| (*id, raw.as_str()));
-        commit_and_index(&path, &files);
+        commit_and_index(&path, &cases.map(|(id, _, _, _, raw)| (id, raw)));
+        let direct = DoogatService::open(&path).unwrap();
         let pool = ReadPool::new(path, 2).unwrap();
 
-        for (id, title, doogat_type, raw) in &cases {
+        for (id, title, doogat_type, body, raw) in cases {
             let out = pool.get_doogat(id.to_string()).await.unwrap();
 
-            assert_eq!(out.value.raw_content, *raw);
-            let meta = &out.value.doogat.meta;
-            assert_eq!(meta.id.as_ref().map(|z| z.0.as_str()), Some(*id));
-            assert_eq!(meta.title.as_deref(), Some(*title));
-            assert_eq!(meta.doogat_type.as_deref(), Some(*doogat_type));
+            assert_eq!(out.value.raw_content, raw);
+            let doogat = &out.value.doogat;
+            assert_eq!(doogat.meta.id.as_ref().map(|z| z.0.as_str()), Some(id));
+            assert_eq!(doogat.meta.title.as_deref(), Some(title));
+            assert_eq!(doogat.meta.doogat_type.as_deref(), Some(doogat_type));
+            assert_eq!(doogat.body, body);
+            assert_eq!(doogat.path, format!("ddb/{id}.md"));
+            assert!(doogat.updated_at.is_some(), "{id} has no updated_at");
+            // Every other member is the one that a direct read gives.
+            let expected = direct.read(ReadCommand { id: id.into() }).unwrap();
+            assert_eq!(
+                serde_json::to_value(doogat).unwrap(),
+                serde_json::to_value(&expected.value.doogat).unwrap()
+            );
             assert!(out.warnings.is_empty(), "a pooled read has no warnings");
         }
+    }
+
+    #[tokio::test]
+    async fn get_doogat_reports_only_a_missing_doogat_as_not_found() {
+        let no_repo = ReadPool::new(PathBuf::from("/nonexistent/repo"), 1).unwrap();
+        let (_dir, path) = setup_repo();
+        commit_and_index(&path, &[(TARGET, &note(TARGET, "Soup", "body\n"))]);
+        // Indexed, but its newer committed content does not parse.
+        commit_files(&path, &[(TARGET, "---\n: invalid yaml [\n---\nbody\n")]);
+        let malformed = ReadPool::new(path, 1).unwrap();
+
+        for (case, pool) in [("no repository", no_repo), ("malformed file", malformed)] {
+            let Err(e) = pool.get_doogat(TARGET.to_string()).await else {
+                panic!("{case}: the read must fail");
+            };
+            assert!(!matches!(e, DoogatError::NotFound(_)), "{case}: {e}");
+        }
+    }
+
+    /// The writer refreshes the index; a pool reader skips the freshness check.
+    #[tokio::test]
+    async fn get_doogat_does_not_refresh_the_index() {
+        let (_dir, path) = setup_repo();
+        commit_and_index(&path, &[(TARGET, &note(TARGET, "Soup", "body\n"))]);
+        commit_files(&path, &[(DECOY, &note(DECOY, "Late", "body\n"))]);
+        let pool = ReadPool::new(path.clone(), 2).unwrap();
+
+        let unindexed = pool.get_doogat(DECOY.to_string()).await;
+        assert!(matches!(unindexed, Err(DoogatError::NotFound(_))));
+        assert!(pool.get_doogat(TARGET.to_string()).await.is_ok());
+
+        DoogatService::open(&path).unwrap().reindex().unwrap();
+        assert!(pool.get_doogat(DECOY.to_string()).await.is_ok());
     }
 
     #[tokio::test]

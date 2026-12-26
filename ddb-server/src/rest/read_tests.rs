@@ -20,7 +20,9 @@ async fn repo_with_two_doogats(dir: &FsPath) -> (ActorHandle, ReadPool) {
     )
     .expect("spawn actor");
     let pool = ReadPool::new(dir.to_path_buf(), 1).expect("read pool");
-    let target = format!("---\nid: {TARGET}\ntitle: Soup\ntype: recipe\n---\nBoil.\n\nServe.\n");
+    let target = format!(
+        "---\nid: {TARGET}\ntitle: Soup\ntype: recipe\ntags: [dinner, hot]\nservings: 4\n---\nBoil.\n\nServe.\n\n---\n- origin:: [[{DECOY}]]\n"
+    );
     let decoy = format!("---\nid: {DECOY}\ntitle: Caf\u{e9}\ntype: place\n---\nOpen late.\n");
     commit_files(dir, &[(TARGET, &target), (DECOY, &decoy)]);
     // The read pool serves the index, which the actor refreshes.
@@ -51,24 +53,29 @@ async fn read_returns_the_requested_doogat_with_empty_warnings() {
     let tmp = tempfile::tempdir().unwrap();
     let repo = repo_with_two_doogats(tmp.path()).await;
 
-    for (id, title, doogat_type, text) in [
-        (TARGET, "Soup", "recipe", "Boil.\n\nServe."),
-        (DECOY, "Caf\u{e9}", "place", "Open late."),
-    ] {
+    let soup = json!({
+        "id": TARGET,
+        "title": "Soup",
+        "type": "recipe",
+        "tags": ["dinner", "hot"],
+        "body": "Boil.\n\nServe.\n",
+        "frontmatter": { "servings": 4.0 },
+        "references": { "origin": [DECOY] },
+        "reference_section": format!("- origin:: [[{DECOY}]]"),
+    });
+    // Empty `frontmatter` and `references` maps are left out of the body.
+    let cafe = json!({
+        "id": DECOY,
+        "title": "Caf\u{e9}",
+        "type": "place",
+        "tags": [],
+        "body": "Open late.",
+        "reference_section": "",
+    });
+    for (id, data) in [(TARGET, soup), (DECOY, cafe)] {
         let (status, body) = get(&repo, id).await;
 
         assert_eq!(status, StatusCode::OK, "got: {body}");
-        let data = &body["data"];
-        assert_eq!(
-            json!({
-                "id": data["id"],
-                "title": data["title"],
-                "type": data["type"],
-                "body": data["body"],
-            }),
-            json!({ "id": id, "title": title, "type": doogat_type, "body": text })
-        );
-        // The envelope holds the data and an empty list, and nothing else.
         assert_eq!(body, json!({ "data": data, "warnings": [] }));
     }
 }
