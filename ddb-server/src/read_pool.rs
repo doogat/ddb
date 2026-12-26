@@ -283,6 +283,7 @@ impl ReadPool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_fixtures::{commit_files, BYSTANDER, DECOY, TARGET, UNKNOWN};
 
     #[test]
     fn default_pool_size_is_bounded() {
@@ -314,9 +315,69 @@ mod tests {
     #[tokio::test]
     async fn get_doogat_not_found() {
         let (_dir, path) = setup_repo();
+        commit_and_index(&path, &[(TARGET, &note(TARGET, "Soup", "body\n"))]);
         let pool = ReadPool::new(path, 2).unwrap();
-        let result = pool.get_doogat("99999999999999".to_string()).await;
-        assert!(result.is_err());
+
+        // `UNKNOWN` differs from the stored id in the last digit only.
+        for id in [UNKNOWN, "99999999999999"] {
+            let result = pool.get_doogat(id.to_string()).await;
+            assert!(matches!(result, Err(DoogatError::NotFound(_))), "{id}");
+        }
+    }
+
+    fn note(id: &str, title: &str, body: &str) -> String {
+        format!("---\nid: {id}\ntitle: {title}\ntype: note\n---\n{body}")
+    }
+
+    /// Commit the files with raw git, then index them.
+    fn commit_and_index(path: &std::path::Path, files: &[(&str, &str)]) {
+        commit_files(path, files);
+        DoogatService::open(path).unwrap().reindex().unwrap();
+    }
+
+    #[tokio::test]
+    async fn get_doogat_returns_the_stored_file_and_its_parsed_doogat() {
+        let (_dir, path) = setup_repo();
+        let crlf = "Cr\u{e8}me br\u{fb}l\u{e9}e\r\n\r\n  two  \r\nno final newline";
+        let place = format!("---\ntype: place\ntitle: Caf\u{e9}\nid: {DECOY}\n---\n{crlf}");
+        let cases = [
+            (TARGET, "Soup", "note", note(TARGET, "Soup", "Boil.\n\n\n")),
+            (DECOY, "Caf\u{e9}", "place", place),
+            (BYSTANDER, "Empty", "note", note(BYSTANDER, "Empty", "")),
+        ];
+        let files = cases.each_ref().map(|(id, _, _, raw)| (*id, raw.as_str()));
+        commit_and_index(&path, &files);
+        let pool = ReadPool::new(path, 2).unwrap();
+
+        for (id, title, doogat_type, raw) in &cases {
+            let out = pool.get_doogat(id.to_string()).await.unwrap();
+
+            assert_eq!(out.value.raw_content, *raw);
+            let meta = &out.value.doogat.meta;
+            assert_eq!(meta.id.as_ref().map(|z| z.0.as_str()), Some(*id));
+            assert_eq!(meta.title.as_deref(), Some(*title));
+            assert_eq!(meta.doogat_type.as_deref(), Some(*doogat_type));
+            assert!(out.warnings.is_empty(), "a pooled read has no warnings");
+        }
+    }
+
+    #[tokio::test]
+    async fn get_doogat_ignores_an_uncommitted_change_of_the_file() {
+        let (_dir, path) = setup_repo();
+        let committed = note(TARGET, "Committed", "old body\n");
+        commit_and_index(&path, &[(TARGET, &committed)]);
+        let edited = note(TARGET, "Edited", "new body\n");
+        std::fs::write(path.join(format!("ddb/{TARGET}.md")), edited).unwrap();
+        let pool = ReadPool::new(path, 2).unwrap();
+
+        let out = pool.get_doogat(TARGET.to_string()).await.unwrap();
+
+        assert_eq!(out.value.raw_content, committed);
+        assert_eq!(
+            out.value.doogat.meta.title.as_deref(),
+            Some("Committed"),
+            "the parsed doogat must come from the same file"
+        );
     }
 
     #[tokio::test]
@@ -401,11 +462,9 @@ mod tests {
         // Read via ReadPool — should see the write immediately (WAL)
         let pool = ReadPool::new(path, 2).unwrap();
         let result = pool.get_doogat(id.clone()).await.unwrap();
-        assert_eq!(
-            result.meta.id.as_ref().map(|z| z.0.as_str()),
-            Some(id.as_str())
-        );
-        assert_eq!(result.meta.title.as_deref(), Some("ReadAfterWrite"));
+        let meta = &result.value.doogat.meta;
+        assert_eq!(meta.id.as_ref().map(|z| z.0.as_str()), Some(id.as_str()));
+        assert_eq!(meta.title.as_deref(), Some("ReadAfterWrite"));
     }
 
     // --- search_command (app-contract facade through the pool) ---

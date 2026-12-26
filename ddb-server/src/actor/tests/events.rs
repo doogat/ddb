@@ -1,11 +1,12 @@
 use super::*;
-use crate::events::{DoogatEvent, EventKind};
+use crate::events::EventKind;
+use crate::test_fixtures::{
+    assert_delete_commit, commit_poison_doogat, drain, git, restricted_doogat, stage, BYSTANDER,
+    DECOY, LINKER_A, LINKER_B, LINKER_C, POISON_PATH, TARGET,
+};
 use ddb_core::app_contract::DeleteResult;
-use ddb_core::hlc::{append_hlc_trailer, extract_hlc};
 use std::path::Path;
-use std::process::Command;
 use std::time::Duration;
-use tokio::sync::broadcast;
 
 #[tokio::test]
 async fn dead_actor_yields_structured_error_not_panic() {
@@ -49,14 +50,6 @@ async fn dead_actor_yields_structured_error_not_panic() {
 // part of the contract.
 
 type Ev = (EventKind, String, Option<String>);
-
-fn drain(rx: &mut broadcast::Receiver<DoogatEvent>) -> Vec<Ev> {
-    let mut out = Vec::new();
-    while let Ok(e) = rx.try_recv() {
-        out.push((e.kind, e.doogat_id, e.doogat_type));
-    }
-    out
-}
 
 /// Kind and type only, for paths that necessarily touch different ids.
 fn shape(events: &[Ev]) -> Vec<(EventKind, Option<String>)> {
@@ -240,39 +233,8 @@ async fn delete_emits_exactly_one_deleted_event_with_resolved_type() {
 // Delete output: broken backlinks and warnings. The fixtures are committed with
 // raw git under fixed ids, so the actor meets them at its next freshness check.
 
-const TARGET: &str = "20250101000001";
-/// Differs from `TARGET` in the last digit only.
-const DECOY: &str = "20250101000002";
-const LINKER_A: &str = "20250101000011";
-const LINKER_B: &str = "20250101000012";
-const LINKER_C: &str = "20250101000014";
-/// Links to `DECOY`, never to `TARGET`; nothing links to it.
-const BYSTANDER: &str = "20250101000013";
 /// Has no `type:`; nothing links to it.
 const UNTYPED: &str = "20250101000015";
-const POISON_PATH: &str = "ddb/29990101000000.md";
-
-/// Run git in `dir` and return its trimmed stdout.
-fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .current_dir(dir)
-        .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
-        .args(args)
-        .output()
-        .expect("git failed to run");
-    assert!(
-        out.status.success(),
-        "git {args:?} failed: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    String::from_utf8_lossy(&out.stdout).trim().to_string()
-}
-
-fn stage(dir: &Path, path: &str, content: &str) {
-    std::fs::write(dir.join(path), content).unwrap();
-    git(dir, &["add", "--", path]);
-}
-
 /// Commit three linkers to `TARGET`, a bystander that links to `DECOY`, and an
 /// untyped doogat.
 fn commit_linked_doogats(dir: &Path) {
@@ -290,40 +252,6 @@ fn commit_linked_doogats(dir: &Path) {
     let untyped = format!("---\nid: {UNTYPED}\ntitle: untyped\n---\nbody\n");
     stage(dir, &format!("ddb/{UNTYPED}.md"), &untyped);
     git(dir, &["commit", "-m", "add linked doogats"]);
-}
-
-fn commit_poison_doogat(dir: &Path) {
-    stage(dir, POISON_PATH, "---\n: invalid yaml [\n---\nbody\n");
-    git(dir, &["commit", "-m", "add poison doogat"]);
-}
-
-/// The last commit is the delete of `id`: exact subject, HLC trailer, no more.
-fn assert_delete_commit(dir: &Path, id: &str) {
-    let message = git(dir, &["log", "-1", "--format=%B"]);
-    let hlc = extract_hlc(&message).unwrap_or_else(|| panic!("no HLC trailer in: {message}"));
-    assert_eq!(
-        message,
-        append_hlc_trailer(&format!("delete doogat {id}"), &hlc)
-    );
-}
-
-/// A doogat that a `NOT NULL REFERENCES` row blocks from deletion.
-async fn restricted_doogat(actor: &ActorHandle) -> String {
-    for sql in [
-        "CREATE TABLE parent (name VARCHAR(255) NOT NULL)",
-        "CREATE TABLE blocker (parent_id VARCHAR(255) NOT NULL REFERENCES parent(id))",
-        "INSERT INTO parent (name) VALUES ('kept')",
-    ] {
-        actor.execute_sql(sql.into()).await.unwrap();
-    }
-    let selected = actor.execute_sql("SELECT id FROM parent".into()).await;
-    let Ok(SqlResult::Rows { rows, .. }) = selected else {
-        panic!("the parent row must be selectable");
-    };
-    let id = rows[0][0].clone();
-    let insert = format!("INSERT INTO blocker (parent_id) VALUES ('{id}')");
-    actor.execute_sql(insert).await.unwrap();
-    id
 }
 
 /// `(source_id, source_path)` of each broken backlink, sorted.

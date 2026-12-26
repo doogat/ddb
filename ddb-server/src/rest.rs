@@ -963,3 +963,6 @@ mod search_tests;
 
 #[cfg(test)]
 mod delete_tests;
+
+#[cfg(test)]
+mod read_tests;

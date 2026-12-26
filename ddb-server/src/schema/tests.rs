@@ -5,6 +5,7 @@ use ddb_core::types::{ColumnDef, TableSchema, Zone};
 
 mod delete_result;
 mod field_name_collisions;
+mod read_result;
 mod type_name_collisions;
 
 /// Helper: spin up ActorHandle + ReadPool backed by a temp ddb repo.

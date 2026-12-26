@@ -14,6 +14,8 @@ pub mod relation_filter;
 pub mod reload;
 pub mod rest;
 pub mod schema;
+#[cfg(test)]
+mod test_fixtures;
 pub mod warning_extension;
 pub mod ws;
 
