@@ -1,0 +1,130 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The diff adds to files that were already over 800 lines: rest.rs (972) and ddb-core/src/ffi/tests.rs (2061)",
+    "file": "ddb-server/src/rest.rs:75",
+    "reason": "both files were over the limit before this PRD; a split is outside its scope"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟠",
+    "issue": "The walkthrough hardcodes the developer's checkout and debug binary. Another checkout can fail or verify the wrong revision",
+    "file": "docs/dev/project-management/walkthroughs/00175-read-delete-through-contract.md:8",
+    "reason": "repo convention: eight earlier walkthroughs use the same absolute target/debug path; safe-showboat-verify runs from another directory, so a relative path cannot work"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The walkthrough continues after its fixed working directory already exists. Concurrent or interrupted runs can overwrite fixtures and consume another run's PID",
+    "file": "docs/dev/project-management/walkthroughs/00175-read-delete-through-contract.md:9",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`lookup_updated_at(...).unwrap_or(None)` silently converts an index failure into an absent timestamp",
+    "file": "ddb-core/src/service/read.rs:20",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The read tests compare content from a stable repository, so a second identical file read would pass them. Add a counting Git backend and assert exactly one read",
+    "file": "ddb-core/src/service/mock_index_tests.rs:581",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The parity tests construct expected values with the same `read_value` and `delete_value` helpers as the drivers. A shared regression that discards backlink ids can pass every normalized delete comparison",
+    "file": "tests/e2e/conformance/cross_driver_read_delete.rs:124",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The CLI driver allocates a trimmed copy of every successful response before dispatch, then parses the original bytes for reads",
+    "file": "tests/e2e/conformance/driver_cli.rs:85",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The server Git fixture inherits `core.autocrlf`, so Git can normalize the CRLF bytes that the new read-pool test expects to preserve",
+    "file": "ddb-server/src/test_fixtures.rs:25",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The GraphQL mutation description promises dangling wikilink cleanup while the new contract reports surviving references",
+    "file": "ddb-server/src/schema/mutations/operations.rs:213",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The GraphQL read migration examples omit the mandatory `extensions.warnings` array",
+    "file": "docs/src/guide/building-apps.md:221",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "🟡",
+    "issue": "The compatibility checklist lacks the PRD 00175 revert path that the PRD risk mitigation requires",
+    "file": "docs/src/technical/compatibility-checklist.md:89",
+    "reason": "single-voice, so no task; the PRD Risks section requires the revert path, so it stays open for the done gate"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The REST driver sends `dryRun` and `allowDestructive`, but the tests exercise neither flag explicitly",
+    "file": "tests/e2e/conformance/driver_rest.rs:163",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The actor discards the preliminary read's warnings when that read fails after refreshing the index",
+    "file": "ddb-server/src/actor/mod.rs:357",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The results do not record a negative conformance experiment for the REST delete mapping",
+    "file": "tests/e2e/conformance/driver_rest.rs:125",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "🟡",
+    "issue": "Dynamic typedefs can collide with the fixed GraphQL types `DeleteResult` and `BrokenBacklink`. The PRD defers the whole collision class (also `SyncResult` and `SchemaApplyReport`) and asks for one deferred item at PRD end",
+    "file": "ddb-server/src/schema/mod.rs:83",
+    "reason": "the PRD Risks section puts the class out of scope and asks for one deferred item at PRD end"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The actor tests define their own `commit_linked_doogats` and `backlink_warning`, which near-duplicate the shared ones in ddb-server/src/test_fixtures.rs",
+    "file": "ddb-server/src/actor/tests/events.rs:240",
+    "reason": "single-voice"
+  }
+]
