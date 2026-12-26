@@ -249,6 +249,19 @@ fn doogat_to_value_merges_body_tags_deduplicated() {
 }
 
 #[test]
+fn doogat_to_value_gives_null_type_for_untyped_doogat() {
+    let untyped = ddb_core::parser::parse(
+        "---\nid: 20260301140300\ntitle: Plain\n---\nBody\n",
+        "ddb/20260301140300.md",
+    )
+    .unwrap();
+    let GqlValue::Object(obj) = doogat_to_value(&untyped) else {
+        panic!("expected object")
+    };
+    assert_eq!(obj.get("type").unwrap(), &GqlValue::Null);
+}
+
+#[test]
 fn ref_target_gql_type_handles_hyphenated() {
     let col = ColumnDef {
         name: "membership".into(),

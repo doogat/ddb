@@ -156,13 +156,19 @@ pub(crate) fn doogat_to_value(z: &ParsedDoogat) -> GqlValue {
     let id = z.meta.id.as_ref().map(|i| i.0.as_str()).unwrap_or("");
     let title = z.meta.title.as_deref().unwrap_or("");
     let date = z.meta.date.as_deref().unwrap_or("");
-    let ztype = z.meta.doogat_type.as_deref().unwrap_or("");
 
     let mut obj = IndexMap::new();
     obj.insert(Name::new("id"), GqlValue::from(id));
     obj.insert(Name::new("title"), GqlValue::from(title));
     obj.insert(Name::new("date"), GqlValue::from(date));
-    obj.insert(Name::new("type"), GqlValue::from(ztype));
+    obj.insert(
+        Name::new("type"),
+        z.meta
+            .doogat_type
+            .as_deref()
+            .map(GqlValue::from)
+            .unwrap_or(GqlValue::Null),
+    );
     obj.insert(Name::new("tags"), GqlValue::List(build_tags_list(z)));
     obj.insert(Name::new("body"), GqlValue::from(z.body.as_str()));
     obj.insert(Name::new("path"), GqlValue::from(z.path.as_str()));
