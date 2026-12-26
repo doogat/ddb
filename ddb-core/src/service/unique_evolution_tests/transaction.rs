@@ -1,4 +1,5 @@
 use super::*;
+use crate::traits::SqlBackend;
 
 const TABLE_GUARD: &str =
     "cannot rename or drop a table after ADD UNIQUE in the same transaction; commit first";
@@ -415,6 +416,26 @@ fn column_guards_cover_every_spelling_of_the_statement() {
     svc.commit_transaction().unwrap();
     assert_eq!(unique_together(&mut svc), Some(vec![vec!["a".to_string()]]));
     run(&mut svc, "SELECT a, b, ab FROM widget");
+}
+
+#[test]
+fn add_unique_whose_typedef_index_write_fails_buffers_nothing() {
+    let (_tmp, mut svc, _) = widget_with_labels(&["one"]);
+    let before = svc.repo.head_oid().unwrap();
+    svc.begin_transaction().unwrap();
+    let trigger = "CREATE TEMP TRIGGER fail_typedef BEFORE INSERT ON doogats \
+         WHEN NEW.type = '_typedef' BEGIN SELECT RAISE(ABORT, 'typedef write'); END";
+    svc.index.sql_conn().execute_batch(trigger).unwrap();
+
+    let err = add_unique(&mut svc, "label").expect_err("the trigger raises");
+    assert!(err.to_string().contains("typedef write"), "{err}");
+
+    let drop_trigger = "DROP TRIGGER fail_typedef";
+    svc.index.sql_conn().execute_batch(drop_trigger).unwrap();
+    svc.commit_transaction().unwrap();
+
+    assert_eq!(svc.repo.head_oid().unwrap(), before);
+    assert_eq!(unique_together(&mut svc), None);
 }
 
 #[test]
