@@ -279,6 +279,9 @@ mod tests {
         svc.execute_sql("INSERT INTO project (name, status) VALUES ('alpha', 'active')")
             .unwrap();
 
+        // Open a transaction then run a nested execute_sql.
+        svc.begin_transaction().unwrap();
+
         // Force index stale by writing a bogus HEAD.
         svc.index
             .store_head("0000000000000000000000000000000000000000")
@@ -288,8 +291,6 @@ mod tests {
             "index must be stale before the test starts"
         );
 
-        // Open a transaction then run a nested execute_sql.
-        svc.begin_transaction().unwrap();
         svc.execute_sql("SELECT name, status FROM project").unwrap();
 
         // Index must still be stale: refresh must not fire inside an open transaction.
