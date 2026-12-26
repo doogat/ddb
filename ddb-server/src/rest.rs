@@ -505,8 +505,12 @@ async fn get_doogat(
     Extension(read_pool): Extension<ReadPool>,
     Path(id): Path<String>,
 ) -> Result<Json<SingleResponse>, (StatusCode, Json<ErrorBody>)> {
-    let z = read_pool.get_doogat(id).await.map_err(rest_error)?;
-    Ok(Json(SingleResponse::new(doogat_to_json(&z), vec![])))
+    let output = read_pool.get_doogat(id).await.map_err(rest_error)?;
+    let warnings = warnings_to_json(output.warnings);
+    Ok(Json(SingleResponse::new(
+        doogat_to_json(&output.value.doogat),
+        warnings,
+    )))
 }
 
 async fn create_doogat(

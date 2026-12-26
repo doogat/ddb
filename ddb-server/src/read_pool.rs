@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ddb_core::app_contract::{AppOutput, AppSearchResult, SearchCommand};
+use ddb_core::app_contract::{AppOutput, AppSearchResult, ReadCommand, ReadResult, SearchCommand};
 use ddb_core::error::DoogatError;
 use ddb_core::service::DoogatService;
 use ddb_core::sql_engine::SqlResult;
@@ -54,8 +54,8 @@ impl ReadPool {
 
     // --- DoogatService reads ---
 
-    pub async fn get_doogat(&self, id: String) -> Result<ParsedDoogat> {
-        self.with_service(move |svc| svc.get_doogat_parsed(&id))
+    pub async fn get_doogat(&self, id: String) -> Result<AppOutput<ReadResult>> {
+        self.with_service(move |svc| svc.read(ReadCommand { id }))
             .await
     }
 

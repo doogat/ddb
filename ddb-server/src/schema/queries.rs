@@ -79,8 +79,11 @@ fn register_doogat_field(query: Object) -> Object {
             FieldFuture::new(async move {
                 let pool = ctx.data::<ReadPool>()?;
                 let id = ctx.args.try_get("id")?.string()?.to_string();
-                let z = pool.get_doogat(id).await.map_err(to_graphql_error)?;
-                Ok(Some(FieldValue::owned_any(doogat_to_value(&z))))
+                let output = pool.get_doogat(id).await.map_err(to_graphql_error)?;
+                forward_warnings(&ctx, &output.warnings);
+                Ok(Some(FieldValue::owned_any(doogat_to_value(
+                    &output.value.doogat,
+                ))))
             })
         })
         .argument(

@@ -4,6 +4,8 @@ use async_graphql::dynamic::*;
 use async_graphql::Value as GqlValue;
 use ddb_core::types::{ColumnDef, TableSchema};
 
+use crate::warning_extension::forward_warnings;
+
 use super::naming::*;
 use super::to_gql::*;
 use super::TypeSchemaMap;
@@ -112,13 +114,14 @@ pub(crate) fn add_typed_doogat_accessors(
                     }
                     let pool = ctx.data::<crate::read_pool::ReadPool>()?;
                     let schemas = ctx.data::<TypeSchemaMap>()?;
-                    let z = match pool.get_doogat(id).await {
-                        Ok(z) => z,
+                    let output = match pool.get_doogat(id).await {
+                        Ok(output) => output,
                         Err(_) => return Ok(None),
                     };
+                    forward_warnings(&ctx, &output.warnings);
                     let val = match schemas.0.get(&target_table) {
-                        Some(ts) => typed_doogat_to_value(&z, ts),
-                        None => doogat_to_value(&z),
+                        Some(ts) => typed_doogat_to_value(&output.value.doogat, ts),
+                        None => doogat_to_value(&output.value.doogat),
                     };
                     Ok(Some(FieldValue::owned_any(val)))
                 })
@@ -234,13 +237,14 @@ fn build_singular_ref_field(
             };
             let pool = ctx.data::<crate::read_pool::ReadPool>()?;
             let schemas = ctx.data::<TypeSchemaMap>()?;
-            let doogat = match pool.get_doogat(id).await {
-                Ok(z) => z,
+            let output = match pool.get_doogat(id).await {
+                Ok(output) => output,
                 Err(_) => return Ok(None),
             };
+            forward_warnings(&ctx, &output.warnings);
             let val = match schemas.0.get(&target_ref_name) {
-                Some(ts) => typed_doogat_to_value(&doogat, ts),
-                None => doogat_to_value(&doogat),
+                Some(ts) => typed_doogat_to_value(&output.value.doogat, ts),
+                None => doogat_to_value(&output.value.doogat),
             };
             Ok(Some(FieldValue::owned_any(val)))
         })
