@@ -524,6 +524,13 @@ fn export_delta_bundle_smaller_than_full() {
 #[test]
 fn ffi_method_returns_error_on_poisoned_service_lock() {
     let (_tmp, driver) = fresh_driver();
+    // A stored doogat, so that only the lock can make read and delete fail.
+    let id = "20260201000001";
+    commit_doogat(
+        &driver,
+        &format!("ddb/{id}.md"),
+        &format!("---\nid: {id}\ntitle: Stored\n---\nBody\n"),
+    );
 
     let poison_handle = {
         let svc_ref = &driver.svc as *const Mutex<DoogatService> as usize;
@@ -539,6 +546,13 @@ fn ffi_method_returns_error_on_poisoned_service_lock() {
 
     let result = driver.list_doogats();
     assert!(result.is_err(), "expected Err on poisoned lock, got Ok");
+    let read = driver.read_doogat(id.into());
+    assert!(read.is_err(), "read_doogat on a poisoned lock: {read:?}");
+    let deleted = driver.delete_doogat(id.into(), "drop".into());
+    assert!(
+        deleted.is_err(),
+        "delete_doogat on a poisoned lock: {deleted:?}"
+    );
 }
 
 #[test]
