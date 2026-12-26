@@ -1,9 +1,13 @@
+use std::sync::{Arc, Mutex};
+
 use super::DoogatService;
 use crate::app_contract::{
     AppWarning, BrokenBacklink, DeleteCommand, ReadCommand, BROKEN_BACKLINK, REINDEX_SKIPPED_FILES,
 };
-use crate::error::{codes, DoogatError};
+use crate::error::{codes, DoogatError, Result};
 use crate::sql_engine::SqlResult;
+use crate::traits::NoSqlMirrorPort;
+use crate::types::ParsedDoogat;
 
 fn fresh() -> (tempfile::TempDir, DoogatService) {
     let tmp = tempfile::tempdir().unwrap();
@@ -381,6 +385,31 @@ fn last_commit_message(svc: &DoogatService) -> String {
         .to_string()
 }
 
+/// The refusal must be `NotFound` and name the id that the caller asked for.
+fn assert_not_found<T>(result: Result<T>, id: &str) {
+    match result {
+        Err(DoogatError::NotFound(message)) => assert!(message.contains(id), "got: {message}"),
+        Err(other) => panic!("expected NotFound for {id}, got: {other:?}"),
+        Ok(_) => panic!("expected NotFound for {id}, got Ok"),
+    }
+}
+
+/// Records the ids that the service removes from the NoSQL mirror.
+#[derive(Default)]
+struct RecordingMirror {
+    removed: Mutex<Vec<String>>,
+}
+
+impl NoSqlMirrorPort for RecordingMirror {
+    fn mirror_index_doogat(&self, _doogat: &ParsedDoogat) -> Result<()> {
+        Ok(())
+    }
+    fn mirror_remove_doogat(&self, id: &str) -> Result<()> {
+        self.removed.lock().unwrap().push(id.to_string());
+        Ok(())
+    }
+}
+
 #[test]
 fn delete_warns_once_per_broken_backlink_and_ignores_links_to_other_doogats() {
     let (_tmp, svc) = linked_service();
@@ -434,6 +463,84 @@ fn clean_delete_reports_nothing_and_removes_only_the_named_doogat() {
 }
 
 #[test]
+fn delete_cascades_to_children_and_typed_rows_in_one_commit() {
+    let (_tmp, mut svc) = fresh();
+    let (parent, child) = pair(&mut svc);
+    let parent_path = svc.index.resolve_path(&parent).unwrap();
+    let child_path = svc.index.resolve_path(&child).unwrap();
+    let before = svc.repo.head_oid().unwrap();
+
+    svc.delete(delete_cmd(&parent, None)).unwrap();
+
+    for (id, path) in [(&parent, &parent_path), (&child, &child_path)] {
+        assert!(svc.index.resolve_path(id).is_err(), "{path} still indexed");
+        assert!(svc.repo.read_file(path).is_err(), "{path} still in git");
+    }
+    for table in ["parent", "child", "child_parent"] {
+        assert_eq!(count(&svc, table), 0, "{table} kept a row");
+    }
+    let head = svc.repo.repo.head().unwrap().peel_to_commit().unwrap();
+    assert_eq!(head.parent_id(0).unwrap().to_string(), before.0);
+}
+
+#[test]
+fn delete_removes_exactly_the_deleted_ids_from_the_mirror() {
+    let (tmp, mut svc) = fresh();
+    let (parent, child) = pair(&mut svc);
+    insert(&mut svc, "INSERT INTO parent (name) VALUES ('survivor')");
+    let mirror = Arc::new(RecordingMirror::default());
+    let svc = DoogatService::from_parts(
+        svc.repo,
+        svc.index,
+        Box::new(Arc::clone(&mirror)),
+        tmp.path().to_path_buf(),
+    );
+
+    svc.delete(delete_cmd(&parent, None)).unwrap();
+
+    let mut removed = mirror.removed.lock().unwrap().clone();
+    removed.sort_unstable();
+    let mut deleted = vec![parent, child];
+    deleted.sort_unstable();
+    assert_eq!(removed, deleted);
+}
+
+#[test]
+fn delete_refused_by_a_restricting_reference_changes_nothing() {
+    let (_tmp, mut svc) = fresh();
+    let (parent, child) = pair(&mut svc);
+    svc.execute_sql(
+        "CREATE TABLE blocker (name TEXT, child VARCHAR(255) NOT NULL REFERENCES child(id))",
+    )
+    .unwrap();
+    let blocker = insert(
+        &mut svc,
+        &format!("INSERT INTO blocker (name, child) VALUES ('blocker', '{child}')"),
+    );
+    let before = svc.repo.head_oid().unwrap();
+
+    // `child` is protected directly, `parent` through the cascade to `child`.
+    for refused in [&child, &parent] {
+        let result = svc.delete(delete_cmd(refused, Some("must not be committed")));
+        assert!(matches!(
+            result,
+            Err(DoogatError::Structured {
+                code: codes::REFERENCES_VIOLATION,
+                ..
+            })
+        ));
+        assert_eq!(svc.repo.head_oid().unwrap(), before);
+        for id in [&parent, &child, &blocker] {
+            let path = svc.index.resolve_path(id).unwrap();
+            assert!(svc.repo.read_file(&path).is_ok(), "{path} was removed");
+        }
+        for table in ["parent", "child", "blocker"] {
+            assert_eq!(count(&svc, table), 1, "{table} changed during refusal");
+        }
+    }
+}
+
+#[test]
 fn delete_puts_one_reindex_warning_before_the_backlink_warnings() {
     let (_tmp, svc) = linked_service();
     for path in ["ddb/20260102000000.md", "ddb/20260102000001.md"] {
@@ -451,6 +558,13 @@ fn delete_puts_one_reindex_warning_before_the_backlink_warnings() {
     assert_eq!(output.value.broken_backlinks.len(), 2);
     let (first, rest) = output.warnings.split_first().unwrap();
     assert_eq!(first.code, REINDEX_SKIPPED_FILES);
+    assert!(
+        ["ddb/20260102000000.md", "ddb/20260102000001.md"]
+            .iter()
+            .any(|path| first.message.contains(path)),
+        "no skipped file is named: {}",
+        first.message
+    );
     assert_backlink_warnings(rest, &output.value.broken_backlinks);
 
     // Nothing is stale now, so the next delete has no skipped file to report.
@@ -474,12 +588,31 @@ fn delete_commits_with_the_given_message_or_a_default_that_names_the_id() {
 }
 
 #[test]
+fn delete_with_a_custom_message_still_reports_every_broken_backlink() {
+    let (_tmp, svc) = linked_service();
+
+    let output = svc
+        .delete(delete_cmd(TARGET, Some("drop the old target")))
+        .unwrap();
+
+    assert_eq!(last_commit_message(&svc), "drop the old target");
+    assert_eq!(
+        sorted_backlinks(&output.value.broken_backlinks),
+        [
+            (SOURCE_A, "ddb/20260101000002.md"),
+            (SOURCE_B, "ddb/20260101000003.md"),
+        ]
+    );
+    assert_backlink_warnings(&output.warnings, &output.value.broken_backlinks);
+}
+
+#[test]
 fn delete_of_a_missing_id_is_an_error_and_makes_no_commit() {
     let (_tmp, svc) = linked_service();
     let head = svc.repo.head_oid().unwrap().0;
 
     for message in [None, Some("must not be committed")] {
-        assert!(svc.delete(delete_cmd(MISSING, message)).is_err());
+        assert_not_found(svc.delete(delete_cmd(MISSING, message)), MISSING);
         assert_eq!(svc.repo.head_oid().unwrap().0, head);
     }
 }
@@ -495,8 +628,11 @@ fn read_returns_the_requested_doogat_and_an_error_for_a_missing_id() {
         let output = svc.read(read_cmd(id)).unwrap();
         assert_eq!(output.value.raw_content, doc(id, title, body));
         assert_eq!(output.value.doogat.meta.title.as_deref(), Some(title));
+        let updated_at = svc.index.lookup_updated_at(id).unwrap();
+        assert!(updated_at.is_some(), "{id} has no index timestamp");
+        assert_eq!(output.value.doogat.updated_at, updated_at);
         assert!(output.warnings.is_empty(), "got: {:?}", output.warnings);
     }
 
-    assert!(svc.read(read_cmd(MISSING)).is_err());
+    assert_not_found(svc.read(read_cmd(MISSING)), MISSING);
 }

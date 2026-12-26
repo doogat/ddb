@@ -627,6 +627,40 @@ fn read_returns_the_parsed_doogat_and_the_exact_file_content() {
 }
 
 #[test]
+fn read_returns_every_parsed_part_of_the_file() {
+    let path = "ddb/20260101000000.md";
+    let raw = "---\nid: 20260101000000\ntitle: Rich Doc\ndate: 2026-01-01\ntype: note\n\
+               tags: [zeta, alpha]\npriority: high\n---\n# Intro\n\n\
+               See [[20260101000009]] and #inbox.\nstatus:: open\n\n\
+               ## Tasks\n\n- [ ] first task\n- [x] second task\n\n\
+               ---\n\n- source:: [[20260101000008]]\n";
+    let tmp = tempfile::TempDir::new().unwrap();
+    GitRepo::init(tmp.path()).unwrap();
+    let repo = GitRepo::open(tmp.path()).unwrap();
+    repo.commit_file(path, raw, "seed rich doc").unwrap();
+    let mock = MockIndex::new(path, Some("20260203040506"));
+    let svc = DoogatService::from_parts(repo, mock, Box::new(NoopMirror), tmp.path().to_path_buf());
+
+    let doogat = svc
+        .read(ReadCommand {
+            id: "ignored-id".to_string(),
+        })
+        .expect("read must return Ok")
+        .value
+        .doogat;
+
+    assert!(doogat.meta.id.is_some());
+    assert_eq!(doogat.meta.doogat_type.as_deref(), Some("note"));
+    assert_eq!(doogat.meta.tags.len(), 2);
+    assert!(doogat.meta.extra.contains_key("priority"));
+    assert!(!doogat.links.is_empty());
+    // `ParsedDoogat` has no `PartialEq`; its debug form shows every field.
+    let mut expected = crate::parser::parse(raw, path).unwrap();
+    expected.updated_at = Some("20260203040506".to_string());
+    assert_eq!(format!("{doogat:?}"), format!("{expected:?}"));
+}
+
+#[test]
 fn read_surfaces_one_reindex_warning_however_many_files_were_skipped() {
     for (skipped, expected) in [(0, 0), (1, 1), (3, 1)] {
         let (_tmp, svc) = seeded_mock_service(Some(rebuild_report_with_warnings(skipped)));
@@ -644,6 +678,11 @@ fn read_surfaces_one_reindex_warning_however_many_files_were_skipped() {
             output.warnings
         );
         assert_eq!(output.warnings.len(), expected);
+        for warning in &output.warnings {
+            let message = &warning.message;
+            assert!(message.contains("ddb/bad-0.md"), "got: {message}");
+            assert_eq!(message.contains("+2 more"), skipped == 3, "got: {message}");
+        }
         assert_eq!(
             output.value.doogat.meta.title.as_deref(),
             Some("Original Title")
