@@ -1,6 +1,6 @@
 # Project Capsule: Doogat DB
 
-Generated: 2026-12-26 (00175 entering build; full catchup). Older architecture and other-PRD entries retain their original verification scope.
+Generated: 2026-12-26 (00252 build, task 3; full catchup). Older architecture and other-PRD entries retain their original verification scope.
 
 **Capsule pruned this session.** Prior version had grown to ~56K tokens via a chained "Prior header follows" history reaching back to 2026-05 plus 12 duplicate `## GitHub State` blocks and 3 duplicate `## Project Health` blocks. That history is not lost — every completed PRD's story lives in `dev/local/prds/done/`, its review trail in `dev/local/reviews/<prd>-audit.md`, and the cross-PRD narrative in the `project_*` memory files (see § Project Memories). This capsule now carries only current state; update it going forward instead of appending another header chain.
 
@@ -138,6 +138,8 @@ Numeric order = autopilot execution order (memory `project_ddb_growth_roadmap`);
 
 ## Related context
 
+2026-12-26 (topic `Harden unique_together Evolution Before Release`): self-hits in 00252 and its test file `ddb-core/src/service/unique_evolution_tests.rs:1-36` (0.016), plus `tests/e2e/schema_apply.rs:546-620` (0.016, the existing CLI test of ADD UNIQUE over duplicates). No outside prior art. `engram status --scope portfolio` exits 1: code stale=161, prd stale=12.
+
 2026-12-26 (topic `Route read and delete through the app contract`): self-hits in 00175's own PRD, plus 00192 (`:36-43`, 0.016, NoSQL CRUD parity, owns the NoSQL delete) and hold stub 00213 (`:12-19`, 0.016, skip warnings on read verbs). No outside prior art. Index not refreshed this run (hits still name the old `hold/` path).
 
 2026-12-25 (topic `offline sdl export and capability handshake`): repo and portfolio hits are 00186's own PRD (`prds/wip/00186-…:107-111`, `:8-11`, 0.03) plus one old ddb transcript turn (0.031). No outside prior art. Index is partly stale (code stale=146, prd stale=10; `engram status --scope portfolio` exits nonzero). Harvest upserted the review files; FT-* and task-note files fail to parse.
@@ -152,8 +154,9 @@ Engram re-queried 2026-08-16 (fifth run, topic `master Migrate smoke/integration
 
 ## GitHub State (refreshed 2026-12-26)
 
-- 0 open issues, 0 open PRs. Latest release v0.2.7; 695 unreleased commits. origin/master is at 78c0d82; local master is ahead (00175 task commits plus release fix 428b6da of another session). Another session owns `origin/feature/upgrade-git2-0-22`.
-- Latest Test, CodeQL and Docs runs: success. Last failed Test (51782356592, fc8482b): only `concurrent_cold_start_creates_bootstrap_the_index_and_lose_no_commit` (`no such table: _ddb_fts`), the known flake that PRD 00248 owns.
+- 0 open issues, 0 open PRs. Latest release v0.2.7; 747 unreleased commits. Local master is 7 commits ahead of origin (00252 tasks 1-2). Another session owns `origin/feature/upgrade-git2-0-22`.
+- Latest Test run (51951804758, 1639c05) is red: both `rest::read_tests` got `NotFound`. Cause by code reading: `rebuild_inner` (`ddb-core/src/indexer/rebuild.rs`) lists documents before it reads HEAD, so a commit during the rebuild is recorded as indexed but is not. Added to backlog PRD 00248. The same tests can fail in a local `cargo test-ci`; rerun them alone.
+- Latest CodeQL, Docs and Nightly runs: success. Earlier failed Test (51782356592, fc8482b): only `concurrent_cold_start_creates_bootstrap_the_index_and_lose_no_commit` (`no such table: _ddb_fts`), the known flake that PRD 00248 owns.
 - Nightly 51772077281 (9956580) red: `macos-full` got no runner; the four other jobs passed. Third night in a row, not a ddb defect.
 - Disk: 22 GB free, `target/` 54 GB (measured 2026-12-26 09:12 UTC).
 
