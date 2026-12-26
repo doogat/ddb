@@ -25,3 +25,18 @@
 - A constraint that is added, dropped and added again in one transaction is checked twice at COMMIT. The result is the same.
 - The test for a committed constraint that is dropped and added again depends on an existing defect: an UPDATE that the live index refuses leaves its write in the buffer. The defect is in the batch deferred file. A fix of it must revise `committed_constraint_that_is_dropped_and_added_again_is_guarded_and_checked`.
 - No test covers the order change in `update_typedef` (index before buffer): no public SQL statement was found that makes the index step fail.
+
+## 4: Add CLI smoke for raw ADD UNIQUE rejection
+
+- The test uses table `smokeadduq` and column `name`. It also asserts that a third duplicate insert succeeds after the failed add.
+
+## 5: Run the index-evolution fixtures on REST
+
+- The three create steps share the title `Dup probe`. Only `ie_label` is under the constraint.
+- The two "all steps succeed" tests, one for each driver, are now one loop over three drivers.
+- The CLI check matches the full text `UNIQUE constraint failed: ie_widget.ie_label`. No mutation check was run.
+- The fixture no longer inserts the duplicate through SQL (the PRD asks for this change).
+
+## 6: Document the raw unique statements and the guarantee
+
+- The statement that a plan which adds a constraint and drops one of its columns fails at the drop rests on the design doc (operation order), not on a test.
