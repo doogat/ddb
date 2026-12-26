@@ -1,6 +1,6 @@
 # Project Capsule: Doogat DB
 
-Generated: 2026-12-25 (00186 handing off to review; full catchup). Older architecture and other-PRD entries retain their original verification scope.
+Generated: 2026-12-26 (00175 entering build; full catchup). Older architecture and other-PRD entries retain their original verification scope.
 
 **Capsule pruned this session.** Prior version had grown to ~56K tokens via a chained "Prior header follows" history reaching back to 2026-05 plus 12 duplicate `## GitHub State` blocks and 3 duplicate `## Project Health` blocks. That history is not lost — every completed PRD's story lives in `dev/local/prds/done/`, its review trail in `dev/local/reviews/<prd>-audit.md`, and the cross-PRD narrative in the `project_*` memory files (see § Project Memories). This capsule now carries only current state; update it going forward instead of appending another header chain.
 
@@ -63,16 +63,16 @@ Generated: 2026-12-25 (00186 handing off to review; full catchup). Older archite
 
 ## Active Work
 
-### Current (2026-12-25)
+### Current (2026-12-26)
 
 - [x] 00186 offline-sdl-export-and-capability-handshake-v1 (2 cycles, in `done/`). Open HIGH: `ddb schema sdl` commits a migration in a non-ddb git repo (hold stub 00256).
-- [!] 00175 route-read-delete-through-contract-v1 (STALLED 2026-12-25, in `hold/`): plan-expansion gate, `module_drift`; no code changed. The PRD tree omits files the work must change. Cause and resume steps: `autopilot/split-notes/00175-route-read-delete-through-contract-v1.md`.
+- [ ] 00175 route-read-delete-through-contract-v1 (IN PROGRESS, in `wip/`): resumed after the PRD tree was completed. The PRD section "Corrections to the design" wins over the design text; planner notes in `autopilot/split-notes/00175-route-read-delete-through-contract-v1.md`.
 - [x] 00250 schema-apply-string-default-round-trips-v1 (2 cycles, in `done/`). One MEDIUM deferred: unquoted YAML scalar defaults are dropped on parse (`schema_parse.rs:43`).
 - [x] 00251 schema-apply-title-template-v1 (2 cycles, in `done/`). Four deferred items in the batch deferred JSON; hold stub 00257 (body-column rename rewrites headings that share a prefix).
-- [!] 00252 harden-unique-together-evolution-v1 (STALLED 2026-12-25, in `hold/`): plan-expansion gate, `module_drift`; no code changed. Design is done. Resume steps: `autopilot/split-notes/00252-harden-unique-together-evolution-v1.md`.
-- Loop order since 2026-12-24: 00186, 00175, 00250-00252; other backlog PRDs are gated on tag v0.2.8.
+- [ ] 00252 harden-unique-together-evolution-v1 (in `backlog/`, next after 00175; its REST leg uses the `driver_rest.rs` that 00175 builds).
+- Loop order: 00175, 00252; other backlog PRDs are gated on tag v0.2.8.
 
-Observations: batch 202607161128.
+Batch: 202612261011 (new; batch 202607161128 drained 2026-12-25).
 
 ### Batch 202607161128 history
 
@@ -138,6 +138,8 @@ Numeric order = autopilot execution order (memory `project_ddb_growth_roadmap`);
 
 ## Related context
 
+2026-12-26 (topic `Route read and delete through the app contract`): self-hits in 00175's own PRD, plus 00192 (`:36-43`, 0.016, NoSQL CRUD parity, owns the NoSQL delete) and hold stub 00213 (`:12-19`, 0.016, skip warnings on read verbs). No outside prior art. Index not refreshed this run (hits still name the old `hold/` path).
+
 2026-12-25 (topic `offline sdl export and capability handshake`): repo and portfolio hits are 00186's own PRD (`prds/wip/00186-…:107-111`, `:8-11`, 0.03) plus one old ddb transcript turn (0.031). No outside prior art. Index is partly stale (code stale=146, prd stale=10; `engram status --scope portfolio` exits nonzero). Harvest upserted the review files; FT-* and task-note files fail to parse.
 
 2026-10-20 (00184 build entering, topic `schema apply v2 index evolution ffi zone parity`): engram reachable this run. Repo and portfolio scope return the same five rows, all self-hits inside the PRD's own file — no external prior art. Staleness stamp (`engram status --scope portfolio`, nonzero exit): memory 192 stale=24 dead=1, prd 9156 stale=0 dead=2961, discovery 531 stale=0 dead=50, transcripts 17713 stale=0 dead=17604, code 57589 stale=70 dead=21 (skipped=5900), findings 34368 clean, decision 25 stale=1.
@@ -148,10 +150,12 @@ Numeric order = autopilot execution order (memory `project_ddb_growth_roadmap`);
 
 Engram re-queried 2026-08-16 (fifth run, topic `master Migrate smoke/integration shell scenarios to the Rust e2e crate`): only self-hits, 00171's own PRD file (repo and portfolio scope return the identical five rows, all within the PRD itself or adjacent Phase-2-titled sections of other backlog PRDs); no external prior art. Staleness stamp (`engram status --scope portfolio`, 2026-08-16, nonzero exit): memory stale=14, prd stale=1, transcripts stale=2 dead=5640, code stale=4 (skipped=3598), discovery/findings clean; many sibling repos report absent prd/decision/discovery layers. Review harvest: `dev/local/reviews/*-review-NN.md` files upserted (30 total, incl. 00170's two cycles); the `*-audit.md` renders still fail to parse (`missing frontmatter`) and are NOT harvested — the audit trail survives only as files, so it dies with a `dev/local` GC.
 
-## GitHub State (refreshed 2026-12-25)
+## GitHub State (refreshed 2026-12-26)
 
-- 0 open issues, 0 open PRs, master only. Latest release v0.2.7; 593 unreleased commits.
-- HEAD runs of Test and CodeQL were in progress; Docs green. Last failed Test (9b34b3a, 2026-12-24): `concurrent_cold_start_creates_bootstrap_the_index_and_lose_no_commit`, `no such table: _ddb_fts` (638 passed, 1 failed, 2 ignored), recorded in PRD 00248. Nightly failed 2026-12-23 and 2026-12-24 at 5b83de5 (cause not checked).
+- 0 open issues, 0 open PRs, master only. Latest release v0.2.7; 695 unreleased commits. Local master equals origin/master at 78c0d82.
+- Latest Test, CodeQL and Docs runs: success. Last failed Test (51782356592, fc8482b): only `concurrent_cold_start_creates_bootstrap_the_index_and_lose_no_commit` (`no such table: _ddb_fts`), the known flake that PRD 00248 owns.
+- Nightly 51772077281 (9956580) red: `macos-full` got no runner; the four other jobs passed. Third night in a row, not a ddb defect.
+- Disk: 22 GB free, `target/` 54 GB (measured 2026-12-26 09:12 UTC).
 
 ### Prior snapshot (2026-10-20)
 

@@ -944,3 +944,22 @@
 {"kind":"handoff","site":"build","edge":"resume","at":1798187512,"phase":"build","prd":"00252-harden-unique-together-evolution-v1.md"}
 {"kind":"handoff","site":"build","edge":"leave","at":1798188239,"phase":"build","prd":"00252-harden-unique-together-evolution-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798188280,"phase":"done","prd":"00252-harden-unique-together-evolution-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798276297,"phase":"build","prd":"00175-route-read-delete-through-contract-v1.md"}
+{"id":"7656a970","kind":"tess","task":"1","queued_at":1798276612,"prompt_bytes":30409}
+{"id":"7656a970","ended_at":1798276803,"elapsed_s":191,"outcome":"ok","detail":null}
+{"id":"5ad46ce6","kind":"devon","task":"1","queued_at":1798276828,"prompt_bytes":15617}
+{"id":"5ad46ce6","ended_at":1798277021,"elapsed_s":193,"outcome":"ok","detail":"8 weak points"}
+{"id":"5520da77","kind":"tess","task":"1","queued_at":1798277036,"prompt_bytes":12366}
+{"id":"5520da77","ended_at":1798277162,"elapsed_s":126,"outcome":"ok","detail":null}
+{"id":"a8f65f24","kind":"ivan","task":"1","queued_at":1798277177,"prompt_bytes":29696}
+{"id":"a8f65f24","ended_at":1798277345,"elapsed_s":168,"outcome":"ok","detail":null}
+{"id":"aa050c1e","kind":"deslop","task":"1","queued_at":1798277450,"prompt_bytes":11673}
+{"id":"aa050c1e","ended_at":1798277454,"elapsed_s":4,"outcome":"killed","detail":"stale prompt file from an earlier plan, never dispatched"}
+{"id":"37c85935","kind":"deslop","task":"1","queued_at":1798277463,"prompt_bytes":16973}
+{"id":"37c85935","ended_at":1798277482,"elapsed_s":19,"outcome":"ok","detail":"noop"}
+{"id":"44271cae","kind":"pat","task":"1","queued_at":1798277490,"prompt_bytes":55374}
+{"id":"44271cae","ended_at":1798277495,"elapsed_s":5,"outcome":"killed","detail":"over budget: range held foreign commits, re-rendered"}
+{"id":"bf476b95","kind":"pat","task":"1","queued_at":1798277499,"prompt_bytes":37761}
+{"id":"bf476b95","ended_at":1798277511,"elapsed_s":12,"outcome":"error","detail":"sonnet-run.sh: OAuth refresh failed (Keychain); same prompt sent to a native sonnet reviewer"}
+{"id":"bf476b95","ended_at":1798277538,"elapsed_s":39,"outcome":"ok","detail":"native sonnet reviewer, 2 LOW"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798277575,"phase":"build","prd":"00175-route-read-delete-through-contract-v1.md"}
