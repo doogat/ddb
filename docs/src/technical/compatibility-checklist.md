@@ -176,6 +176,14 @@ values (PRD 00177) and is unaffected.
 - **Revert path.** Revert the PRD 00178 commits; there is no data migration,
   since stored documents are unchanged by the request-shape switch.
 
+## Compatibility notes: read and delete results (PRD 00175)
+
+The new shapes are in the "High-risk rows" table above.
+
+- **Revert path.** PRD 00175 is more than one commit. Revert its `feat`, `fix`
+  and `refactor` commits in `78c0d82..2c20346`, with their tests, newest first.
+  There is no data migration, since stored documents are unchanged.
+
 ## Correctness fixes override compatibility
 
 Silent-data-loss and invalid-write behaviors must be fixed even when a
