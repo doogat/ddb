@@ -20,7 +20,7 @@ Goals (from PRD 00147):
 |------|------|
 | `mod.rs` | Module re-exports and the adapter-neutrality invariant note. |
 | `commands.rs` | Input command DTOs (`CreateCommand`, `ReadCommand`, `UpdateCommand`, `DeleteCommand`, `SearchCommand`) and the shared `PageRequest` pagination policy. |
-| `results.rs` | Result payloads (`BrokenBacklink`, `DeleteResult`, `AppSearchResult`). |
+| `results.rs` | Result payloads (`ReadResult`, `BrokenBacklink`, `DeleteResult`, `AppSearchResult`). |
 | `output.rs` | `AppOutput<T>` envelope and `AppWarning`. |
 | `error.rs` | `AppError`, `AppErrorCategory`, and the `From<DoogatError>` mapping. |
 
@@ -53,7 +53,7 @@ pub struct CreateCommand {
 
 pub struct ReadCommand { pub id: String }
 pub struct UpdateCommand { /* id + optional title/tags/type/body + fields */ }
-pub struct DeleteCommand { pub id: String }
+pub struct DeleteCommand { pub id: String, pub message: Option<String> }
 pub struct SearchCommand {
     pub query: String,
     pub page: PageRequest,
@@ -93,10 +93,44 @@ singleton `input` typed `JSON`), and FFI (`Vec<FieldEntryValue>` plus
 drift per transport. The old encoded-string form is rejected as `InvalidInput`
 on REST and GraphQL. This was a direct beta migration with no deprecation window
 (maintainer decision); see `compatibility-checklist.md` for the migration notes.
-The conformance harness covers the GraphQL leg only (`typed_fields_create`); its
-REST driver is owned by stalled PRD 00175 and is a known follow-up.
+The `typed_fields_create` conformance fixture covers GraphQL and REST, and the e2e
+scenario `tests/e2e/integration_structured_fields_input.rs` covers REST. The
+harness has a REST driver since PRD 00175; it sends `fields` as the native object.
 
 Per AGENTS.md: "no `rusqlite`, `git2`, `redb`, `axum`, or `async_graphql` in `ddb-core/src/types/**`; convert at adapter boundaries." The same rule applies here. Commands carry only domain types (e.g. `crate::types::Value`) and `std` types.
+
+## Read and delete: `ReadResult`, `DeleteResult`
+
+Read and delete are routed through the contract (PRD 00175). CLI, GraphQL, REST,
+and FFI call these two entrypoints:
+
+```rust
+pub fn read(&self, cmd: ReadCommand) -> Result<AppOutput<ReadResult>>
+pub fn delete(&self, cmd: DeleteCommand) -> Result<AppOutput<DeleteResult>>
+
+pub struct ReadResult { pub doogat: ParsedDoogat, pub raw_content: String }
+pub struct DeleteResult { pub broken_backlinks: Vec<BrokenBacklink> }
+pub struct BrokenBacklink { pub source_id: String, pub source_path: String }
+```
+
+`raw_content` is the exact file content that `doogat` was parsed from. Both come
+from one file read, so they cannot disagree. CLI and FFI return `raw_content`.
+GraphQL and REST return the parsed `doogat`.
+
+`DeleteCommand.message` is the commit message. When it is `None`, the message is
+`delete doogat <id>`. FFI passes the caller's message. The CLI passes `None`.
+
+`delete` reports each broken backlink twice: as a typed entry in
+`broken_backlinks`, and as one warning with the code `BROKEN_BACKLINK` and the
+message `<source_id> (<source_path>) still references the deleted doogat`.
+
+Both verbs keep the warnings of their first `ensure_fresh()` call and attach at
+most one `REINDEX_SKIPPED_FILES` warning. A GraphQL or REST read runs on a
+`ReadPool` reader, which skips the freshness check. Such a read carries no reindex
+warning until PRD 00190 changes that.
+
+NoSQL HTTP read does not use `read` and is unchanged. NoSQL HTTP delete belongs to
+PRD 00192.
 
 ## Search: `SearchCommand`, `PageRequest`, `AppSearchResult`
 

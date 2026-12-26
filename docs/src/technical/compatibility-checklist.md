@@ -82,13 +82,15 @@ high-risk when it touches a `Guaranteed` capability on a flagship interface
 | Read (single by id) | GraphQL | `doogat(id: ...)` returns the full object or a `NOT_FOUND` error envelope. |
 | Read (single by id) | CLI | `ddb read <id>` prints raw Markdown; not-found returns non-zero exit and stderr message. |
 | Read (single by id) | REST | `GET /rest/doogats/:id` returns `{ data, warnings }` JSON envelope. |
+| Read (single by id) | FFI | `read_doogat(id)` (PRD 00175) returns `ReadResultRecord` (content, warnings). |
 | Update response | GraphQL | `updateDoogat` returns the updated object; `executeSql(UPDATE ...)` returns affected-row count. |
 | Update response | CLI | `ddb update <id> ...` prints the updated id; SQL `UPDATE` via `ddb query` prints affected-row count. |
 | Update response | REST | `PUT /rest/doogats/:id` returns `{ data, warnings }` JSON envelope. |
 | Update response | FFI | `update_structured(id, UpdateStructuredInput)` (PRD 00177) returns `UpdateResultRecord`, same field set as `CreateResultRecord`; `None` fields leave the current value unchanged, `unset_fields` removes frontmatter keys. |
-| Delete response | GraphQL | `deleteDoogat` returns confirmation; cascade cleans child rows atomically. |
-| Delete response | CLI | `ddb delete <id>` removes the doogat; SQL `DELETE` via `ddb query` prints affected-row count. |
-| Delete response | REST | `DELETE /rest/doogats/:id` returns HTTP 204. |
+| Delete response | GraphQL | `deleteDoogat` (PRD 00175) returns `DeleteResult` with `brokenBacklinks { sourceId sourcePath }`, plus one `BROKEN_BACKLINK` entry each in `extensions.warnings`; cascade cleans child rows atomically. |
+| Delete response | CLI | `ddb delete <id>` removes the doogat, prints nothing on stdout, and prints one `warning: BROKEN_BACKLINK: <message>` line on stderr per broken backlink (PRD 00175); SQL `DELETE` via `ddb query` prints affected-row count. |
+| Delete response | REST | `DELETE /rest/doogats/:id` (PRD 00175) returns HTTP 200 with `{ data: { broken_backlinks: [{ source_id, source_path }] }, warnings }`. |
+| Delete response | FFI | `delete_doogat(id, message)` (PRD 00175) returns `DeleteResultRecord` (broken_backlinks, warnings). |
 | List | GraphQL | Typed `<type>s(limit, offset)` queries return typed rows; `executeSql(SELECT ...)` returns `SqlResult` rows. |
 | List | CLI | `ddb query "SELECT ..."` returns tabular results on stdout. |
 | List | REST | `GET /rest/doogats` returns `{ data: [...], pagination: {...} }`. |
@@ -168,10 +170,9 @@ values (PRD 00177) and is unaffected.
   that accepts both shapes.
 - **Fixtures.** `tests/e2e/integration_structured_fields_input.rs` (GraphQL,
   REST, FFI: native types, null omit/unset, encoded-string rejection) and the
-  `typed_fields_create` conformance fixture (GraphQL leg only).
-- **Known gap.** The conformance harness has no REST driver, so REST is pinned
-  only by the e2e scenario. The REST driver belongs to stalled PRD 00175 and is
-  a tracked follow-up.
+  `typed_fields_create` conformance fixture (GraphQL and REST).
+- **REST coverage.** The e2e scenario pins `fields` on REST. The conformance
+  harness has a REST driver since PRD 00175.
 - **Revert path.** Revert the PRD 00178 commits; there is no data migration,
   since stored documents are unchanged by the request-shape switch.
 

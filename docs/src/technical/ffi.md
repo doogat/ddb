@@ -79,9 +79,9 @@ DoogatDriver::create_repo(repo_path: String) -> Result<Self, DdbError>
 | Method | Delegates to |
 |--------|-------------|
 | `create_structured(title, tags, doogat_type, body, fields, on_conflict)` | `CreateCommand` → `DoogatService::create` |
-| `read_doogat(id)` | `index.resolve_path` → `repo.read_file` |
+| `read_doogat(id)` | `ReadCommand` → `DoogatService::read` |
 | `update_structured(id, input)` | `UpdateCommand` → `DoogatService::update` |
-| `delete_doogat(id, message)` | `index.resolve_path` → `repo.delete_file` → `index.remove_doogat` |
+| `delete_doogat(id, message)` | `DeleteCommand` → `DoogatService::delete` |
 
 #### Structured create and update (PRD 00177)
 
@@ -148,13 +148,49 @@ Swift/Kotlin callers instead of being dropped at the boundary.
 `create_doogat(content, message)` and `update_doogat(id, content, message)` are
 gone. The maintainer decision recorded in PRD 00177 keeps FFI CRUD
 `Guaranteed` and ships the replacement with no deprecation period, because the
-bindings are Experimental and the product is pre-1.0. `read_doogat(id)` and
-`delete_doogat(id, message)` are unchanged.
+bindings are Experimental and the product is pre-1.0. PRD 00177 did not change
+`read_doogat` and `delete_doogat`; PRD 00175 did (see below).
 
 | Old call | New call |
 |----------|----------|
 | `create_doogat(content, message)` → new id | `create_structured(title, tags, doogat_type, body, fields, on_conflict)` → `CreateResultRecord`; split the Markdown you used to serialize into `title` / `tags` / `doogat_type` / `body` / `fields`, drop `message`, and read the new id from `CreateResultRecord.id` |
 | `update_doogat(id, content, message)` → `()` | `update_structured(id, UpdateStructuredInput { .. })` → `UpdateResultRecord`; send only the members you want to change instead of a whole replacement document, list removed frontmatter keys in `unset_fields`, and drop `message` |
+
+#### Read and delete results (PRD 00175)
+
+```rust
+read_doogat(id: String) -> Result<ReadResultRecord, DdbError>
+delete_doogat(id: String, message: String) -> Result<DeleteResultRecord, DdbError>
+```
+
+Both methods build an app-contract command and call `DoogatService::read` /
+`DoogatService::delete` (see
+[app-contract.md](app-contract.md#read-and-delete-readresult-deleteresult)).
+`content` is the stored file text, unchanged. `message` is the commit message.
+`broken_backlinks` lists the doogats that still link to the deleted one. Each
+entry is also one `BROKEN_BACKLINK` warning. Both `warnings` lists can also hold
+one `REINDEX_SKIPPED_FILES` warning.
+
+```swift
+let note = try driver.readDoogat(id: id)
+print(note.content)
+
+let deleted = try driver.deleteDoogat(id: id, message: "remove note")
+for backlink in deleted.brokenBacklinks {
+    print(backlink.sourceId, backlink.sourcePath)
+}
+for warning in deleted.warnings {
+    print(warning.code, warning.message)
+}
+```
+
+**Breaking change, no deprecation window.** The arguments did not change. The
+return types did. Regenerate the Swift/Kotlin bindings.
+
+| Old result | New result |
+|------------|------------|
+| `read_doogat(id)` → `String` | `ReadResultRecord`; read the Markdown from `content` |
+| `delete_doogat(id, message)` → `()` | `DeleteResultRecord`; read `broken_backlinks` and `warnings`, or ignore the result |
 
 ### Query
 
@@ -299,6 +335,10 @@ after a poisoned lock, never a Rust panic.
 - `SearchResult` — `{ id, title, path, snippet, rank, updated_at, tags: Vec<String>, doogat_type: Option<String>, fields: Vec<FieldEntry>, created_at: Option<String> }`, all ten fields of `types::SearchResult`. PRD 00176 widened it from six fields; the change is additive (the first six keep their names and types). `fields` is empty for untyped hits.
 - `FieldEntry` — `{ key, value }`, one typed-field pair of a search hit. UniFFI records here carry no maps, so `types::SearchResult.fields` (`BTreeMap<String, String>`) crosses the boundary as a list of pairs in key order.
 - `PaginatedSearchResult` — `{ hits: Vec<SearchResult>, total_count: u64, warnings: Vec<RebuildWarningRecord> }`. PRD 00176 added `warnings`; the change is additive, and the list is empty when the search raised none.
+- `ReadResultRecord`: `{ content, warnings: Vec<SchemaWarningRecord> }` (PRD 00175)
+- `DeleteResultRecord`: `{ broken_backlinks: Vec<BrokenBacklinkRecord>, warnings: Vec<SchemaWarningRecord> }` (PRD 00175)
+- `BrokenBacklinkRecord`: `{ source_id, source_path }` (PRD 00175)
+- `SchemaWarningRecord`: `{ code, message }`
 - `RebuildReport` — `{ indexed, tables_materialized, types_inferred, warnings: Vec<RebuildWarningRecord> }` (PRD 00169 added `warnings`)
 - `AttachmentInfo` — `{ name, mime, size, path }` (mirrors `types::AttachmentInfo`)
 - `SqlResultRecord` — `{ columns, rows, affected_rows, message }` (flat conversion from `SqlResult` enum)
@@ -316,7 +356,7 @@ Promise labels (`Guaranteed`, `Specialized`, `Intentionally absent`, `Deprecated
 - **`DoogatDriver.read_doogat` not-found carries no id payload**: a missing id throws `DdbError::NotFound { msg }` (policy-derived since PRD 00177, not the old `DdbError::Io` "not found" shape), but the id itself is recoverable only from the message text. Replacement: candidate `ffi-typed-errors-v1` follow-up PRD adds `DdbError::NotFound { id }` as a typed variant, mirroring AppError's `NOT_FOUND` code shipped by PRD 00147. Status: planned, not yet implemented.
 - **`DoogatDriver.delete_doogat` followed by `read_doogat` returns the same not-found shape**: the post-delete read throws the same payload-free `DdbError::NotFound { msg }`, so consumers cannot distinguish delete-then-read from any other missing id without reading the message. Replacement: same typed `NotFound` variant under candidate `ffi-typed-errors-v1`. Status: planned, not yet implemented.
 - **Resolved (PRD 00177): `DoogatDriver.create_doogat` invalid-type error embedded in `DdbError::Sql(msg)`**: `create_doogat` is gone. `create_structured` treats an unregistered `doogat_type` as a base-only create with an `UNREGISTERED_TYPE_BASE_ONLY` warning instead of an error, and the errors it does raise carry the policy's code in the `code` field of `DdbError::Validation` / `DdbError::Conflict`, so nothing has to parse `msg` for `TYPE_NOT_REGISTERED`. A dedicated variant per error code is still deferred to candidate `ffi-typed-errors-v1`.
-- **Some FFI return types omit the structured warning channel**: `create_structured` and `update_structured` return `warnings: Vec<RebuildWarningRecord>` (PRD 00177), as `PaginatedSearchResult` (PRD 00176) and `RebuildReport` (PRD 00169) do; the remaining return types still drop AppWarning entries at the UniFFI boundary. Replacement: candidate `ffi-typed-errors-v1` follow-up PRD adds a structured-warnings surface to the rest (e.g. `AppOutput<T>`-equivalent UniFFI record carrying `warnings: Vec<WarningEntry>`), mirroring the AppOutput shape PRD 00147 established for the network transports. Status: planned, not yet implemented.
+- **Some FFI return types omit the structured warning channel**: `create_structured` and `update_structured` return `warnings: Vec<RebuildWarningRecord>` (PRD 00177), as `PaginatedSearchResult` (PRD 00176) and `RebuildReport` (PRD 00169) do; `read_doogat` and `delete_doogat` return `warnings: Vec<SchemaWarningRecord>` (PRD 00175); the remaining return types still drop AppWarning entries at the UniFFI boundary. Replacement: candidate `ffi-typed-errors-v1` follow-up PRD adds a structured-warnings surface to the rest (e.g. `AppOutput<T>`-equivalent UniFFI record carrying `warnings: Vec<WarningEntry>`), mirroring the AppOutput shape PRD 00147 established for the network transports. Status: planned, not yet implemented.
 
 ### Specialized capabilities
 
@@ -325,7 +365,7 @@ Not deprecated, still binding promises:
 - **Attachments** — Attachments feature is Experimental per the stability tier table; methods exist and work, but the capability promise is narrower than core CRUD until Attachments moves Stable.
 - **Bundle export/import** — CLI is the canonical bundle workflow (`ddb bundle export/import`); FFI exposes the same engine for in-process orchestration. `import_bundle` keeps its signature and `Result<(), DdbError>` result and follows the per-payload ref namespace contract in [Bundle Protocol](bundle.md#recovery-workflow-and-interface-conformance): an import that fails after fetching (no `master`, a merge failure, or a node-registration or index-rebuild failure) keeps its fetched refs for a retry, while a failure before the fetch (unreadable archive, checksum mismatch, refused namespace, lease timeout) creates none and a failed cleanup after a landed import may leave only some; there is no abort call. A bundle without `master` fails instead of merging another import's kept `master`, and success deletes only its own namespace. Merge failures surface as `DdbError::Io` with a `sync: bundle merge failed:` message (PRD 00177 collapsed the old `DdbError::Git` shape into the policy-derived `Io` variant). `ffi::tests::bundle_import_ffi_*` run the same golden workflow as the CLI e2e scenarios through the public Rust driver.
 - **Remote sync (push/pull/fetch)** — bundle-shaped only; no Git remote push/pull/fetch method on `DoogatDriver`. Continuous remote sync runs through CLI `ddb sync` or the GraphQL `sync` mutation.
-- **Warnings (structured)** — create, update, search, and reindex carry warnings; the other return types do not yet. See the deprecated entry above; tracked as `Specialized` in the promise matrix until `ffi-typed-errors-v1` adds the channel to the rest.
+- **Warnings (structured)** — create, read, update, delete, search, and reindex carry warnings; the other return types do not yet. See the deprecated entry above; tracked as `Specialized` in the promise matrix until `ffi-typed-errors-v1` adds the channel to the rest.
 - **Create/update facade exclusion (PRD 00149) — closed by PRD 00177** — PRD 00149 thinned the create and update workflows onto the app-command facade (`DoogatService::create` / `DoogatService::update`, each returning `AppOutput<ParsedDoogat>`) for GraphQL, CLI, and REST, and deliberately left FFI out. PRD 00177 closed that gap: `create_structured` and `update_structured` build a `CreateCommand` / `UpdateCommand` and call the same facade entrypoints, so FFI shares the contract's business policy, its policy-derived error codes, and its warning channel. The raw-markdown `create_doogat` / `update_doogat` paths that stayed outside the facade are gone.
 
 ## Binding Generation

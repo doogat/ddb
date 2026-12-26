@@ -11,16 +11,19 @@ All conformance code lives under `tests/e2e/conformance/`:
 | File | Role |
 |------|------|
 | `fixture.rs` | `WorkflowFixture`, `Step`, `StepOp`, `SetupExpectation`, `AuthMode`, `InterfaceId` |
-| `workflows.rs` | Concrete workflow definitions (`crud_baseline`, `validation_error`) |
+| `workflows.rs` | Concrete workflow definitions (`crud_baseline`, `validation_error`, `read_delete_parity`) |
 | `result.rs` | `ConformanceResult`, `ConformanceValue`, `ConformanceError`, `ConformanceWarning` |
 | `comparator.rs` | `DiffClass`, `compare()`, `compare_per_step()` |
 | `driver_cli.rs` | `CliDriver` — executes steps via the `ddb` binary |
 | `driver_graphql.rs` | `GraphqlDriver` — executes steps via `ddb serve` GraphQL API |
+| `driver_rest.rs` | `RestDriver`: executes steps via the `ddb serve` `/rest/*` endpoints |
+| `outcome.rs` | Shared mapping code that turns each driver's response into one normalized outcome |
 | `step_refs.rs` | `resolve_refs()` and `resolve_step()` — cross-step `$N.id` reference resolution |
 | `args.rs` | `require_string()` / `optional_string()` — shared arg-extraction helpers |
 | `setup.rs` | `check_setup_supported()` — shared driver gate for `auth_mode` / `setup_steps` enforcement |
 | `cross_driver_crud.rs` | Cross-driver tests for the `crud_baseline` workflow |
 | `cross_driver_validation.rs` | Cross-driver tests for the `validation_error` workflow |
+| `cross_driver_read_delete.rs` | Read and delete parity tests on CLI, GraphQL, and REST, and `crud_baseline` on REST |
 
 ## Fixture format
 
@@ -88,6 +91,33 @@ Each step produces a `ConformanceResult`:
 
 `VariantMismatch` is the real contract gap: the two interfaces disagree on whether the operation succeeded. The other categories let downstream readers distinguish "two drivers returned `Ok` but the values differ" from "both errored differently" or "one timed out". Known format differences (e.g. CLI returns text where GraphQL returns JSON) surface as `ValueMismatch` and the cross-driver tests assert only on `VariantMismatch` for gaps not covered by the current promise matrix.
 
+## Normalized read and delete outcomes
+
+The CLI, GraphQL, and REST drivers build read and delete values through
+`outcome.rs` (PRD 00175), so their results compare directly:
+
+| Step | `Ok` value |
+|------|------------|
+| `ReadDoogat` | An object with exactly `id`, `title`, `type`, and `body`. An absent type is `Null`. The body is never trimmed. |
+| `DeleteDoogat` | An object with `broken_backlinks`: the source ids, in response order. |
+
+Warnings keep their `code` and `message`. The JSON readers are strict. A missing or
+mistyped key becomes an `Err` with the code `CONTRACT_BREAK`, never an empty default.
+
+The parity test in `cross_driver_read_delete.rs` runs the `read_delete_parity`
+workflow on all three drivers. Each driver has its own repo, so the test replaces
+each created id with the step that created it (`<step N>`). It then compares every
+driver with a literal expected outcome, not only driver with driver. It covers:
+
+- a read of an untyped and of a typed doogat
+- a delete that leaves one broken backlink, with its `BROKEN_BACKLINK` warning
+- a delete without backlinks
+- a read of an unknown id: `NOT_FOUND` on GraphQL and REST, `CLI_ERROR` on the CLI, which has text errors only
+
+`RestDriver` returns `Unsupported` for `ExecuteSql`, because REST has no route that
+executes SQL. It also returns `Unsupported` for a `Search` step whose `types` list
+does not hold exactly one type, because the route takes one `type` value.
+
 ## Running conformance tests
 
 Conformance tests require the `ddb` binary to be built first:
@@ -104,7 +134,7 @@ cargo build -p ddb-cli
 cargo test -p ddb-e2e conformance
 ```
 
-The GraphQL driver starts `ddb serve` internally and connects on an available local port. No external server is required.
+The GraphQL and REST drivers start `ddb serve` internally and connect on an available local port. No external server is required.
 
 Tests run with `AuthMode::None`; no environment variables need to be set for the current workflows.
 
@@ -137,7 +167,6 @@ The v1 harness intentionally defers the following items. Future PRDs pick each u
 
 - **FFI driver** — deferred. The intended landing spot is the `uniffi` `DoogatDriver` facade in `ddb-core::ffi`. Will follow the same `Driver::run_workflow(&fixture) -> Vec<ConformanceResult>` shape as `CliDriver` / `GraphqlDriver`. The create/update steps now have a comparable surface to map onto: PRD 00177 replaced the raw-markdown FFI exports with `create_structured` / `update_structured`, which take the same typed input the other transports parse into a `CreateCommand` / `UpdateCommand` and return the id, meta, path, and `warnings` a fixture step can compare. Unregistered-type create is the one documented divergence to expect — FFI passes `BaseOnly` like the CLI, not `Strict` like GraphQL.
 - **PgWire driver** — deferred. Targets the `ddb serve --pg-port` Postgres-wire endpoint. Belongs in the same `tests/e2e/conformance/` tree.
-- **REST driver** — deferred. Targets the `/rest/*` endpoints already served by `ddb serve`.
 - **NoSQL HTTP driver** — deferred. Targets the document-style HTTP API.
 - **Cross-interface error-code equality** — deferred. The `validation_error` workflow does not yet produce a real validation error, so the current cross-driver test only checks that both drivers run the fixture to completion. It does not assert that the two drivers returned the same `code` / `message` / `context`. Strict equality across transports awaits the application contract model work in PRD 00147; once that contract is ready, the `validation_error` cross-driver tests should re-assert `DiffClass::Match` (not just "no `VariantMismatch`") for each step.
 - **`validation_error` fixture trigger** — deferred. The fixture's `CreateDoogat { title: "" }` step does not actually trigger validation in ddb today: both `CliDriver` and `GraphqlDriver` accept the empty title and return `Ok` after generating a fallback title. **SC4** ("Structured errors can be compared across at least two interfaces") awaits one of: (a) the fixture switching to input ddb genuinely rejects (e.g. a non-existent type reference, malformed primary key, or a schema-validated typedef field when typed-doogat validation lands), or (b) ddb adding validation that rejects empty titles when no template is set.

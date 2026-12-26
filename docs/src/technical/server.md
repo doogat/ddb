@@ -123,7 +123,7 @@ NoSQL, and `pg_catalog`/`pg_class` introspection interception in PgWire. None of
 it carries domain rules. Validation, conflict resolution, and schema decisions
 are all delegated.
 
-The **create and update** workflows are fully thinned: GraphQL, CLI, and REST route both through the app-command facade — `DoogatService::create` (PRD 00147) and `DoogatService::update` (PRD 00149) — each returning `AppOutput<ParsedDoogat>`. All three transports decode input, call the facade, and shape app errors and warnings per transport; no business logic lives in the adapters. **FFI and PgWire are specialized**: they keep their current direct paths (FFI uses `_raw`/service-method calls with untyped string errors and no structured warning channel; PgWire surfaces PostgreSQL-style error strings rather than the AppError envelope). Migration of these two is deferred to the `ffi-typed-errors-v1` and `pgwire-structured-errors-v1` follow-up PRDs respectively.
+The **create and update** workflows are fully thinned: GraphQL, CLI, and REST route both through the app-command facade — `DoogatService::create` (PRD 00147) and `DoogatService::update` (PRD 00149) — each returning `AppOutput<ParsedDoogat>`. **Read and delete** follow the same path through `DoogatService::read` and `DoogatService::delete` (PRD 00175). All three transports decode input, call the facade, and shape app errors and warnings per transport; no business logic lives in the adapters. FFI calls the same four facade methods (create and update since PRD 00177, read and delete since PRD 00175); see [FFI Bindings](./ffi.md#crud). **PgWire is specialized**: it keeps its current direct path and surfaces PostgreSQL-style error strings rather than the AppError envelope. Its migration is deferred to the `pgwire-structured-errors-v1` follow-up PRD.
 
 ## Running
 
@@ -195,8 +195,8 @@ The schema has two components: base types (always present) and dynamic types (ge
 type Doogat {
   id: ID!
   title: String
-  date: String
-  type: String
+  date: String           # empty string when the doogat has no date
+  type: String           # null when the doogat has no type (PRD 00175)
   tags: [String!]!       # merged frontmatter + body hashtags, deduplicated
   body: String!
   path: String!
@@ -319,7 +319,7 @@ type Mutation {
   updateDoogat(input: UpdateDoogatInput!): Doogat!
   batchUpdate(updates: [UpdateDoogatInput!]!): [Doogat!]!
   createMany(inputs: [CreateManyItemInput!]!, onConflict: ConflictAction): [Doogat!]!
-  deleteDoogat(id: ID!): Boolean!
+  deleteDoogat(id: ID!): DeleteResult!
   executeSql(sql: String!, format: String): SqlResult!
   executeBatch(statements: [String!]!, format: String): [SqlResult!]!
   attachFile(input: AttachFileInput!): Attachment!
@@ -334,6 +334,9 @@ input UpdateDoogatInput { id: ID!, title: String, content: String, tags: [String
 input AttachFileInput { doogatId: ID!, filename: String!, dataBase64: String!, mime: String }
 
 enum ConflictAction { ERROR, IGNORE }
+
+type DeleteResult { brokenBacklinks: [BrokenBacklink!]! }
+type BrokenBacklink { sourceId: ID!, sourcePath: String! }
 
 type SyncResult {
   direction: String!
@@ -366,7 +369,7 @@ type CompactResult {
 
 `batchUpdate` applies multiple updates atomically in a single git commit. All updates must succeed or none are applied. If any ID is not found, the entire batch fails with no changes committed. An empty updates array returns an empty array with no git commit. Reuses `UpdateDoogatInput` so `fields` and `unsetFields` work per-item in a batch.
 
-`deleteDoogat` removes the doogat file, its index entries, and its materialized type table row (if typed). Junction table rows referencing the deleted doogat are cascade-cleaned.
+`deleteDoogat` removes the doogat file, its index entries, and its materialized type table row (if typed). Junction table rows referencing the deleted doogat are cascade-cleaned. It returns a `DeleteResult` (PRD 00175). `brokenBacklinks` lists each doogat that still links to the deleted one, and is `[]` when there are none. Each entry is also one `BROKEN_BACKLINK` warning in `extensions.warnings`. Before PRD 00175 the mutation returned `Boolean!`; see the [migration note](../guide/building-apps.md#read-and-delete-results-d-15).
 
 `createDoogat` and `createMany` populate the type-specific materialized table whenever `type` is set. Pre-PRD 00129 only the base `doogats` row was written. Now: an `input.type` referencing an unregistered typedef rejects with `TYPE_NOT_REGISTERED`, an `input.fields` key not in the typedef rejects with `UNKNOWN_FIELD`, and a missing required column with no default rejects with `NOT_NULL_VIOLATION`. PRD 00133 unifies the typed-create pipeline: `createDoogat`, `createMany`, and the CLI / FFI `ddb create` (when targeting a registered typedef) all route through the shared `sql_engine::typed_insert::prepare_typed_insert_validate` helper that the SQL `INSERT` path already used. As a result, REFERENCES column values land in the doogat's reference zone (e.g. `- target:: [[id]]`) rather than frontmatter, FK existence is validated against the *referenced* typedef's materialized table (not the generic `doogats` index), and `allowed_values` constraints fire uniformly across every entry point. The CLI `ddb create` path on *unregistered* types is unchanged — it still permits silent base-only creation, preserving PRD 00129 §T3.
 
@@ -383,7 +386,7 @@ PRD 00130 / issue #12: `createMany(onConflict: IGNORE)` returns the surviving ro
 
 ### Response warnings (PRD 00154)
 
-Every GraphQL response carries an `extensions.warnings` array alongside the existing `data` / `errors` keys. The array is always present (`[]` when no warnings were collected) so clients can read it unconditionally. Each entry has `code` (stable SCREAMING_SNAKE string) and `message` (human-readable). The structure parallels the REST `warnings` array surfaced by PRD 00147 — same vocabulary across transports. `createDoogat` drains `AppOutput::warnings` from `DoogatService::create` into the response (e.g. omitting `title` on a typedef with a `title_template` surfaces `TITLE_FROM_TEMPLATE`). `updateDoogat` does the same via `DoogatService::update` (PRD 00149): the warning channel is wired end-to-end, so `extensions.warnings` is always present (`[]` when empty); no update-specific warnings are emitted today, so it is currently always `[]`. The remaining mutations (`createMany`, `batchUpdate`) do not yet forward warnings; the infrastructure is in place for incremental rollout. Client handling is advisory.
+Every GraphQL response carries an `extensions.warnings` array alongside the existing `data` / `errors` keys. The array is always present (`[]` when no warnings were collected) so clients can read it unconditionally. Each entry has `code` (stable SCREAMING_SNAKE string) and `message` (human-readable). The structure parallels the REST `warnings` array surfaced by PRD 00147 — same vocabulary across transports. `createDoogat` drains `AppOutput::warnings` from `DoogatService::create` into the response (e.g. omitting `title` on a typedef with a `title_template` surfaces `TITLE_FROM_TEMPLATE`). `updateDoogat` does the same via `DoogatService::update` (PRD 00149): the warning channel is wired end-to-end, so `extensions.warnings` is always present (`[]` when empty); no update-specific warnings are emitted today, so it is currently always `[]`. The remaining mutations (`createMany`, `batchUpdate`) do not yet forward warnings; the infrastructure is in place for incremental rollout. Client handling is advisory. `deleteDoogat` forwards the warnings of `DoogatService::delete` (PRD 00175): one `BROKEN_BACKLINK` entry per broken backlink. A `doogat(id:)` query runs on a `ReadPool` reader, which skips the freshness check, so it carries no `REINDEX_SKIPPED_FILES` warning until PRD 00190 changes that.
 
 ### SINGLETON typedefs (PRD 00139)
 
@@ -1094,7 +1097,7 @@ Promise labels (`Guaranteed`, `Specialized`, `Intentionally absent`, `Deprecated
 
 ### GraphQL
 
-No deprecated behavior. PRD 00178 removed the JSON-encoded `String` form of `fields` and singleton `input` as a direct beta migration with no deprecation window (see "Structured `fields` input" above). `Specialized` capabilities for GraphQL: bundle export/import (CLI is the canonical workflow; GraphQL exposes the engine for orchestration).
+No deprecated behavior. PRD 00178 removed the JSON-encoded `String` form of `fields` and singleton `input` as a direct beta migration with no deprecation window (see "Structured `fields` input" above). PRD 00175 replaced the `Boolean!` result of `deleteDoogat` with `DeleteResult!`, and made `Doogat.type` null for an untyped doogat, also with no deprecation window (see the [migration note](../guide/building-apps.md#read-and-delete-results-d-15)). `Specialized` capabilities for GraphQL: bundle export/import (CLI is the canonical workflow; GraphQL exposes the engine for orchestration).
 
 ### REST
 

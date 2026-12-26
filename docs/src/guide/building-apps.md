@@ -57,7 +57,7 @@ Doogat DB exposes several network and embedded interfaces. They are not equivale
 | **REST CRUD/search** | **REST (`/rest/*`)** | GraphQL | Base-doogat CRUD and list/search over standard HTTP. No GraphQL library needed. Typed create/update is expressible via the `fields` body member (interface-local e2e coverage); there are still no dedicated per-type REST routes. Not a blanket `Guaranteed` — see [Promise labels](#promise-labels). |
 | **NoSQL document access** | **NoSQL HTTP (`/nosql/*`)** | REST `GET /rest/doogats/:id` | Read-only by design. O(1) document fetch and prefix scan by type or tag. All write/mutate operations are `Intentionally absent` — route writes through GraphQL or REST. |
 
-Each row corresponds to a golden workflow (GW-1 through GW-12). The conformance harness exercises the cross-interface CRUD baseline (GW-3, `crud_baseline` fixture) against CLI and GraphQL. REST has its own e2e suite (`tests/e2e/rest.rs`); FFI and PgWire are covered by interface-local e2e tests only, with no shared cross-interface harness driver yet (deferred to a harness follow-up PRD) — their CRUD-baseline rows are therefore an explicit conformance downgrade (`Specialized` coverage), not harness-pinned `Guaranteed`. Golden workflow examples for GW-1, GW-3, GW-4, GW-5, and GW-7 appear in [Golden workflow examples](#golden-workflow-examples) below.
+Each row corresponds to a golden workflow (GW-1 through GW-12). The conformance harness exercises the cross-interface CRUD baseline (GW-3, `crud_baseline` fixture) against CLI, GraphQL, and REST. REST also has its own e2e suite (`tests/e2e/rest.rs`); FFI and PgWire are covered by interface-local e2e tests only, with no shared cross-interface harness driver yet (deferred to a harness follow-up PRD) — their CRUD-baseline rows are therefore an explicit conformance downgrade (`Specialized` coverage), not harness-pinned `Guaranteed`. Golden workflow examples for GW-1, GW-3, GW-4, GW-5, and GW-7 appear in [Golden workflow examples](#golden-workflow-examples) below.
 
 ### What "Specialized" means
 
@@ -162,15 +162,121 @@ One note per deprecation entry, each tagged with its stable `D-0X` id. All depre
 ##### FFI warnings (D-13)
 
 - **Old behavior**: FFI return types omit the structured warning channel (`RebuildReport` explicitly omits warnings; other types drop `AppWarning` at the UniFFI boundary).
-- **New behavior**: planned structured-warnings field on FFI return types (e.g. `AppOutput<T>`-equivalent UniFFI record carrying `warnings: Vec<WarningEntry>`); not yet shipped.
+- **New behavior**: create and update (PRD 00177) and read and delete (PRD 00175; see D-15) return a record with `warnings`. A structured-warnings field on the remaining FFI return types is planned; not yet shipped.
 - **Replacement interface**: candidate `ffi-typed-errors-v1` follow-up PRD will add the structured-warnings surface.
-- **Required client changes**: none yet. Wait for `ffi-typed-errors-v1` to ship; FFI consumers needing warnings today must read them through GraphQL.
+- **Required client changes**: read `warnings` on the records that carry it. For the remaining types, wait for `ffi-typed-errors-v1` to ship; until then read those warnings through GraphQL.
 ##### Structured `fields` input on REST and GraphQL (D-14)
 
 - **Old behavior**: REST `fields` and GraphQL `fields` / singleton `input` took a JSON-encoded string (`"{\"done\":true}"`), declared `String` in GraphQL.
 - **New behavior**: PRD 00178 takes a native JSON object; booleans and numbers keep their type. A top-level `null` omits the key on create and unsets it on update. The encoded string is rejected (REST: HTTP 400 `VALIDATION_ERROR`; GraphQL: an error with the hint `migrate the GraphQL variable type to JSON`); it is never reparsed.
 - **Replacement interface**: `fields: { done: true }` on REST bodies and on `CreateDoogatInput`, `CreateManyItemInput`, `UpdateDoogatInput`; `input: { theme: "dark" }` on `update_<type>` / `upsert_<type>`. These GraphQL arguments are typed `JSON`.
 - **Required client changes**: send the object, not `JSON.stringify(...)` of it; change GraphQL variable declarations from `String` to `JSON` (`$input: String!` to `$input: JSON!` for singletons). This is a direct beta migration with no deprecation window (maintainer decision). FFI is unaffected.
+##### Read and delete results (D-15)
+
+- **Old behavior**: GraphQL `deleteDoogat` returned `Boolean!`. REST `DELETE /rest/doogats/:id` returned HTTP 204 with no body. FFI `read_doogat` returned the Markdown as a `String`, and `delete_doogat` returned nothing. The CLI printed broken backlinks as an indented list on stderr. GraphQL `Doogat.type` was an empty string for an untyped doogat.
+- **New behavior**: PRD 00175 routes read and delete through the app contract. Delete returns the broken backlinks as typed data on GraphQL, REST, and FFI. Each broken backlink is also one `BROKEN_BACKLINK` warning on GraphQL, REST, FFI, and CLI. FFI read returns a record with the content and the warnings. GraphQL `Doogat.type` is `null` for an untyped doogat, as on REST. An absent `Doogat.date` is still an empty string.
+- **Replacement interface**: GraphQL `DeleteResult`, REST `{ data, warnings }` on DELETE, FFI `ReadResultRecord` and `DeleteResultRecord`, and CLI `warning: <code>: <message>` lines. The exact shapes are below.
+- **Required client changes**: add a selection set to `deleteDoogat`; accept HTTP 200 with a body on REST DELETE; read `content` from the FFI read result and regenerate the Swift/Kotlin bindings; parse the `warning: BROKEN_BACKLINK:` lines on CLI stderr; treat a `null` GraphQL `type` as untyped. This is a breaking change with no deprecation window.
+
+GraphQL delete:
+
+```graphql
+# Old request
+mutation { deleteDoogat(id: "20260301130000") }
+
+# New request
+mutation {
+  deleteDoogat(id: "20260301130000") {
+    brokenBacklinks { sourceId sourcePath }
+  }
+}
+```
+
+Old response: `{ "data": { "deleteDoogat": true }, "extensions": { "warnings": [] } }`
+
+New response:
+
+```json
+{
+  "data": {
+    "deleteDoogat": {
+      "brokenBacklinks": [
+        { "sourceId": "20260301140000", "sourcePath": "ddb/20260301140000.md" }
+      ]
+    }
+  },
+  "extensions": {
+    "warnings": [
+      {
+        "code": "BROKEN_BACKLINK",
+        "message": "20260301140000 (ddb/20260301140000.md) still references the deleted doogat"
+      }
+    ]
+  }
+}
+```
+
+GraphQL read of an untyped doogat. The request `{ doogat(id: "20260301130000") { id type } }` did not change:
+
+- Old response: `{ "data": { "doogat": { "id": "20260301130000", "type": "" } } }`
+- New response: `{ "data": { "doogat": { "id": "20260301130000", "type": null } } }`
+
+REST delete. The request `DELETE /rest/doogats/20260301130000` did not change:
+
+- Old response: HTTP 204, no body.
+- New response: HTTP 200 with this body:
+
+```json
+{
+  "data": {
+    "broken_backlinks": [
+      { "source_id": "20260301140000", "source_path": "ddb/20260301140000.md" }
+    ]
+  },
+  "warnings": [
+    {
+      "code": "BROKEN_BACKLINK",
+      "message": "20260301140000 (ddb/20260301140000.md) still references the deleted doogat"
+    }
+  ]
+}
+```
+
+The REST read shape did not change: `GET /rest/doogats/:id` still returns `{ data, warnings }`.
+
+FFI read and delete. The arguments did not change:
+
+```swift
+// Old
+let markdown: String = try driver.readDoogat(id: id)
+try driver.deleteDoogat(id: id, message: "remove note")
+
+// New
+let note: ReadResultRecord = try driver.readDoogat(id: id)
+// note.content: String, note.warnings: [SchemaWarningRecord]
+let deleted: DeleteResultRecord = try driver.deleteDoogat(id: id, message: "remove note")
+// deleted.brokenBacklinks: [BrokenBacklinkRecord] with .sourceId and .sourcePath
+// deleted.warnings: [SchemaWarningRecord] with .code and .message
+```
+
+CLI. The commands `ddb read <id>`, `ddb get <id>`, and `ddb delete <id>` did not change. `read` and `get` still print the exact file content on stdout. `delete` still prints nothing on stdout. Only stderr changed:
+
+```text
+# Old stderr of ddb delete
+warning: 1 doogat(s) have broken backlinks after deleting 20260301130000:
+  - 20260301140000 (ddb/20260301140000.md)
+
+# New stderr of ddb delete
+warning: BROKEN_BACKLINK: 20260301140000 (ddb/20260301140000.md) still references the deleted doogat
+```
+
+`read`, `get`, and `delete` can also print a `warning: REINDEX_SKIPPED_FILES: <message>` line when the index refresh skipped a malformed file.
+
+Limits:
+
+- A GraphQL or REST read runs on a pooled server reader, which skips the freshness check. It carries no reindex warning until PRD 00190 changes that.
+- NoSQL HTTP read is unchanged. NoSQL HTTP delete stays `Intentionally absent` and belongs to PRD 00192.
+
 ### CRUD baseline
 
 Every public application interface supports the CRUD baseline operations listed below. Labels use the [promise vocabulary](#promise-labels). Per-interface evidence lives in the conformance harness (`tests/e2e/conformance/`) and the interface-local e2e suites.
@@ -180,7 +286,7 @@ Every public application interface supports the CRUD baseline operations listed 
 - **Create**: `Guaranteed` — `createDoogat` returns the created object with typed fields; `executeSql(INSERT ...)` writes the same Git-backed doogat and returns the created id in `SqlResult.message`.
 - **Read (single by id)**: `Guaranteed` — `doogat(id: ...)` query returns the full object or a `NOT_FOUND` error envelope.
 - **Update**: `Guaranteed` — `updateDoogat` returns the updated object; `executeSql(UPDATE ...)` applies the same write path and returns an affected-row count.
-- **Delete**: `Guaranteed` — `deleteDoogat` mutation returns confirmation; cascade cleans child rows atomically.
+- **Delete**: `Guaranteed` — `deleteDoogat` mutation returns a `DeleteResult` with `brokenBacklinks { sourceId sourcePath }`, and one `BROKEN_BACKLINK` warning per entry in `extensions.warnings`; cascade cleans child rows atomically.
 - **List**: `Guaranteed` — typed `<type>s(limit, offset)` queries return typed rows; `executeSql(SELECT ...)` returns `SqlResult` rows.
 - **Search (basics)**: `Guaranteed` — `search(query: ...)` returns `SearchConnection` hits with `id`, `title`, `snippet`, `rank`.
 - **Validation error handling**: `Guaranteed` — errors return HTTP 200 with `{ errors: [{ message, extensions: { code } }] }`; codes include `VALIDATION_ERROR`, `NOT_NULL_VIOLATION`, `UNIQUE_VIOLATION`, `REFERENCES_VIOLATION`, `TYPE_NOT_REGISTERED`.
@@ -189,9 +295,9 @@ Every public application interface supports the CRUD baseline operations listed 
 #### CLI
 
 - **Create**: `Guaranteed` — `ddb create` prints the new doogat id on stdout; exits 0 on success. `--type <unregistered>` (a type with no installed `_typedef`) creates a base doogat and prints an `UNREGISTERED_TYPE_BASE_ONLY` warning on stderr — the released (≤ v0.2.5) lenient contract (PRD 00155); a *registered* `--type` runs the full typed pipeline.
-- **Read (single by id)**: `Guaranteed` — `ddb read <id>` prints the raw Markdown; not-found returns non-zero exit and stderr message.
+- **Read (single by id)**: `Guaranteed` — `ddb read <id>` prints the raw Markdown on stdout and any warnings on stderr; not-found returns non-zero exit and stderr message.
 - **Update**: `Guaranteed` — `ddb update <id> ...` prints the updated id; SQL `UPDATE` through `ddb query` prints affected-row count.
-- **Delete**: `Guaranteed` — `ddb delete <id>` removes the doogat; SQL `DELETE` through `ddb query` prints affected-row count.
+- **Delete**: `Guaranteed` — `ddb delete <id>` removes the doogat and prints one `warning: BROKEN_BACKLINK: <message>` line on stderr per doogat that still links to it; SQL `DELETE` through `ddb query` prints affected-row count.
 - **List**: `Guaranteed` — `ddb query "SELECT ..."` returns tabular results on stdout.
 - **Search (basics)**: `Guaranteed` — `ddb search "<query>"` returns matching doogats in tabular format.
 - **Validation error handling**: `Specialized` — validation failures exit non-zero with human-readable stderr text; no machine-readable error code. Use GraphQL via `curl` when structured codes are required.
@@ -200,9 +306,9 @@ Every public application interface supports the CRUD baseline operations listed 
 #### FFI (`DoogatDriver` via UniFFI)
 
 - **Create**: `Guaranteed` — `DoogatDriver.create_structured(title, tags, doogat_type, body, fields, on_conflict)` returns a `CreateResultRecord` with the new id, the doogat's meta, its path, and any warnings; `execute_sql("INSERT ...")` returns created ids in `SqlResultRecord.message`. An unregistered `doogat_type` creates a base doogat with an `UNREGISTERED_TYPE_BASE_ONLY` warning, matching the CLI rather than GraphQL/REST.
-- **Read (single by id)**: `Guaranteed` — `DoogatDriver.read_doogat(id)` returns raw Markdown; throws `DdbError` on missing id.
+- **Read (single by id)**: `Guaranteed` — `DoogatDriver.read_doogat(id)` returns a `ReadResultRecord` with the raw Markdown in `content` and any `warnings`; throws `DdbError` on missing id.
 - **Update**: `Guaranteed` — `DoogatDriver.update_structured(id, UpdateStructuredInput { title, tags, doogat_type, body, fields, unset_fields })` returns an `UpdateResultRecord` with the same shape; a `None` member leaves the stored value unchanged and `unset_fields` removes frontmatter keys. `execute_sql("UPDATE ...")` returns affected rows.
-- **Delete**: `Guaranteed` — `DoogatDriver.delete_doogat(id, message)` removes the doogat; throws `DdbError` on missing id.
+- **Delete**: `Guaranteed` — `DoogatDriver.delete_doogat(id, message)` removes the doogat and returns a `DeleteResultRecord` with `broken_backlinks` and `warnings`; throws `DdbError` on missing id.
 - **List**: `Guaranteed` — `DoogatDriver.list_doogats()` returns ids; `execute_sql("SELECT ...")` returns a `SqlResultRecord` with columns and rows.
 - **Search (basics)**: `Guaranteed` — `DoogatDriver.search(query)` returns `Vec<SearchResult>` with `id`, `title`, `snippet`, `rank`.
 - **Validation error handling**: `Specialized` — validation failures throw `DdbError::Validation` and constraint violations throw `DdbError::Conflict`, both carrying the error policy's `code` and the structured `context` (PRD 00177); per-code enum variants (`TYPE_NOT_REGISTERED`, `UNIQUE_VIOLATION`, etc.) are deferred to the `ffi-typed-errors-v1` follow-up PRD. Use GraphQL when a typed per-code surface is required.
@@ -224,7 +330,7 @@ Every public application interface supports the CRUD baseline operations listed 
 - **Create**: `Guaranteed` — `POST /rest/doogats` creates a base-doogat and returns a `{ data, warnings }` JSON envelope. An unregistered `type` rejects with HTTP 422 + `TYPE_NOT_REGISTERED` (strict, matching GraphQL — REST typed/unregistered create is `Specialized`, PRD 00155); unlike the CLI, REST does not fall back to a base-only create.
 - **Read (single by id)**: `Guaranteed` — `GET /rest/doogats/:id` returns the base-doogat in a `{ data, warnings }` JSON envelope.
 - **Update**: `Guaranteed` — `PUT /rest/doogats/:id` updates the doogat and returns a `{ data, warnings }` JSON envelope.
-- **Delete**: `Guaranteed` — `DELETE /rest/doogats/:id` removes the doogat and returns HTTP 204.
+- **Delete**: `Guaranteed` — `DELETE /rest/doogats/:id` removes the doogat and returns HTTP 200 with `{ data: { broken_backlinks: [...] }, warnings }`.
 - **List**: `Guaranteed` — `GET /rest/doogats` returns `{ data: [...], pagination: {...} }`.
 - **Search (basics)**: `Guaranteed` — `GET /rest/doogats?q=...` returns `{ data: [...], total_count }`.
 - **Validation error handling**: `Specialized` — validation failures return HTTP 4xx + `{ error, message }` JSON envelope; the `error` field uses the unified code vocabulary, but REST has no GraphQL `extensions` object. Use GraphQL for the `Guaranteed` structured-code surface. Typed create/update is expressible via the `fields` body member on the base `POST`/`PUT /rest/doogats[/:id]` routes (interface-local e2e coverage); there are no dedicated per-type REST routes, so typed mutation stays `Specialized` rather than harness-pinned `Guaranteed` — use GraphQL for the `Guaranteed` typed-mutation shape.
@@ -360,12 +466,13 @@ Structured warnings use the `AppWarning` type (PRD 00147). Two interfaces surfac
 The remaining interfaces defer structured warnings:
 
 - **PgWire**: not yet surfaced over the wire protocol — see [PgWire warnings (D-12)](#pgwire-warnings-d-12). Use GraphQL in the interim.
-- **FFI**: warning fields omitted at the UniFFI boundary — see [FFI warnings (D-13)](#ffi-warnings-d-13). Use GraphQL in the interim.
+- **FFI**: create, read, update, and delete return a record with `warnings`; some other return types still omit them — see [FFI warnings (D-13)](#ffi-warnings-d-13). Use GraphQL in the interim for those.
 - **CLI**: human-readable stderr text only; no machine-readable envelope — see [CLI warnings (D-10)](#cli-warnings-d-10).
 
 **Stable warning codes:**
 
 - `UNREGISTERED_TYPE_BASE_ONLY` — a create named a `type` with no registered `_typedef`, so a base doogat (no typed validation) was created instead of rejecting. Emitted on the lenient create path (CLI on stderr, FFI in `CreateResultRecord.warnings`). Also emitted by an update that sets `type` to a name with no registered `_typedef`, on every interface with update: CLI on stderr, GraphQL in `extensions.warnings`, REST in `warnings`, FFI in `UpdateResultRecord.warnings`. The update still lands.
+- `BROKEN_BACKLINK`: a delete left a doogat that still links to the deleted one. One warning per linking doogat, with the message `<source_id> (<source_path>) still references the deleted doogat`. Emitted on delete: CLI on stderr, GraphQL in `extensions.warnings`, REST in `warnings`, FFI in `DeleteResultRecord.warnings`. The delete still lands.
 
 **Unregistered-type create policy** (PRD 00155) — create strictness is an explicit per-caller policy, so the response to an unregistered `type` differs by interface:
 
@@ -393,7 +500,7 @@ This set of fields is sufficient to identify which interface path failed and whe
 
 ## Golden workflow examples
 
-These examples cover the five primary golden workflows (GW-1, GW-3, GW-4, GW-5, GW-7). The CLI and GraphQL examples (GW-1, GW-3) are pinned by the `crud_baseline` conformance harness. The PgWire (GW-4), FFI (GW-5), and REST (GW-7) examples match the documented contract; harness coverage for those interfaces is tracked under PRD 00148. All examples use only documented API surfaces — no hidden project-specific adapters.
+These examples cover the five primary golden workflows (GW-1, GW-3, GW-4, GW-5, GW-7). The CLI and GraphQL examples (GW-1, GW-3) are pinned by the `crud_baseline` conformance harness. The harness also runs `crud_baseline` and `read_delete_parity` on REST (GW-7). The PgWire (GW-4) and FFI (GW-5) examples match the documented contract; harness coverage for those interfaces is tracked under PRD 00148. All examples use only documented API surfaces — no hidden project-specific adapters.
 
 See [Choosing an interface](#choosing-an-interface) for the full promise matrix and [Error and warning handling](#error-and-warning-handling) for how each interface surfaces errors.
 
@@ -439,9 +546,13 @@ mutation {
 
 ```graphql
 mutation {
-  deleteDoogat(id: "20260301130000")
+  deleteDoogat(id: "20260301130000") {
+    brokenBacklinks { sourceId sourcePath }
+  }
 }
 ```
+
+`brokenBacklinks` lists the doogats that still link to the deleted one. It is `[]` when there are none.
 
 **Validation error response shape** (all GraphQL errors follow this envelope):
 
@@ -464,7 +575,7 @@ Error codes returned on the GraphQL surface: `VALIDATION_ERROR`, `NOT_NULL_VIOLA
 
 **Interfaces:** GraphQL, CLI, FFI, PgWire, REST — all five independently support the full CRUD baseline. NoSQL HTTP is excluded from this workflow (write operations intentionally absent).
 
-This is the conformance baseline: the same doogat lifecycle (create / read / update / delete / list / search) verified on each interface. The conformance harness (`crud_baseline` fixture) exercises CLI and GraphQL. Use GW-1, GW-4, GW-5, GW-7 for interface-specific examples.
+This is the conformance baseline: the same doogat lifecycle (create / read / update / delete / list / search) verified on each interface. The conformance harness (`crud_baseline` fixture) exercises CLI, GraphQL, and REST. Use GW-1, GW-4, GW-5, GW-7 for interface-specific examples.
 
 **Canonical create across interfaces** (all create a base doogat titled "Baseline test"):
 
@@ -565,7 +676,8 @@ let result = try driver.executeSql(sql: "INSERT INTO project (title, status) VAL
 
 // Read back
 let id = "20260301130000"
-let markdown = try driver.readDoogat(id: id)   // raw Markdown or throws DdbError.notFound
+let note = try driver.readDoogat(id: id)   // ReadResultRecord or throws DdbError.notFound
+// note.content is the raw Markdown, note.warnings: [SchemaWarningRecord]
 
 // Search
 let hits = try driver.search(query: "My Project")
@@ -575,14 +687,16 @@ let hits = try driver.search(query: "My Project")
 **Delete:**
 
 ```swift
-try driver.deleteDoogat(id: id, message: "remove project")
+let deleted = try driver.deleteDoogat(id: id, message: "remove project")
+// deleted.brokenBacklinks: doogats that still link to it, with .sourceId and .sourcePath
+// deleted.warnings: [SchemaWarningRecord] with .code and .message
 ```
 
 **Error handling:**
 
 ```swift
 do {
-    let markdown = try driver.readDoogat(id: "nonexistent")
+    let note = try driver.readDoogat(id: "nonexistent")
 } catch DdbError.notFound(let msg) {
     // id not in repo
 } catch DdbError.validation(let msg) {
@@ -625,7 +739,7 @@ PUT    /rest/doogats/20260301130000   body: { "title": "Updated notes" }
 DELETE /rest/doogats/20260301130000
 ```
 
-DELETE returns HTTP 204. Not-found returns HTTP 404 + `{ "error": "NOT_FOUND", "message": "..." }`.
+DELETE returns HTTP 200 + `{ "data": { "broken_backlinks": [] }, "warnings": [] }`. `broken_backlinks` lists the doogats that still link to the deleted one, as `{ "source_id", "source_path" }` objects. Not-found returns HTTP 404 + `{ "error": "NOT_FOUND", "message": "..." }`.
 
 **List and search:**
 

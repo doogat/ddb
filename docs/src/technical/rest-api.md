@@ -102,7 +102,9 @@ when there are none.
 GET /rest/doogats/:id
 ```
 
-Returns `{ "data": { ... } }` or `404` if not found.
+Returns `{ "data": { ... }, "warnings": [] }` or `404` if not found.
+
+The read runs on a pooled reader, which skips the index freshness check. It carries no reindex warning until PRD 00190 changes that.
 
 ### Create Doogat
 
@@ -119,7 +121,7 @@ Returns `201 Created` with `{ "data": { ... } }`.
 
 **Direct beta migration, no deprecation window (maintainer decision).** Before PRD 00178 `fields` was a JSON-encoded string (`"fields": "{\"done\":true}"`). That form, and any other non-object value, is now rejected with HTTP 400 `VALIDATION_ERROR`; it is never reparsed. Send the object itself.
 
-Known gap: the cross-interface conformance harness (`tests/e2e/conformance/`) has no REST driver, so the `typed_fields_create` fixture runs only on GraphQL. REST coverage lives in the e2e scenario `tests/e2e/integration_structured_fields_input.rs`. The REST driver is owned by PRD 00175 (stalled) and is a tracked follow-up.
+Test coverage: the e2e scenario `tests/e2e/integration_structured_fields_input.rs` covers `fields` on REST. The cross-interface conformance harness (`tests/e2e/conformance/`) has a REST driver since PRD 00175; see [Conformance Harness](./conformance-harness.md).
 
 ### Update Doogat
 
@@ -138,7 +140,27 @@ All fields are optional (partial update). `fields` follows the create rules abov
 DELETE /rest/doogats/:id
 ```
 
-Returns `204 No Content`.
+Returns `200 OK` with the doogats that still link to the deleted one:
+
+```json
+{
+  "data": {
+    "broken_backlinks": [
+      { "source_id": "20260301140000", "source_path": "ddb/20260301140000.md" }
+    ]
+  },
+  "warnings": [
+    {
+      "code": "BROKEN_BACKLINK",
+      "message": "20260301140000 (ddb/20260301140000.md) still references the deleted doogat"
+    }
+  ]
+}
+```
+
+Both lists are always present and are `[]` when there is nothing to report. An unknown id returns `404`.
+
+**Breaking change, no deprecation window (PRD 00175).** DELETE used to return `204 No Content` with an empty body. See the [migration note](../guide/building-apps.md#read-and-delete-results-d-15).
 
 ## Error Format
 
