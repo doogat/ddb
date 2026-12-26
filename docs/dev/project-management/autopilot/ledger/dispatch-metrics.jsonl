@@ -979,3 +979,16 @@
 {"id":"330e8747","kind":"pat","task":"2","queued_at":1798278537,"prompt_bytes":41090}
 {"id":"330e8747","ended_at":1798278576,"elapsed_s":39,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1798278616,"phase":"build","prd":"00175-route-read-delete-through-contract-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798278626,"phase":"build","prd":"00175-route-read-delete-through-contract-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798278645,"phase":"build","prd":"00175-route-read-delete-through-contract-v1.md"}
+{"id":"cd6e3314","kind":"tess","task":"3","queued_at":1798278676,"prompt_bytes":12959}
+{"id":"cd6e3314","ended_at":1798278869,"elapsed_s":193,"outcome":"ok","detail":null}
+{"id":"71792374","kind":"devon","task":"3","queued_at":1798278887,"prompt_bytes":3896}
+{"id":"71792374","ended_at":1798279096,"elapsed_s":209,"outcome":"ok","detail":null}
+{"id":"87dffc82","kind":"tess","task":"3","queued_at":1798279110,"prompt_bytes":9335}
+{"id":"87dffc82","ended_at":1798279230,"elapsed_s":120,"outcome":"ok","detail":null}
+{"id":"1b1e5321","kind":"ivan","task":"3","queued_at":1798279242,"prompt_bytes":17402}
+{"id":"1b1e5321","ended_at":1798279294,"elapsed_s":52,"outcome":"ok","detail":null}
+{"id":"2e30c2c2","kind":"pat","task":"3","queued_at":1798279391,"prompt_bytes":23967}
+{"id":"2e30c2c2","ended_at":1798279424,"elapsed_s":33,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798279455,"phase":"build","prd":"00175-route-read-delete-through-contract-v1.md"}

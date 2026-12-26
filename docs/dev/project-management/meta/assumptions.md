@@ -16,3 +16,10 @@
 - A malformed file that an explicit `reindex()` already saw gives no warning on the next read. One malformed file gives exactly one reindex warning.
 - The CASCADE test does not check `broken_backlinks`, `warnings` or the commit message, because the requirements do not say what a cascaded child does to them.
 - `svc.read` returns an error for a malformed file. The old raw read returned its text. A test pins the error on FFI.
+
+## 3: CLI: read, get and delete render the contract output
+
+- The order of several `BROKEN_BACKLINK` lines is not specified. The test sorts them.
+- `ddb read` and `ddb get` print the content committed at HEAD, not an uncommitted edit of the file.
+- "Clean deletes print no warnings" means that stderr has no `warning: ` line.
+- `ddb delete` of a malformed doogat gives the core not-found error, because the file is not in the index. This was already so for `read` and `get` of a raw-git malformed file.
