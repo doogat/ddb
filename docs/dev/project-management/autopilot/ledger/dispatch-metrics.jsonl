@@ -1020,3 +1020,15 @@
 {"id":"6559918b","kind":"pat","task":"5","queued_at":1798281522,"prompt_bytes":36275}
 {"id":"6559918b","ended_at":1798281623,"elapsed_s":101,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1798281667,"phase":"build","prd":"00175-route-read-delete-through-contract-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798281681,"phase":"build","prd":"00175-route-read-delete-through-contract-v1.md"}
+{"id":"fdc0cc67","kind":"ivan","task":"6","queued_at":1798281707,"prompt_bytes":12910}
+{"id":"fdc0cc67","ended_at":1798282419,"elapsed_s":712,"outcome":"ok","detail":null}
+{"id":"a47bbb95","kind":"pat","task":"6","queued_at":1798282554,"prompt_bytes":8954}
+{"id":"a47bbb95","ended_at":1798282564,"elapsed_s":10,"outcome":"error","detail":"sonnet-run: OAuth token refresh failed; re-dispatched as native agent"}
+{"id":"d9c87ada","kind":"ivan","task":"7","queued_at":1798282584,"prompt_bytes":7823}
+{"id":"d9c87ada","ended_at":1798282807,"elapsed_s":223,"outcome":"ok","detail":null}
+{"id":"cfff44da","kind":"ivan","task":"8","queued_at":1798282824,"prompt_bytes":9400}
+{"id":"cfff44da","ended_at":1798283063,"elapsed_s":239,"outcome":"ok","detail":null}
+{"id":"e7f9c659","kind":"ivan","task":"9","queued_at":1798283080,"prompt_bytes":7084}
+{"id":"e7f9c659","ended_at":1798283241,"elapsed_s":161,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798284711,"phase":"review","prd":"00175-route-read-delete-through-contract-v1.md"}

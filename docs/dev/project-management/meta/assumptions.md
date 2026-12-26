@@ -38,3 +38,27 @@
 - GraphQL gives `""` for an absent `date` and null for `created_at` on a single read.
 - A CRLF body is parsed with LF, while `raw_content` keeps CRLF.
 - Pooled reads never have warnings today, so no test shows that a non-empty warning list is forwarded.
+
+## 6: Conformance: REST driver and normalized read and delete outcomes
+
+- The parity test found that GraphQL gave `""` for the type of an untyped doogat. The resolver now gives null, the same as REST (5a52c29). `Doogat.date` still gives `""` when it is absent.
+- The drivers treat an unexpected 2xx status, a missing key or a missing warnings list as an `Err` with the code `CONTRACT_BREAK`. A non-JSON error body is `SetupFailed`.
+- REST list results have no warnings, because that envelope has no `warnings` field.
+- For an unknown id only GraphQL and REST must agree on `NOT_FOUND`. The CLI has text errors, so its driver code is `CLI_ERROR`.
+- The REST driver maps `tag` and exactly one `types` entry of a search. Any other list length is `Unsupported`.
+
+## 7: E2E: read shape and delete warning scenarios across transports
+
+- The order of broken backlinks and warnings is not part of the contract. The tests sort both lists.
+- For GraphQL and REST broken-backlink warnings the tests check the code, the message and the number of warnings, not extra fields.
+
+## 8: Docs: read and delete contract shapes and migration guidance
+
+- The migration section in building-apps.md has the id D-15.
+- The Swift examples use the generated names but were not compiled.
+- Older stale text stays (outside this task): the `StepOp` list in conformance-harness.md, the search DTO and FFI CRUD text of I7 in invariants.md, D-05 and D-06 in building-apps.md, the update-warnings line in server.md, the GraphQL warning-forwarding line in app-contract.md.
+
+## 9: Walkthrough: delete surfaces broken-backlink warnings
+
+- The last block moves the demo directory to a new name in /tmp, because the command guard refuses a recursive delete. Each run leaves one small directory there.
+- A run that stops midway leaves /tmp/ddb-wt-00175. Move it before the next run.
