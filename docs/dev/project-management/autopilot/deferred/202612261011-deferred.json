@@ -42,6 +42,15 @@
       "file": "ddb-core/src/sql_engine/dml/update.rs:161",
       "reason": "Existed before PRD 00252 and outside its scope. Measured inside a transaction: the UPDATE returns UNIQUE constraint failed, COMMIT then succeeds and git holds both duplicates. For autocommit this is from code reading only: commit_file runs before update_indexes_atomically and no uniqueness check runs before it. INSERT was measured clean.",
       "prd": "00252-harden-unique-together-evolution-v1.md"
+    },
+    {
+      "type": "deferred_decision",
+      "cycle": 1,
+      "severity": "medium",
+      "issue": "A transaction can still publish a violated constraint through a reused column name when the constraint predates the transaction. With a committed `UNIQUE (a)`, run `BEGIN; RENAME COLUMN a TO z; RENAME COLUMN b TO a; COMMIT`. The column guard and the commit check look only at `unique_adds`, and the rename does not rewrite `unique_together`, so the rebuild indexes the old `b` data and `INSERT OR REPLACE` silently drops rows with duplicate values from the index. Found by reading the code, not run. The design calls the missing rewrite pre-existing and out of scope, but it is not among the three deferred records that the PRD exit criteria list.",
+      "file": "ddb-core/src/sql_engine/ddl/rename.rs:250",
+      "reason": "deferred by review-close",
+      "prd": "00252-harden-unique-together-evolution-v1.md"
     }
   ]
 }

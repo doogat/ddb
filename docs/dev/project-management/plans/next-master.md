@@ -94,7 +94,7 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
 >>> - [ ] Save the seven PRD drafts of the agoge report (waiting for the ddb loop to end)
   Wait check: `! rg -q doogat/ddb ~/.claude/autopilot-loops && test ! -e docs/dev/project-management/autopilot/state.json`
   Why: the agoge report of 2026-12-25 (`audit-results/agoge-2026-12-25.md`) has 3 critical and 9 high findings that no PRD covers. `create-prd` refuses a save while the loop runs.
-  Do: check each draft again with `ground_prd.py`, then save it with `/create-prd` to `prds/backlog/` under the next free number (00258 on 2026-12-26). Keep the `eligibility:` line. The drafts are in `docs/dev/tmp/follow-up/`, in this run order:
+  Do: check each draft again with `ground_prd.py`, then save it with `/create-prd` to `prds/backlog/` under the next free number (00260 on 2026-12-26, after hold stubs 00258 and 00259). Keep the `eligibility:` line. The drafts are in `docs/dev/tmp/follow-up/`, in this run order:
   `commit-new-documents-only-under-free-ids.md` (finding 1), `merge-typedefs-by-column.md` (2, 12), `bound-sync-and-reindex-cost.md` (3, 16), `keep-or-reject-each-written-field.md` (6, 7, 9, 15),
   `round-trip-body-column-values.md` (11, hold stub 00257), `finish-column-drop-and-rename.md` (13, 21, 22), `stop-unrequested-writes.md` (10, hold stub 00256).
   Check: seven new files in `prds/backlog/`, each with `ground_prd.py` exit 0.
@@ -117,7 +117,8 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Measured 2026-12-25 10:25: the same test failed two more Test runs (51755776748 on abc898d, 51757531794 on 81fa0a6; 642 passed, 1 failed). That is 3 of the 9 Test runs since 2026-12-24.
   Measured 2026-12-25 13:08 CET: the Test run on 9956580 passed, so 3 of the 10 completed Test runs since 2026-12-24 failed on this test.
   Measured 2026-12-26: 4 of the 12 completed Test runs since 2026-12-24 failed on this test. The newest is run 51782356592 on fc8482b.
-  State 2026-12-26: 00175, 00186, 00250 and 00251 are done. 00252 is next in the loop.
+  State 2026-12-26: 00175, 00186, 00250, 00251 and 00252 are done. A green nightly on the release commit is the open condition.
+  Hold stubs 00258 and 00259 (high, index drops a duplicate row) are not release conditions of the 2026-12-24 decision.
   The release includes 428b6da: the macOS files link OpenSSL statically. Before it, the macOS download started only on a host with Homebrew `openssl@3`. The release job checks the links with `otool -L`.
   After the release and the step "Land the git2 0.22 upgrade": start the loop again (`autoclaude`, by the user). The tag opens the gate of the other backlog PRDs.
 - [ ] Land the git2 0.22 upgrade on master (waiting for the release v0.2.8)
