@@ -37,6 +37,8 @@ All methods take `&mut self`. The CLI creates `SqlEngine` per invocation; the se
 | `CREATE TABLE foo (...) SINGLETON DEFAULT VALUES` | Same as above; auto-seeds one row using each column's `default_value` at typedef-install time |
 | `ALTER TABLE foo SET SINGLETON` | Flip an existing typedef to singleton (rejects if it already holds >1 rows) |
 | `ALTER TABLE foo DROP SINGLETON` | Clear the singleton flag (existing rows are kept) |
+| `ALTER TABLE foo ADD UNIQUE (a, b)` | Adds a UNIQUE constraint; fails with `UNIQUE_VIOLATION` if documents hold duplicate values |
+| `ALTER TABLE foo DROP UNIQUE (a, b)` | Removes a UNIQUE constraint |
 | `DROP TABLE foo` | Strips `type:` from data doogats, deletes typedef |
 | `DROP TABLE foo CASCADE` | Deletes typedef + all data doogats |
 | `DROP TABLE IF EXISTS foo` | No-op if table doesn't exist |
@@ -62,7 +64,26 @@ CREATE TABLE items (title TEXT, code VARCHAR(255), UNIQUE(code))
 - Duplicate inserts fail with a UNIQUE constraint violation error
 - Used by `INSERT ... ON CONFLICT DO NOTHING` for upsert detection
 
-`CREATE INDEX` is not supported as a standalone statement (see [Not Supported](#not-supported)). Use `UNIQUE()` in `CREATE TABLE` instead.
+Add or drop a constraint on an existing table with `ALTER TABLE`:
+
+```sql
+ALTER TABLE membership ADD UNIQUE (link_id, cat)
+ALTER TABLE membership DROP UNIQUE (link_id, cat)
+```
+
+- `ADD UNIQUE` compares the values that the documents hold, not the materialized rows. Duplicates fail with `UNIQUE_VIOLATION` before any typedef write. Rows with NULL in a column of the constraint do not conflict.
+- Adding a constraint that exists, or dropping one that is absent, is a no-op. Column order does not matter.
+- A raw `DROP UNIQUE` is not gated. The destructive gate belongs to the [schema apply](./schema-apply.md#the-destructive-gate).
+
+Inside a transaction, more rules apply after `ADD UNIQUE`:
+
+- **Check at COMMIT**: `COMMIT` checks each added constraint again against the final data, before any git write. An error there leaves the transaction open, so the caller can fix the data or roll back. A constraint that the transaction dropped again is not checked.
+- **Table guard**: `ALTER TABLE ... RENAME TO` and `DROP TABLE` fail for any table until the transaction ends, even after a later `DROP UNIQUE`. Both statements commit to git at once, before the check at `COMMIT`. The error is `cannot rename or drop a table after ADD UNIQUE in the same transaction; commit first`.
+- **Column guards**: `RENAME COLUMN` and `DROP COLUMN` fail on a column of an added constraint while that constraint is active. Run `DROP UNIQUE` first to lift both guards. The errors are:
+  - `cannot rename a column after ADD UNIQUE on it in the same transaction; commit first`
+  - `cannot drop a column after ADD UNIQUE on it in the same transaction; drop the constraint or commit first`
+
+`CREATE INDEX` is not supported as a standalone statement (see [Not Supported](#not-supported)). Use `UNIQUE()` in `CREATE TABLE` or `ALTER TABLE ... ADD UNIQUE (...)` instead.
 
 `CREATE INDEX IF NOT EXISTS ...` and `CREATE UNIQUE INDEX IF NOT EXISTS ...` are tolerated as no-ops (info-level log, no error) so apps with legacy startup migrations keep booting after upgrade. Plain `CREATE [UNIQUE] INDEX` (no `IF NOT EXISTS`) continues to reject — that's an intentional declaration the caller should drop. PRD 00129 §3b.
 

@@ -141,12 +141,21 @@ which creates SQLite unique indexes at materialization. A `unique_together` chan
 EXISTING type is applied like any other op: the differ emits `add_unique_constraint` or
 `drop_unique_constraint` (a set-of-sets diff, order-independent per constraint), and the
 engine runs it through the same atomic apply as every other op. Dropping a constraint is
-destructive and gated by `--allow-destructive`; adding one is not. Adding a constraint
-over existing duplicate rows fails before any typedef write with a structured
-`UNIQUE_VIOLATION`-class error (surfaced as `SCHEMA_APPLY_PARTIAL` at the `apply_schema`
-boundary — see the error table below), so the typedef is never left out of sync with the
-materialized table. Re-applying a converged `unique_together` doc is an idempotent no-op,
-same as every other op kind.
+destructive and gated by `--allow-destructive`; adding one is not. The gate belongs to the
+apply: a raw `ALTER TABLE ... DROP UNIQUE` is not gated. Adding a constraint reads the
+values that the documents hold and fails on duplicates before any typedef write with a
+structured `UNIQUE_VIOLATION`-class error (surfaced as `SCHEMA_APPLY_PARTIAL` at the
+`apply_schema` boundary — see the error table below). Re-applying a converged
+`unique_together` doc is an idempotent no-op, same as every other op kind.
+
+The check has limits. It sees only indexed documents, and it runs outside the repo write
+lock. Two documents can still hold the same tuple when duplicates arrive by sync or by a
+hand edit. An index rebuild then keeps one row in the typed table; both documents stay in
+git.
+
+An apply runs in one transaction, so the same-transaction guards of `ADD UNIQUE` apply.
+See [UNIQUE Constraints](./sql-engine.md#unique-constraints). A plan that adds a constraint
+and drops one of its columns fails at the drop, as `SCHEMA_APPLY_PARTIAL`.
 
 ## Error and warning codes
 
