@@ -42,6 +42,7 @@ mod integration_junction_sync;
 mod integration_nosql_cli;
 mod integration_nosql_during_compact;
 mod integration_orderby_base_fields;
+mod integration_read_delete_contract;
 mod integration_rest_pgwire;
 mod integration_rest_search_filtered;
 mod integration_search_pagination_warnings;
