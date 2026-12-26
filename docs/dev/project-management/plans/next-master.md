@@ -91,25 +91,28 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   No `state.json` exists (the batch drained), so the loop starts a new batch. Phase 0 deletes the old `contract-card.md` ("never un-park 00175") at that start.
   Optional before the start: `kill 88611 91547`. Two `ddb serve` processes of the agoge run of 2026-12-25 still hold ports 38920 and 38930 (measured 13:00 CET).
   Done 2026-12-26: the user started the loop at 10:11 CET. Batch 202612261011 builds PRD 00175 (first commit 74845b1). The two `ddb serve` processes are gone.
->>> - [ ] Save the seven PRD drafts of the agoge report (waiting for the ddb loop to end)
-  Wait check: `! rg -q doogat/ddb ~/.claude/autopilot-loops && test ! -e docs/dev/project-management/autopilot/state.json`
+- [x] Save the seven PRD drafts of the agoge report
   Why: the agoge report of 2026-12-25 (`audit-results/agoge-2026-12-25.md`) has 3 critical and 9 high findings that no PRD covers. `create-prd` refuses a save while the loop runs.
   Do: check each draft again with `ground_prd.py`, then save it with `/create-prd` to `prds/backlog/` under the next free number (00260 on 2026-12-26, after hold stubs 00258 and 00259). Keep the `eligibility:` line. The drafts are in `docs/dev/tmp/follow-up/`, in this run order:
   `commit-new-documents-only-under-free-ids.md` (finding 1), `merge-typedefs-by-column.md` (2, 12), `bound-sync-and-reindex-cost.md` (3, 16), `keep-or-reject-each-written-field.md` (6, 7, 9, 15),
   `round-trip-body-column-values.md` (11, hold stub 00257), `finish-column-drop-and-rename.md` (13, 21, 22), `stop-unrequested-writes.md` (10, hold stub 00256).
   Check: seven new files in `prds/backlog/`, each with `ground_prd.py` exit 0.
   Order: the drafts are in a gitignored folder of this computer only, so save them before the release work.
-- [ ] Check that the nightly is green on master (waiting for the scheduled nightly)
+  Done 2026-12-26: PRDs 00260 to 00266, in the order above (166623f). The discovery review step was skipped on purpose. PRD 00267 is new: it covers hold stubs 00258 and 00259, both reproduced with the built binary.
+  PRDs 00264, 00266 and 00267 close the hold stubs 00257, 00256, and 00258 with 00259.
+>>> - [ ] Check that the nightly is green on master (waiting for the scheduled nightly)
   Wait check: `gh api repos/doogat/ddb/commits/master/status --jq ".statuses[] | select(.state == \"success\") | .context" | rg -q full-validation/passed`
   Nightly 51306610353 (2026-12-23) and 51565850129 (2026-12-24), both on 5b83de5: `macos-full` was cancelled after 15 minutes with no step.
   Annotation: "The job was not acquired by Runner of type hosted even after multiple attempts" and a GitHub notice on macOS arm64 capacity. It is not a ddb defect. On 2026-12-22 the same job waited 10 minutes and then ran.
   Effect: `mark-validated` is skipped, so the nightly stays red and runs again each night.
   Measured 2026-12-25 13:08 CET: nightly 51772077281 (9956580) is red for the same cause. The four other jobs passed (linux-clippy, linux-core, linux-e2e, windows-full). It is run 1 of the "three more runs" below.
-  Measured 2026-12-26: 51772077281 is still the newest run.
+  Measured 2026-12-26: nightly 51932541186 (78c0d82, 10:08 UTC) is green with `macos-full`, so the runner problem is over. It does not cover the commits of PRDs 00175 and 00252.
+  Test runs 51951804758 and 51968633018 on those commits are red with `NotFound`: a full rebuild recorded a commit that landed during it as indexed. Fixed in ae7e5f4, with a test that failed on the old code.
+  The next nightly starts at 03:17 UTC on 2026-12-27.
   If the job gets no runner in three more runs, decide on another runner label for `macos-full` in `.github/workflows/full-validation.yml`. Optional, by the user: `gh run rerun <run id> --repo doogat/ddb --failed` (the agent token cannot start runs).
   Order: the release needs a validated commit.
-- [ ] Cut v0.2.8 with dev/bin/release (waiting for PRD 00252)
-  Wait check: `ls docs/dev/project-management/prds/done/00175-* docs/dev/project-management/prds/done/00252-*`
+- [ ] Cut v0.2.8 with dev/bin/release (waiting for a green nightly)
+  Wait check: `gh api repos/doogat/ddb/commits/master/status --jq ".statuses[] | select(.state == \"success\") | .context" | rg -q full-validation/passed`
   Decided by the maintainer on 2026-12-24. Conditions: PRD 00186 is reviewed and done; PRDs 00175, 00250, 00251 and 00252 are done; one nightly is green on the commit to release.
   The release workflow runs the full validation when the commit has no `full-validation/passed` status, so `macos-full` must get a runner (see the step "Check that the nightly is green").
   `dev/bin/release` is the only release path. jink PRD 00033 waits for 00250, 00251 and 00252, so this release unblocks it.
@@ -118,7 +121,9 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Measured 2026-12-25 13:08 CET: the Test run on 9956580 passed, so 3 of the 10 completed Test runs since 2026-12-24 failed on this test.
   Measured 2026-12-26: 4 of the 12 completed Test runs since 2026-12-24 failed on this test. The newest is run 51782356592 on fc8482b.
   State 2026-12-26: 00175, 00186, 00250, 00251 and 00252 are done. A green nightly on the release commit is the open condition.
-  Hold stubs 00258 and 00259 (high, index drops a duplicate row) are not release conditions of the 2026-12-24 decision.
+  Hold stubs 00258 and 00259 (high, index drops a duplicate row) are not release conditions of the 2026-12-24 decision. PRD 00267 covers them after the release.
+  The release includes c09df0d: a rename of a column with a UNIQUE constraint left one visible row in the table. Found 2026-12-26 during the check of the two stubs.
+  Do: `dev/bin/release patch`. It needs a clean tree and runs the performance thresholds first.
   The release includes 428b6da: the macOS files link OpenSSL statically. Before it, the macOS download started only on a host with Homebrew `openssl@3`. The release job checks the links with `otool -L`.
   After the release and the step "Land the git2 0.22 upgrade": start the loop again (`autoclaude`, by the user). The tag opens the gate of the other backlog PRDs.
 - [ ] Land the git2 0.22 upgrade on master (waiting for the release v0.2.8)
@@ -171,3 +176,11 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Cause, proved with `GIT_TRACE2_EVENT` on git 2.56.1 (the version of the runner): the `git fetch` in `unbundle_git_objects` (`ddb-core/src/bundle/mod.rs`) starts `git maintenance run --auto --detach`. In 4 of 6 imports of that test it ran `git repack -d -l --cruft --write-midx`, which deletes loose objects while the test copies them.
   Since git 2.54 the default maintenance is the geometric strategy, so the repack runs often. It runs outside the ddb write lock, also during the merge step of the same import.
   Experiment 2026-12-24 (git 2.56.1): with the repository settings `maintenance.autoDetach=false`, `gc.autoDetach=false`, `maintenance.geometric-repack.auto=-1`, `gc.auto=1`, the fetch packs 3 loose objects (3 before, 0 after). With `-c maintenance.auto=false -c gc.auto=0` before `fetch`, or with `--no-auto-maintenance`, 3 stay. `git bundle unbundle` starts no maintenance.
+- [ ] Run PRD 00260 commit-new-documents-only-under-free-ids
+- [ ] Run PRD 00261 merge-typedefs-by-column
+- [ ] Run PRD 00262 bound-sync-and-reindex-cost
+- [ ] Run PRD 00263 keep-or-reject-each-written-field
+- [ ] Run PRD 00264 round-trip-body-column-values
+- [ ] Run PRD 00265 finish-column-drop-and-rename
+- [ ] Run PRD 00266 stop-unrequested-writes
+- [ ] Run PRD 00267 show-every-row-under-a-unique-constraint
