@@ -126,5 +126,85 @@
     "issue": "The actor tests define their own `commit_linked_doogats` and `backlink_warning`, which near-duplicate the shared ones in ddb-server/src/test_fixtures.rs",
     "file": "ddb-server/src/actor/tests/events.rs:240",
     "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The backlink loop scans the entire deletion plan for every incoming link. Extend `broken` with each `backlinks_by_target` result, then remove each planned ID in the existing deletion loop. This preserves deduplication and ordering while eliminating the quadratic membership checks.",
+    "file": "ddb-core/src/service/delete.rs:92",
+    "reason": "single-voice; the R1 fix removes the same linear scan"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The new contract promises backlinks sorted by ID, but `assert_delete_reports` sorts the actual result before comparing it. Compare the returned entries directly and remove the explicit sort from the descendant test.",
+    "file": "ddb-core/src/service/delete_tests.rs:662",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The reference-edit regression covers a survivor whose only link disappears. Add a survivor with both a removable reference-zone link and a surviving body link to the same target. Assert one entry and one warning after the edit.",
+    "file": "ddb-core/src/service/delete_tests.rs:676",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The GraphQL normalization test also passes against the previous server and driver because the server previously supplied `null` directly. Assert the raw empty-string response before checking its normalized `Null` value.",
+    "file": "tests/e2e/conformance/driver_graphql_test.rs:159",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The GraphQL driver clones the entire document to normalize one field. Make the response mutable and use `pointer_mut(\"/data/doogat/type\")` to replace only the empty string, preserving strict handling of missing fields.",
+    "file": "tests/e2e/conformance/driver_graphql.rs:170",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Walkthrough verification predates the changed backlink calculation. Run `dev/bin/safe-showboat-verify docs/dev/project-management/walkthroughs/00175-read-delete-through-contract.md` against the rebuilt revision.",
+    "file": "docs/dev/project-management/walkthroughs/00175-read-delete-through-contract.md:1",
+    "reason": "single-voice; safe-showboat-verify was run on 7bdb9da in this cycle: 1 passed, 0 failed"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Delete still reports nothing for a survivor that links by alias (`[[Nickname]]`) or with a section (`[[<id>#Heading]]`). Reproduced both in a /tmp repo with a binary built after 01f705c. The old bare-id query missed them too, and `resolve_wikilink` (which handles aliases, not sections) has no production caller. The CHANGELOG claim \"each surviving doogat that still links to any removed doogat\" is therefore broader than the behavior",
+    "file": "ddb-core/src/service/delete.rs:93",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Some reference text still says delete lists only the doogats that link to \"the deleted one\", which omits survivors of CASCADE descendants that task 10 now reports. Also at docs/src/guide/building-apps.md:295, docs/src/guide/building-apps.md:550, docs/src/guide/building-apps.md:737 and CHANGELOG.md:36",
+    "file": "docs/src/technical/rest-api.md:143",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "`DoogatService::read_doogat` is not the \"decode-and-delegate shim\" that Corrections describes. It keeps its own ensure_fresh, resolve and read path and drops the reindex warnings. No production caller remains, so only direct Rust users and tests are affected. Delegating to `read` would add a parse requirement.",
+    "file": "ddb-core/src/service/read.rs:32",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The service freshness contract list still names only `read_doogat`, `get_doogat_parsed` and `delete_doogat`. It omits `read` and `delete`, which are now the entrypoints for CLI, FFI, GraphQL and REST.",
+    "file": "docs/src/technical/walkthrough.md:133",
+    "reason": "single-voice"
   }
 ]
