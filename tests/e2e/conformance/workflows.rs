@@ -99,6 +99,16 @@ pub fn crud_baseline() -> WorkflowFixture {
     }
 }
 
+const RD_NOTE: &str = "\
+types:
+  - name: rd_note
+    columns:
+      - name: rd_label
+        data_type: VARCHAR(255)
+        zone: frontmatter
+        required: false
+";
+
 /// Read and delete return one normalized outcome on every driver (PRD 00175).
 ///
 /// An untyped target, and a typed linker whose body links to it with the
@@ -108,15 +118,6 @@ pub fn crud_baseline() -> WorkflowFixture {
 /// unknown id. The type is registered through `SchemaApply` because REST has
 /// no SQL route. `cross_driver_read_delete.rs` asserts the literal outcomes.
 pub fn read_delete_parity() -> WorkflowFixture {
-    const RD_NOTE: &str = "\
-types:
-  - name: rd_note
-    columns:
-      - name: rd_label
-        data_type: VARCHAR(255)
-        zone: frontmatter
-        required: false
-";
     let step = |op, args| Step { op, args };
     WorkflowFixture {
         id: "read_delete_parity".into(),
