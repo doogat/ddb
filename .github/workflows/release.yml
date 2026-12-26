@@ -77,9 +77,11 @@ jobs:
           - target: aarch64-unknown-linux-gnu
             runner: ubuntu-latest
             use_cross: true
+          # Static OpenSSL: a dynamic build needs the Homebrew openssl of the runner.
           - target: aarch64-apple-darwin
             runner: macos-latest
             use_cross: false
+            features: --features ddb-core/vendored
           - target: x86_64-pc-windows-msvc
             runner: windows-latest
             use_cross: false
@@ -106,7 +108,17 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libssl-dev pkg-config
 
       - name: Build
-        run: ${{ matrix.use_cross && 'cross' || 'cargo' }} build --release --target ${{ matrix.target }}
+        run: ${{ matrix.use_cross && 'cross' || 'cargo' }} build --release --target ${{ matrix.target }} ${{ matrix.features }}
+
+      - name: Check that the macOS files link system libraries only
+        if: runner.os == 'macOS'
+        run: |
+          cd "target/${{ matrix.target }}/release"
+          otool -L ddb libddb_core.dylib
+          if otool -L ddb libddb_core.dylib | grep -E '/opt/homebrew|/usr/local|libssl|libcrypto'; then
+            echo "::error::a release file links a library that a clean macOS host does not have"
+            exit 1
+          fi
 
       - name: Package (Unix)
         if: runner.os != 'Windows'

@@ -63,6 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **release**: the macOS download starts on a host without Homebrew `openssl@3`; OpenSSL is now linked statically.
+- **docs**: the guide names the config folder for the auto-update opt-out on macOS and Windows; the path it gave before had no effect there.
 - **schema**: `ddb schema apply` now sets, changes and removes a type's title template.
 - **schema**: a desired `title_template` that is not a string is rejected, a null one means no template, and trailing line breaks are trimmed so a YAML block scalar converges; a line break that remains is rejected, because a title is one line.
 - **schema**: a second column rename in one `ddb schema apply` no longer loses the first rename's values.

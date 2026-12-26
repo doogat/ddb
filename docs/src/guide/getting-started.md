@@ -148,7 +148,11 @@ Only the most recent pre-update binary is kept.
 
 ### Disabling auto-update
 
-To prevent background auto-updates, add to `~/.config/ddb/config.toml`:
+To prevent background auto-updates, add the lines below to `config.toml` in the config folder of your system:
+
+- Linux: `~/.config/ddb/config.toml`
+- macOS: `~/Library/Application Support/ddb/config.toml`
+- Windows: `%APPDATA%\ddb\config.toml`
 
 ```toml
 [update]
