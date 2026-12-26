@@ -23,3 +23,11 @@
 - `ddb read` and `ddb get` print the content committed at HEAD, not an uncommitted edit of the file.
 - "Clean deletes print no warnings" means that stderr has no `warning: ` line.
 - `ddb delete` of a malformed doogat gives the core not-found error, because the file is not in the index. This was already so for `read` and `get` of a raw-git malformed file.
+
+## 4: Server: delete returns DeleteResult on the actor, GraphQL and REST
+
+- A delete of an unknown id gives `DoogatError::NotFound` with the id in the message.
+- Every delete commit has exactly one HLC trailer after the subject.
+- Only the path in the `REINDEX_SKIPPED_FILES` message is specified. The tests check the code and the path.
+- A delete that fails after a freshness check returns only the error. The reindex warnings of that check are not reported.
+- The e2e selection sets request only `sourceId`, except the conformance driver, which requests both fields.
