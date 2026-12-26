@@ -173,10 +173,10 @@ One note per deprecation entry, each tagged with its stable `D-0X` id. All depre
 - **Required client changes**: send the object, not `JSON.stringify(...)` of it; change GraphQL variable declarations from `String` to `JSON` (`$input: String!` to `$input: JSON!` for singletons). This is a direct beta migration with no deprecation window (maintainer decision). FFI is unaffected.
 ##### Read and delete results (D-15)
 
-- **Old behavior**: GraphQL `deleteDoogat` returned `Boolean!`. REST `DELETE /rest/doogats/:id` returned HTTP 204 with no body. FFI `read_doogat` returned the Markdown as a `String`, and `delete_doogat` returned nothing. The CLI printed broken backlinks as an indented list on stderr. GraphQL `Doogat.type` was an empty string for an untyped doogat.
-- **New behavior**: PRD 00175 routes read and delete through the app contract. Delete returns the broken backlinks as typed data on GraphQL, REST, and FFI. Each broken backlink is also one `BROKEN_BACKLINK` warning on GraphQL, REST, FFI, and CLI. FFI read returns a record with the content and the warnings. GraphQL `Doogat.type` is `null` for an untyped doogat, as on REST. An absent `Doogat.date` is still an empty string.
+- **Old behavior**: GraphQL `deleteDoogat` returned `Boolean!`. REST `DELETE /rest/doogats/:id` returned HTTP 204 with no body. FFI `read_doogat` returned the Markdown as a `String`, and `delete_doogat` returned nothing. The CLI printed broken backlinks as an indented list on stderr.
+- **New behavior**: PRD 00175 routes read and delete through the app contract. Delete returns the broken backlinks as typed data on GraphQL, REST, and FFI. Each broken backlink is also one `BROKEN_BACKLINK` warning on GraphQL, REST, FFI, and CLI. FFI read returns a record with the content and the warnings. An absent `Doogat.date` is still an empty string.
 - **Replacement interface**: GraphQL `DeleteResult`, REST `{ data, warnings }` on DELETE, FFI `ReadResultRecord` and `DeleteResultRecord`, and CLI `warning: <code>: <message>` lines. The exact shapes are below.
-- **Required client changes**: add a selection set to `deleteDoogat`; accept HTTP 200 with a body on REST DELETE; read `content` from the FFI read result and regenerate the Swift/Kotlin bindings; parse the `warning: BROKEN_BACKLINK:` lines on CLI stderr; treat a `null` GraphQL `type` as untyped. This is a breaking change with no deprecation window.
+- **Required client changes**: add a selection set to `deleteDoogat`; accept HTTP 200 with a body on REST DELETE; read `content` from the FFI read result and regenerate the Swift/Kotlin bindings; parse the `warning: BROKEN_BACKLINK:` lines on CLI stderr. This is a breaking change with no deprecation window.
 
 GraphQL delete:
 
@@ -215,11 +215,6 @@ New response:
   }
 }
 ```
-
-GraphQL read of an untyped doogat. The request `{ doogat(id: "20260301130000") { id type } }` did not change:
-
-- Old response: `{ "data": { "doogat": { "id": "20260301130000", "type": "" } } }`
-- New response: `{ "data": { "doogat": { "id": "20260301130000", "type": null } } }`
 
 REST delete. The request `DELETE /rest/doogats/20260301130000` did not change:
 

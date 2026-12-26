@@ -196,7 +196,7 @@ type Doogat {
   id: ID!
   title: String
   date: String           # empty string when the doogat has no date
-  type: String           # null when the doogat has no type (PRD 00175)
+  type: String           # empty string when the doogat has no type
   tags: [String!]!       # merged frontmatter + body hashtags, deduplicated
   body: String!
   path: String!
@@ -1097,7 +1097,7 @@ Promise labels (`Guaranteed`, `Specialized`, `Intentionally absent`, `Deprecated
 
 ### GraphQL
 
-No deprecated behavior. PRD 00178 removed the JSON-encoded `String` form of `fields` and singleton `input` as a direct beta migration with no deprecation window (see "Structured `fields` input" above). PRD 00175 replaced the `Boolean!` result of `deleteDoogat` with `DeleteResult!`, and made `Doogat.type` null for an untyped doogat, also with no deprecation window (see the [migration note](../guide/building-apps.md#read-and-delete-results-d-15)). `Specialized` capabilities for GraphQL: bundle export/import (CLI is the canonical workflow; GraphQL exposes the engine for orchestration).
+No deprecated behavior. PRD 00178 removed the JSON-encoded `String` form of `fields` and singleton `input` as a direct beta migration with no deprecation window (see "Structured `fields` input" above). PRD 00175 replaced the `Boolean!` result of `deleteDoogat` with `DeleteResult!`, also with no deprecation window (see the [migration note](../guide/building-apps.md#read-and-delete-results-d-15)). `Specialized` capabilities for GraphQL: bundle export/import (CLI is the canonical workflow; GraphQL exposes the engine for orchestration).
 
 ### REST
 
