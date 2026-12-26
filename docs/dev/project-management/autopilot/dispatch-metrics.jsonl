@@ -1074,3 +1074,23 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1798290231,"phase":"done","prd":"00175-route-read-delete-through-contract-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798290250,"phase":"done","prd":"00175-route-read-delete-through-contract-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798290300,"phase":"build","prd":"00175-route-read-delete-through-contract-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798290315,"phase":"build","prd":"00252-harden-unique-together-evolution-v1.md"}
+{"id":"9089df5a","kind":"ivan","task":"1","queued_at":1798290440,"prompt_bytes":11841}
+{"id":"9089df5a","ended_at":1798290646,"elapsed_s":206,"outcome":"ok","detail":null}
+{"id":"148433d4","kind":"deslop","task":"1","queued_at":1798290709,"prompt_bytes":14506}
+{"id":"148433d4","ended_at":1798290728,"elapsed_s":19,"outcome":"ok","detail":null}
+{"id":"967c005b","kind":"pat","task":"1","queued_at":1798290731,"prompt_bytes":20804}
+{"id":"967c005b","ended_at":1798290765,"elapsed_s":34,"outcome":"ok","detail":"native Sonnet reviewer, external runner has no login"}
+{"id":"5d4e5b53","kind":"tess","task":"2","queued_at":1798290815,"prompt_bytes":19323}
+{"id":"5d4e5b53","ended_at":1798291122,"elapsed_s":307,"outcome":"ok","detail":null}
+{"id":"f49ca059","kind":"devon","task":"2","queued_at":1798291136,"prompt_bytes":4544}
+{"id":"f49ca059","ended_at":1798291622,"elapsed_s":486,"outcome":"ok","detail":null}
+{"id":"227d1fb1","kind":"tess","task":"2","queued_at":1798291631,"prompt_bytes":10179}
+{"id":"227d1fb1","ended_at":1798291932,"elapsed_s":301,"outcome":"ok","detail":null}
+{"id":"7f7be24e","kind":"ivan","task":"2","queued_at":1798291938,"prompt_bytes":13109}
+{"id":"7f7be24e","ended_at":1798292266,"elapsed_s":328,"outcome":"ok","detail":null}
+{"id":"2e8a356f","kind":"deslop","task":"2","queued_at":1798292446,"prompt_bytes":16201}
+{"id":"2e8a356f","ended_at":1798292535,"elapsed_s":89,"outcome":"ok","detail":null}
+{"id":"b179ba2c","kind":"pat","task":"2","queued_at":1798292538,"prompt_bytes":49682}
+{"id":"b179ba2c","ended_at":1798292585,"elapsed_s":47,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798292615,"phase":"build","prd":"00252-harden-unique-together-evolution-v1.md"}

@@ -69,7 +69,7 @@ Generated: 2026-12-26 (00175 entering build; full catchup). Older architecture a
 - [x] 00175 route-read-delete-through-contract-v1 (2 cycles, in `done/`). One MEDIUM deferred: typedef names can collide with fixed GraphQL types.
 - [x] 00250 schema-apply-string-default-round-trips-v1 (2 cycles, in `done/`). One MEDIUM deferred: unquoted YAML scalar defaults are dropped on parse (`schema_parse.rs:43`).
 - [x] 00251 schema-apply-title-template-v1 (2 cycles, in `done/`). Four deferred items in the batch deferred JSON; hold stub 00257 (body-column rename rewrites headings that share a prefix).
-- [ ] 00252 harden-unique-together-evolution-v1 (in `backlog/`, next after 00175; its REST leg uses the `driver_rest.rs` that 00175 builds).
+- [ ] 00252 harden-unique-together-evolution-v1 (in `wip/`, building since 2026-12-26; `driver_rest.rs` from 00175 exists, so its REST leg is in scope).
 - Loop order: 00175, 00252; other backlog PRDs are gated on tag v0.2.8.
 
 Batch: 202612261011 (new; batch 202607161128 drained 2026-12-25).
