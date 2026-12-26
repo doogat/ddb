@@ -12,9 +12,10 @@ mod tests;
 
 pub use driver::DoogatDriver;
 pub use records::{
-    AttachmentInfo, ColumnDefRecord, ConflictActionRecord, CreateResultRecord, DdbError,
-    DdbErrorContextEntry, FieldEntry, FieldEntryValue, FieldScalar, FieldValue, LinkKindRecord,
-    LinkRecord, PaginatedSearchResult, RebuildReport, RebuildWarningRecord,
-    SchemaApplyReportRecord, SchemaPlanOpRecord, SchemaWarningRecord, SearchResult, SectionRecord,
-    SqlResultRecord, TypeSchemaRecord, UpdateResultRecord, UpdateStructuredInput, ZoneRecord,
+    AttachmentInfo, BrokenBacklinkRecord, ColumnDefRecord, ConflictActionRecord,
+    CreateResultRecord, DdbError, DdbErrorContextEntry, DeleteResultRecord, FieldEntry,
+    FieldEntryValue, FieldScalar, FieldValue, LinkKindRecord, LinkRecord, PaginatedSearchResult,
+    ReadResultRecord, RebuildReport, RebuildWarningRecord, SchemaApplyReportRecord,
+    SchemaPlanOpRecord, SchemaWarningRecord, SearchResult, SectionRecord, SqlResultRecord,
+    TypeSchemaRecord, UpdateResultRecord, UpdateStructuredInput, ZoneRecord,
 };

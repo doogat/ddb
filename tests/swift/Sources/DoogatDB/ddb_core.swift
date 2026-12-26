@@ -569,7 +569,11 @@ public protocol DoogatDriverProtocol: AnyObject, Sendable {
      */
     func createStructured(title: String?, tags: [String], doogatType: String?, body: String?, fields: [FieldEntryValue], onConflict: ConflictActionRecord) throws  -> CreateResultRecord
     
-    func deleteDoogat(id: String, message: String) throws 
+    /**
+     * Delete a doogat, routed through the app contract. `message` is the commit
+     * message; the result lists the doogats that still link to the deleted one.
+     */
+    func deleteDoogat(id: String, message: String) throws  -> DeleteResultRecord
     
     func detachFile(doogatId: String, filename: String) throws 
     
@@ -587,7 +591,11 @@ public protocol DoogatDriverProtocol: AnyObject, Sendable {
     
     func listTypeSchemas() throws  -> [TypeSchemaRecord]
     
-    func readDoogat(id: String) throws  -> String
+    /**
+     * Read a doogat, routed through the app contract. `content` is the stored
+     * file text, unchanged.
+     */
+    func readDoogat(id: String) throws  -> ReadResultRecord
     
     func registerNode(name: String) throws  -> String
     
@@ -745,12 +753,17 @@ open func createStructured(title: String?, tags: [String], doogatType: String?, 
 })
 }
     
-open func deleteDoogat(id: String, message: String)throws   {try rustCallWithError(FfiConverterTypeDdbError_lift) {
+    /**
+     * Delete a doogat, routed through the app contract. `message` is the commit
+     * message; the result lists the doogats that still link to the deleted one.
+     */
+open func deleteDoogat(id: String, message: String)throws  -> DeleteResultRecord  {
+    return try  FfiConverterTypeDeleteResultRecord_lift(try rustCallWithError(FfiConverterTypeDdbError_lift) {
     uniffi_ddb_core_fn_method_doogatdriver_delete_doogat(self.uniffiClonePointer(),
         FfiConverterString.lower(id),
         FfiConverterString.lower(message),$0
     )
-}
+})
 }
     
 open func detachFile(doogatId: String, filename: String)throws   {try rustCallWithError(FfiConverterTypeDdbError_lift) {
@@ -815,8 +828,12 @@ open func listTypeSchemas()throws  -> [TypeSchemaRecord]  {
 })
 }
     
-open func readDoogat(id: String)throws  -> String  {
-    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeDdbError_lift) {
+    /**
+     * Read a doogat, routed through the app contract. `content` is the stored
+     * file text, unchanged.
+     */
+open func readDoogat(id: String)throws  -> ReadResultRecord  {
+    return try  FfiConverterTypeReadResultRecord_lift(try rustCallWithError(FfiConverterTypeDdbError_lift) {
     uniffi_ddb_core_fn_method_doogatdriver_read_doogat(self.uniffiClonePointer(),
         FfiConverterString.lower(id),$0
     )
@@ -1037,6 +1054,79 @@ public func FfiConverterTypeAttachmentInfo_lift(_ buf: RustBuffer) throws -> Att
 #endif
 public func FfiConverterTypeAttachmentInfo_lower(_ value: AttachmentInfo) -> RustBuffer {
     return FfiConverterTypeAttachmentInfo.lower(value)
+}
+
+
+/**
+ * FFI-safe reference to a doogat that still links to a deleted one.
+ */
+public struct BrokenBacklinkRecord {
+    public var sourceId: String
+    public var sourcePath: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(sourceId: String, sourcePath: String) {
+        self.sourceId = sourceId
+        self.sourcePath = sourcePath
+    }
+}
+
+#if compiler(>=6)
+extension BrokenBacklinkRecord: Sendable {}
+#endif
+
+
+extension BrokenBacklinkRecord: Equatable, Hashable {
+    public static func ==(lhs: BrokenBacklinkRecord, rhs: BrokenBacklinkRecord) -> Bool {
+        if lhs.sourceId != rhs.sourceId {
+            return false
+        }
+        if lhs.sourcePath != rhs.sourcePath {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(sourceId)
+        hasher.combine(sourcePath)
+    }
+}
+
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeBrokenBacklinkRecord: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> BrokenBacklinkRecord {
+        return
+            try BrokenBacklinkRecord(
+                sourceId: FfiConverterString.read(from: &buf), 
+                sourcePath: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: BrokenBacklinkRecord, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.sourceId, into: &buf)
+        FfiConverterString.write(value.sourcePath, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBrokenBacklinkRecord_lift(_ buf: RustBuffer) throws -> BrokenBacklinkRecord {
+    return try FfiConverterTypeBrokenBacklinkRecord.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBrokenBacklinkRecord_lower(_ value: BrokenBacklinkRecord) -> RustBuffer {
+    return FfiConverterTypeBrokenBacklinkRecord.lower(value)
 }
 
 
@@ -1372,6 +1462,80 @@ public func FfiConverterTypeDdbErrorContextEntry_lower(_ value: DdbErrorContextE
 
 
 /**
+ * FFI-safe delete result: the doogats that still link to the deleted one and
+ * any warnings.
+ */
+public struct DeleteResultRecord {
+    public var brokenBacklinks: [BrokenBacklinkRecord]
+    public var warnings: [SchemaWarningRecord]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(brokenBacklinks: [BrokenBacklinkRecord], warnings: [SchemaWarningRecord]) {
+        self.brokenBacklinks = brokenBacklinks
+        self.warnings = warnings
+    }
+}
+
+#if compiler(>=6)
+extension DeleteResultRecord: Sendable {}
+#endif
+
+
+extension DeleteResultRecord: Equatable, Hashable {
+    public static func ==(lhs: DeleteResultRecord, rhs: DeleteResultRecord) -> Bool {
+        if lhs.brokenBacklinks != rhs.brokenBacklinks {
+            return false
+        }
+        if lhs.warnings != rhs.warnings {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(brokenBacklinks)
+        hasher.combine(warnings)
+    }
+}
+
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeDeleteResultRecord: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DeleteResultRecord {
+        return
+            try DeleteResultRecord(
+                brokenBacklinks: FfiConverterSequenceTypeBrokenBacklinkRecord.read(from: &buf), 
+                warnings: FfiConverterSequenceTypeSchemaWarningRecord.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: DeleteResultRecord, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeBrokenBacklinkRecord.write(value.brokenBacklinks, into: &buf)
+        FfiConverterSequenceTypeSchemaWarningRecord.write(value.warnings, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDeleteResultRecord_lift(_ buf: RustBuffer) throws -> DeleteResultRecord {
+    return try FfiConverterTypeDeleteResultRecord.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDeleteResultRecord_lower(_ value: DeleteResultRecord) -> RustBuffer {
+    return FfiConverterTypeDeleteResultRecord.lower(value)
+}
+
+
+/**
  * FFI-safe frontmatter field entry (one key/value pair of a search hit).
  */
 public struct FieldEntry {
@@ -1693,6 +1857,79 @@ public func FfiConverterTypePaginatedSearchResult_lift(_ buf: RustBuffer) throws
 #endif
 public func FfiConverterTypePaginatedSearchResult_lower(_ value: PaginatedSearchResult) -> RustBuffer {
     return FfiConverterTypePaginatedSearchResult.lower(value)
+}
+
+
+/**
+ * FFI-safe read result: the stored file text and any warnings.
+ */
+public struct ReadResultRecord {
+    public var content: String
+    public var warnings: [SchemaWarningRecord]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(content: String, warnings: [SchemaWarningRecord]) {
+        self.content = content
+        self.warnings = warnings
+    }
+}
+
+#if compiler(>=6)
+extension ReadResultRecord: Sendable {}
+#endif
+
+
+extension ReadResultRecord: Equatable, Hashable {
+    public static func ==(lhs: ReadResultRecord, rhs: ReadResultRecord) -> Bool {
+        if lhs.content != rhs.content {
+            return false
+        }
+        if lhs.warnings != rhs.warnings {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(content)
+        hasher.combine(warnings)
+    }
+}
+
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeReadResultRecord: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ReadResultRecord {
+        return
+            try ReadResultRecord(
+                content: FfiConverterString.read(from: &buf), 
+                warnings: FfiConverterSequenceTypeSchemaWarningRecord.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ReadResultRecord, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.content, into: &buf)
+        FfiConverterSequenceTypeSchemaWarningRecord.write(value.warnings, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReadResultRecord_lift(_ buf: RustBuffer) throws -> ReadResultRecord {
+    return try FfiConverterTypeReadResultRecord.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReadResultRecord_lower(_ value: ReadResultRecord) -> RustBuffer {
+    return FfiConverterTypeReadResultRecord.lower(value)
 }
 
 
@@ -3540,6 +3777,31 @@ fileprivate struct FfiConverterSequenceTypeAttachmentInfo: FfiConverterRustBuffe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeBrokenBacklinkRecord: FfiConverterRustBuffer {
+    typealias SwiftType = [BrokenBacklinkRecord]
+
+    public static func write(_ value: [BrokenBacklinkRecord], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeBrokenBacklinkRecord.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [BrokenBacklinkRecord] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [BrokenBacklinkRecord]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeBrokenBacklinkRecord.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeColumnDefRecord: FfiConverterRustBuffer {
     typealias SwiftType = [ColumnDefRecord]
 
@@ -3895,7 +4157,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_ddb_core_checksum_method_doogatdriver_create_structured() != 62758) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_ddb_core_checksum_method_doogatdriver_delete_doogat() != 32617) {
+    if (uniffi_ddb_core_checksum_method_doogatdriver_delete_doogat() != 59470) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_ddb_core_checksum_method_doogatdriver_detach_file() != 36880) {
@@ -3922,7 +4184,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_ddb_core_checksum_method_doogatdriver_list_type_schemas() != 61858) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_ddb_core_checksum_method_doogatdriver_read_doogat() != 49206) {
+    if (uniffi_ddb_core_checksum_method_doogatdriver_read_doogat() != 39719) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_ddb_core_checksum_method_doogatdriver_register_node() != 59657) {

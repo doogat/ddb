@@ -125,6 +125,26 @@ dictionary UpdateResultRecord {
     sequence<RebuildWarningRecord> warnings;
 };
 
+dictionary SchemaWarningRecord {
+    string code;
+    string message;
+};
+
+dictionary BrokenBacklinkRecord {
+    string source_id;
+    string source_path;
+};
+
+dictionary ReadResultRecord {
+    string content;
+    sequence<SchemaWarningRecord> warnings;
+};
+
+dictionary DeleteResultRecord {
+    sequence<BrokenBacklinkRecord> broken_backlinks;
+    sequence<SchemaWarningRecord> warnings;
+};
+
 interface DoogatDriver {
     [Throws=DdbError]
     constructor(string repo_path);
@@ -138,13 +158,13 @@ interface DoogatDriver {
                                          ConflictActionRecord on_conflict);
 
     [Throws=DdbError]
-    string read_doogat(string id);
+    ReadResultRecord read_doogat(string id);
 
     [Throws=DdbError]
     UpdateResultRecord update_structured(string id, UpdateStructuredInput input);
 
     [Throws=DdbError]
-    void delete_doogat(string id, string message);
+    DeleteResultRecord delete_doogat(string id, string message);
 
     [Throws=DdbError]
     sequence<SearchResult> search(string query);

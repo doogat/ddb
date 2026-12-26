@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **ffi**: BREAKING: `read_doogat` now returns `ReadResultRecord` (`content`, `warnings`) instead of a string, and `delete_doogat` now returns `DeleteResultRecord` (`broken_backlinks`, `warnings`) instead of nothing. Regenerate the bindings. (PRD 00175)
 - **schema**: `ddb schema apply` now removes a live title template that the document does not declare.
 - **graphql**: generated query fields now yield to the new `capabilities` field, so clients of these typedefs must query the new field: typedef `capability` moves its list field from `capabilities` to `capabilities_list` (`capabilitiesAggregate` keeps its name); singleton typedef `capabilities` moves its singular field from `capabilities` to `capabilities_singleton` (its mutations keep their names); singleton typedef `capabilities_list` beside a typedef `capability` moves its singular field from `capabilities_list` to `capabilities_list_singleton`.
 - **server**: generated GraphQL types now follow typedef path order, so the same repo gives the same schema whatever the index history.

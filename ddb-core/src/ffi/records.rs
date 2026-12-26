@@ -2,7 +2,7 @@
 //!
 //! Split out of `ffi.rs` per PRD 00156.
 
-use crate::app_contract::AppOutput;
+use crate::app_contract::{AppOutput, DeleteResult, ReadResult};
 use crate::error::{DoogatError, ErrorContext, ErrorValue};
 use crate::sql_engine::SqlResult;
 use crate::types::{ConflictAction, Link, LinkKind, ParsedDoogat, Section, Value, Zone};
@@ -352,6 +352,68 @@ impl SchemaApplyReportRecord {
                 .map(SchemaPlanOpRecord::from)
                 .collect(),
             unsupported: out.value.unsupported,
+            warnings: out
+                .warnings
+                .into_iter()
+                .map(|w| SchemaWarningRecord {
+                    code: w.code.to_string(),
+                    message: w.message,
+                })
+                .collect(),
+        }
+    }
+}
+
+/// FFI-safe reference to a doogat that still links to a deleted one.
+#[derive(Debug, uniffi::Record)]
+pub struct BrokenBacklinkRecord {
+    pub source_id: String,
+    pub source_path: String,
+}
+
+/// FFI-safe read result: the stored file text and any warnings.
+#[derive(Debug, uniffi::Record)]
+pub struct ReadResultRecord {
+    pub content: String,
+    pub warnings: Vec<SchemaWarningRecord>,
+}
+
+impl ReadResultRecord {
+    pub(super) fn from_output(out: AppOutput<ReadResult>) -> Self {
+        Self {
+            content: out.value.raw_content,
+            warnings: out
+                .warnings
+                .into_iter()
+                .map(|w| SchemaWarningRecord {
+                    code: w.code.to_string(),
+                    message: w.message,
+                })
+                .collect(),
+        }
+    }
+}
+
+/// FFI-safe delete result: the doogats that still link to the deleted one and
+/// any warnings.
+#[derive(Debug, uniffi::Record)]
+pub struct DeleteResultRecord {
+    pub broken_backlinks: Vec<BrokenBacklinkRecord>,
+    pub warnings: Vec<SchemaWarningRecord>,
+}
+
+impl DeleteResultRecord {
+    pub(super) fn from_output(out: AppOutput<DeleteResult>) -> Self {
+        Self {
+            broken_backlinks: out
+                .value
+                .broken_backlinks
+                .into_iter()
+                .map(|b| BrokenBacklinkRecord {
+                    source_id: b.source_id,
+                    source_path: b.source_path,
+                })
+                .collect(),
             warnings: out
                 .warnings
                 .into_iter()

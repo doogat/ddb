@@ -30,7 +30,7 @@ final class DoogatDBTests: XCTestCase {
 
         try _ = driver.reindex()
 
-        let readBack = try driver.readDoogat(id: id)
+        let readBack = try driver.readDoogat(id: id).content
         XCTAssertTrue(readBack.contains("Test Note"), "read back should contain title")
         XCTAssertTrue(readBack.contains("Hello from Swift"), "read back should contain body")
     }

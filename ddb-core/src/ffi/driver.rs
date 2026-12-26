@@ -11,9 +11,9 @@ use crate::service::DoogatService;
 
 use super::records::{
     empty_error_context, fields_to_core, AttachmentInfo, ConflictActionRecord, CreateResultRecord,
-    DdbError, FieldEntryValue, PaginatedSearchResult, RebuildReport, RebuildWarningRecord,
-    SchemaApplyReportRecord, SearchResult, SqlResultRecord, TypeSchemaRecord, UpdateResultRecord,
-    UpdateStructuredInput,
+    DdbError, DeleteResultRecord, FieldEntryValue, PaginatedSearchResult, ReadResultRecord,
+    RebuildReport, RebuildWarningRecord, SchemaApplyReportRecord, SearchResult, SqlResultRecord,
+    TypeSchemaRecord, UpdateResultRecord, UpdateStructuredInput,
 };
 
 /// High-level facade for mobile/desktop FFI consumers.
@@ -98,8 +98,15 @@ impl DoogatDriver {
         })
     }
 
-    pub fn read_doogat(&self, id: String) -> Result<String, DdbError> {
-        self.with_service(|svc| svc.read_doogat(&id).map_err(DdbError::from))
+    /// Read a doogat, routed through the app contract. `content` is the stored
+    /// file text, unchanged.
+    pub fn read_doogat(&self, id: String) -> Result<ReadResultRecord, DdbError> {
+        self.with_service(|svc| {
+            let out = svc
+                .read(crate::app_contract::ReadCommand { id })
+                .map_err(DdbError::from)?;
+            Ok(ReadResultRecord::from_output(out))
+        })
     }
 
     /// Update a doogat from structured input, routed through the app contract.
@@ -132,10 +139,21 @@ impl DoogatDriver {
         })
     }
 
-    pub fn delete_doogat(&self, id: String, message: String) -> Result<(), DdbError> {
+    /// Delete a doogat, routed through the app contract. `message` is the commit
+    /// message; the result lists the doogats that still link to the deleted one.
+    pub fn delete_doogat(
+        &self,
+        id: String,
+        message: String,
+    ) -> Result<DeleteResultRecord, DdbError> {
         self.with_service(|svc| {
-            svc.delete_doogat(&id, &message).map_err(DdbError::from)?;
-            Ok(())
+            let out = svc
+                .delete(crate::app_contract::DeleteCommand {
+                    id,
+                    message: Some(message),
+                })
+                .map_err(DdbError::from)?;
+            Ok(DeleteResultRecord::from_output(out))
         })
     }
 
