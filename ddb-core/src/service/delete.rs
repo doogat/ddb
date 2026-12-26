@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use rusqlite::params;
 
 use crate::app_contract::{
@@ -47,7 +49,8 @@ impl<G: GitBackend, I: IndexPort> DoogatService<G, I> {
     }
 
     /// Delete a doogat and its CASCADE descendants in one Git commit.
-    /// Returns broken backlinks `(source_id, source_path)` for the root.
+    /// Returns broken backlinks `(source_id, source_path)`: each surviving
+    /// doogat that still links to a removed one, once, sorted by id.
     /// RESTRICT and cycle checks finish before any index or Git writes.
     pub fn delete_doogat(&self, id: &str, message: &str) -> Result<Vec<(String, String)>> {
         self.ensure_fresh()?;
@@ -57,16 +60,16 @@ impl<G: GitBackend, I: IndexPort> DoogatService<G, I> {
             let children = self.index.collect_cascade_children(&self.repo, id)?;
             Ok(CascadeNode { path, children })
         })?;
-        self.execute_delete_plan(plan, id, message)
+        self.execute_delete_plan(plan, message)
     }
 
     fn execute_delete_plan(
         &self,
         plan: Vec<(String, String)>,
-        root_id: &str,
         message: &str,
     ) -> Result<Vec<(String, String)>> {
-        let broken = self.index.backlinking_doogat_paths(root_id)?;
+        // Keyed by source id, so each survivor is reported once.
+        let mut broken = BTreeMap::new();
         let edits =
             cascade_delete::reference_edits(&self.index, &plan, |path| self.repo.read_file(path))?;
         let schemas = self.index.load_all_typedefs(&self.repo);
@@ -82,6 +85,15 @@ impl<G: GitBackend, I: IndexPort> DoogatService<G, I> {
                 {
                     self.index
                         .materialize_single(schema, &edit.id, &edit.parsed)?;
+                }
+            }
+            // Ask after the edits are indexed (stripped links are gone) and
+            // before the plan rows are removed.
+            for (id, path) in &plan {
+                for (source_id, source_path) in self.index.backlinks_by_target(id, path)? {
+                    if !plan.iter().any(|(planned, _)| *planned == source_id) {
+                        broken.insert(source_id, source_path);
+                    }
                 }
             }
             for (id, _) in &plan {
@@ -131,6 +143,6 @@ impl<G: GitBackend, I: IndexPort> DoogatService<G, I> {
                 tracing::warn!(error = %e, id = %id, "nosql mirror delete failed; the record stays readable over NoSQL");
             }
         }
-        Ok(broken)
+        Ok(broken.into_iter().collect())
     }
 }

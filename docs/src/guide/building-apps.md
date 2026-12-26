@@ -472,7 +472,7 @@ The remaining interfaces defer structured warnings:
 **Stable warning codes:**
 
 - `UNREGISTERED_TYPE_BASE_ONLY` — a create named a `type` with no registered `_typedef`, so a base doogat (no typed validation) was created instead of rejecting. Emitted on the lenient create path (CLI on stderr, FFI in `CreateResultRecord.warnings`). Also emitted by an update that sets `type` to a name with no registered `_typedef`, on every interface with update: CLI on stderr, GraphQL in `extensions.warnings`, REST in `warnings`, FFI in `UpdateResultRecord.warnings`. The update still lands.
-- `BROKEN_BACKLINK`: a delete left a doogat that still links to the deleted one. One warning per linking doogat, with the message `<source_id> (<source_path>) still references the deleted doogat`. Emitted on delete: CLI on stderr, GraphQL in `extensions.warnings`, REST in `warnings`, FFI in `DeleteResultRecord.warnings`. The delete still lands.
+- `BROKEN_BACKLINK`: a delete left a doogat that still links to a removed one (the deleted doogat or a CASCADE descendant). One warning per linking doogat, with the message `<source_id> (<source_path>) still references the deleted doogat`. Emitted on delete: CLI on stderr, GraphQL in `extensions.warnings`, REST in `warnings`, FFI in `DeleteResultRecord.warnings`. The delete still lands.
 
 **Unregistered-type create policy** (PRD 00155) — create strictness is an explicit per-caller policy, so the response to an unregistered `type` differs by interface:
 

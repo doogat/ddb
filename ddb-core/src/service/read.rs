@@ -42,12 +42,7 @@ impl<G: GitBackend, I: IndexPort> DoogatService<G, I> {
 
     /// Read and parse a doogat by ID, returning a fully parsed doogat.
     pub fn get_doogat_parsed(&self, id: &str) -> Result<ParsedDoogat> {
-        self.ensure_fresh()?;
-        let path = self.index.resolve_path(id)?;
-        let content = self.repo.read_file(&path)?;
-        let mut parsed = parser::parse(&content, &path)?;
-        parsed.updated_at = self.index.lookup_updated_at(id).unwrap_or(None);
-        Ok(parsed)
+        Ok(self.read(ReadCommand { id: id.to_string() })?.value.doogat)
     }
 
     /// Batch-fetch multiple doogats by ID, skipping any that fail to resolve or parse.

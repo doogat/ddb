@@ -123,6 +123,8 @@ GraphQL and REST return the parsed `doogat`.
 `delete` reports each broken backlink twice: as a typed entry in
 `broken_backlinks`, and as one warning with the code `BROKEN_BACKLINK` and the
 message `<source_id> (<source_path>) still references the deleted doogat`.
+A broken backlink is a surviving doogat that still links to a removed one: the
+deleted doogat or a CASCADE descendant. Each survivor is listed once.
 
 Both verbs keep the warnings of their first `ensure_fresh()` call and attach at
 most one `REINDEX_SKIPPED_FILES` warning. A GraphQL or REST read runs on a

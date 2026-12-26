@@ -2,7 +2,7 @@
 //!
 //! Split out of `ffi.rs` per PRD 00156.
 
-use crate::app_contract::{AppOutput, DeleteResult, ReadResult};
+use crate::app_contract::{AppOutput, AppWarning, DeleteResult, ReadResult};
 use crate::error::{DoogatError, ErrorContext, ErrorValue};
 use crate::sql_engine::SqlResult;
 use crate::types::{ConflictAction, Link, LinkKind, ParsedDoogat, Section, Value, Zone};
@@ -328,6 +328,15 @@ pub struct SchemaWarningRecord {
     pub message: String,
 }
 
+impl From<AppWarning> for SchemaWarningRecord {
+    fn from(w: AppWarning) -> Self {
+        Self {
+            code: w.code.to_string(),
+            message: w.message,
+        }
+    }
+}
+
 /// FFI-safe schema-apply report.
 #[derive(Debug, uniffi::Record)]
 pub struct SchemaApplyReportRecord {
@@ -355,10 +364,7 @@ impl SchemaApplyReportRecord {
             warnings: out
                 .warnings
                 .into_iter()
-                .map(|w| SchemaWarningRecord {
-                    code: w.code.to_string(),
-                    message: w.message,
-                })
+                .map(SchemaWarningRecord::from)
                 .collect(),
         }
     }
@@ -385,10 +391,7 @@ impl ReadResultRecord {
             warnings: out
                 .warnings
                 .into_iter()
-                .map(|w| SchemaWarningRecord {
-                    code: w.code.to_string(),
-                    message: w.message,
-                })
+                .map(SchemaWarningRecord::from)
                 .collect(),
         }
     }
@@ -417,10 +420,7 @@ impl DeleteResultRecord {
             warnings: out
                 .warnings
                 .into_iter()
-                .map(|w| SchemaWarningRecord {
-                    code: w.code.to_string(),
-                    message: w.message,
-                })
+                .map(SchemaWarningRecord::from)
                 .collect(),
         }
     }

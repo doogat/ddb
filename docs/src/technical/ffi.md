@@ -167,8 +167,9 @@ Both methods build an app-contract command and call `DoogatService::read` /
 `DoogatService::delete` (see
 [app-contract.md](app-contract.md#read-and-delete-readresult-deleteresult)).
 `content` is the stored file text, unchanged. `message` is the commit message.
-`broken_backlinks` lists the doogats that still link to the deleted one. Each
-entry is also one `BROKEN_BACKLINK` warning. Both `warnings` lists can also hold
+`broken_backlinks` lists the surviving doogats that still link to a removed one
+(the deleted doogat or a CASCADE descendant). Each entry is also one
+`BROKEN_BACKLINK` warning. Both `warnings` lists can also hold
 one `REINDEX_SKIPPED_FILES` warning.
 
 ```swift
