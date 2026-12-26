@@ -287,6 +287,34 @@ fn raw_drop_unique_lifts_enforcement() {
 }
 
 #[test]
+fn renaming_a_unique_column_keeps_all_rows_and_the_constraint() {
+    let (_tmp, mut svc) = widget_with_raw_rows(
+        "code VARCHAR(255), UNIQUE(code)",
+        &["code: a\n", "code: b\n", "code: c\n"],
+    );
+
+    svc.execute_sql("ALTER TABLE widget RENAME COLUMN code TO sku")
+        .unwrap();
+    svc.reindex().unwrap();
+
+    assert_eq!(
+        select(
+            &mut svc,
+            "SELECT sku FROM widget WHERE sku IS NOT NULL ORDER BY sku"
+        ),
+        vec![vec!["a"], vec!["b"], vec!["c"]]
+    );
+    assert_eq!(
+        unique_together(&mut svc),
+        Some(vec![vec!["sku".to_string()]])
+    );
+    let err = svc
+        .execute_sql("INSERT INTO widget (sku) VALUES ('a')")
+        .expect_err("the constraint must hold under the new name");
+    unique_violation(err);
+}
+
+#[test]
 fn add_unique_then_duplicate_insert_in_one_transaction_fails_at_commit() {
     let (_tmp, mut svc, _) = widget_with_labels(&["dup"]);
     let before = svc.repo.head_oid().unwrap();

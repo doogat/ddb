@@ -265,6 +265,13 @@ impl<'a> SqlEngine<'a> {
             .ok_or_else(|| DoogatError::SqlEngine(format!("column not found: {old_name}")))?;
         let zone = col.effective_zone();
         col.name = new_name.to_string();
+        // SQLite reads an unknown quoted name in `CREATE UNIQUE INDEX` as a
+        // constant, so a stale name would leave one visible row in the table.
+        for member in schema.unique_together.iter_mut().flatten().flatten() {
+            if member.eq_ignore_ascii_case(old_name) {
+                *member = new_name.to_string();
+            }
+        }
 
         let id = DoogatId(typedef_id.to_string());
         let schema_doogat = build_typedef_doogat(&id, schema);
