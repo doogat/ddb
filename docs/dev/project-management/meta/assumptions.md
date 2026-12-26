@@ -62,3 +62,14 @@
 
 - The last block moves the demo directory to a new name in /tmp, because the command guard refuses a recursive delete. Each run leaves one small directory there.
 - A run that stops midway leaves /tmp/ddb-wt-00175. Move it before the next run.
+
+## 10: Rework: broken backlinks of a delete
+
+- A link counts by path only when it is exactly the repo path.
+- The existing warning text also applies when the link points to a removed CASCADE descendant.
+- Broken backlinks are sorted by source id.
+
+## 11: Rework: empty-string GraphQL type
+
+- Only the exact string "" means "no type" in the GraphQL conformance driver, for the single read only.
+- server.md "SearchHit.type is null for untyped doogats" predates this PRD and stays.
