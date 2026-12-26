@@ -182,4 +182,6 @@ mod shared_mirror_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod unique_evolution_tests;
+#[cfg(test)]
 mod update_facade_tests;
