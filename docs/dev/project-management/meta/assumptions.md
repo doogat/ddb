@@ -31,3 +31,10 @@
 - Only the path in the `REINDEX_SKIPPED_FILES` message is specified. The tests check the code and the path.
 - A delete that fails after a freshness check returns only the error. The reindex warnings of that check are not reported.
 - The e2e selection sets request only `sourceId`, except the conformance driver, which requests both fields.
+
+## 5: Server: contract reads on the read pool, GraphQL and REST
+
+- REST omits empty `frontmatter` and `references` maps and returns numbers as floats.
+- GraphQL gives `""` for an absent `date` and null for `created_at` on a single read.
+- A CRLF body is parsed with LF, while `raw_content` keeps CRLF.
+- Pooled reads never have warnings today, so no test shows that a non-empty warning list is forwarded.
