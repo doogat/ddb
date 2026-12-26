@@ -5,6 +5,7 @@ use super::driver_graphql::GraphqlDriver;
 use super::fixture::{
     AuthMode, ExpectedBehavior, InterfaceId, SetupExpectation, Step, StepOp, WorkflowFixture,
 };
+use super::outcome::{delete_value, string_field};
 use super::result::{ConformanceError, ConformanceResult, ConformanceValue};
 
 fn fx(steps: Vec<Step>, timeout_ms: u64) -> WorkflowFixture {
@@ -146,17 +147,11 @@ fn create_then_read_round_trip_shows_title() {
     let read_results = driver.run_workflow(&read_fixture);
     assert_eq!(read_results.len(), 1);
     match &read_results[0] {
-        ConformanceResult::Ok {
-            value: ConformanceValue::String(text),
-            ..
-        } => {
-            assert!(!text.is_empty(), "read text should be non-empty");
-            assert!(
-                text.contains(title),
-                "read text should contain title {title}, got: {text}"
-            );
+        ConformanceResult::Ok { value, warnings } => {
+            assert_eq!(string_field(value, "title"), Some(title), "got: {value:?}");
+            assert_eq!(warnings, &vec![], "a clean read has no warnings");
         }
-        other => panic!("expected Ok(String(text)), got: {other:?}"),
+        other => panic!("expected Ok, got: {other:?}"),
     }
 }
 
@@ -181,7 +176,7 @@ fn read_nonexistent_returns_err() {
 }
 
 #[test]
-fn create_then_delete_succeeds_with_null_value() {
+fn delete_returns_empty_broken_backlinks_when_nothing_links() {
     let driver = GraphqlDriver::new();
     let create_fixture = fx(
         vec![Step {
@@ -209,13 +204,13 @@ fn create_then_delete_succeeds_with_null_value() {
     );
     let delete_results = driver.run_workflow(&delete_fixture);
     assert_eq!(delete_results.len(), 1);
-    match &delete_results[0] {
-        ConformanceResult::Ok { value, warnings: _ } => match value {
-            ConformanceValue::Null => {}
-            other => panic!("expected Null, got: {other:?}"),
-        },
-        other => panic!("expected Ok, got: {other:?}"),
-    }
+    assert_eq!(
+        delete_results[0],
+        ConformanceResult::Ok {
+            value: delete_value(vec![]),
+            warnings: vec![],
+        }
+    );
 }
 
 #[test]
@@ -289,20 +284,11 @@ fn resolves_dollar_zero_id_in_second_step_arg() {
     assert_eq!(id.len(), 14, "step 0 id should be 14 digits, got: {id}");
 
     match &results[1] {
-        ConformanceResult::Ok {
-            value: ConformanceValue::String(text),
-            ..
-        } => {
-            assert!(
-                text.contains("T9 test"),
-                "step 1 text should contain title 'T9 test', got: {text}"
-            );
-            assert!(
-                text.contains(&id),
-                "step 1 text should contain id {id}, got: {text}"
-            );
+        ConformanceResult::Ok { value, .. } => {
+            assert_eq!(string_field(value, "title"), Some("T9 test"), "{value:?}");
+            assert_eq!(string_field(value, "id"), Some(id.as_str()), "{value:?}");
         }
-        other => panic!("step 1 expected Ok(String(text)), got: {other:?}"),
+        other => panic!("step 1 expected Ok, got: {other:?}"),
     }
 }
 
@@ -373,19 +359,14 @@ fn resolves_step_zero_ref_in_step_two_skipping_step_one() {
     }
 
     match &results[2] {
-        ConformanceResult::Ok {
-            value: ConformanceValue::String(text),
-            ..
-        } => {
-            assert!(
-                text.contains("T9 indexed ref"),
-                "step 2 text should contain title 'T9 indexed ref', got: {text}"
+        ConformanceResult::Ok { value, .. } => {
+            assert_eq!(
+                string_field(value, "title"),
+                Some("T9 indexed ref"),
+                "{value:?}"
             );
-            assert!(
-                text.contains(&id),
-                "step 2 text should contain id {id} from step 0, got: {text}"
-            );
+            assert_eq!(string_field(value, "id"), Some(id.as_str()), "{value:?}");
         }
-        other => panic!("step 2 expected Ok(String(text)), got: {other:?}"),
+        other => panic!("step 2 expected Ok, got: {other:?}"),
     }
 }

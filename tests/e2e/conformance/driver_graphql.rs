@@ -3,6 +3,10 @@ use std::time::Duration;
 use super::super::common::{DdbTestRepo, ServerGuard};
 use super::args::{optional_bool, optional_string, optional_string_list, require_string};
 use super::fixture::{Step, StepOp, WorkflowFixture};
+use super::outcome::{
+    delete_value_from_json, read_value_from_json, request_error, schema_apply_value_from_json,
+    setup_failed_missing, warnings_from_json,
+};
 use super::result::{ConformanceError, ConformanceResult, ConformanceValue};
 
 pub struct GraphqlDriver {
@@ -59,36 +63,16 @@ impl GraphqlDriver {
         body: serde_json::Value,
         timeout: Duration,
     ) -> Result<serde_json::Value, ConformanceResult> {
-        let response = match reqwest::blocking::Client::new()
+        let response = reqwest::blocking::Client::new()
             .post(self.server.url())
             .header("Authorization", format!("Bearer {}", self.server.token))
             .json(&body)
             .timeout(timeout)
             .send()
-        {
-            Ok(r) => r,
-            Err(e) if e.is_timeout() => {
-                return Err(ConformanceResult::SetupFailed {
-                    reason: format!("graphql request timed out after {}ms", timeout.as_millis()),
-                });
-            }
-            Err(e) => {
-                return Err(ConformanceResult::SetupFailed {
-                    reason: format!("graphql request failed: {e}"),
-                });
-            }
-        };
-        response.json().map_err(|e| {
-            if e.is_timeout() {
-                ConformanceResult::SetupFailed {
-                    reason: format!("graphql request timed out after {}ms", timeout.as_millis()),
-                }
-            } else {
-                ConformanceResult::SetupFailed {
-                    reason: format!("graphql response not valid json: {e}"),
-                }
-            }
-        })
+            .map_err(|e| request_error("graphql", "request failed", &e, timeout))?;
+        response
+            .json()
+            .map_err(|e| request_error("graphql", "response not valid json", &e, timeout))
     }
 
     fn run_step(&self, step: &Step, timeout: Duration) -> ConformanceResult {
@@ -171,7 +155,7 @@ impl GraphqlDriver {
         };
         let result = match self.post_graphql(
             serde_json::json!({
-                "query": r#"query($id: ID!) { doogat(id: $id) { id title body tags } }"#,
+                "query": r#"query($id: ID!) { doogat(id: $id) { id title type body } }"#,
                 "variables": { "id": id },
             }),
             timeout,
@@ -182,12 +166,7 @@ impl GraphqlDriver {
         if let Some(errors) = non_empty_errors(&result) {
             return graphql_err(&errors[0]);
         }
-        let doogat = &result["data"]["doogat"];
-        let text = serde_json::to_string(doogat).unwrap_or_default();
-        ConformanceResult::Ok {
-            value: ConformanceValue::String(text),
-            warnings: vec![],
-        }
+        ok_with_warnings(read_value_from_json(&result["data"]["doogat"]), &result)
     }
 
     fn run_update(&self, args: &serde_json::Value, timeout: Duration) -> ConformanceResult {
@@ -236,10 +215,8 @@ impl GraphqlDriver {
         if let Some(errors) = non_empty_errors(&result) {
             return graphql_err(&errors[0]);
         }
-        ConformanceResult::Ok {
-            value: ConformanceValue::Null,
-            warnings: vec![],
-        }
+        let backlinks = &result["data"]["deleteDoogat"]["brokenBacklinks"];
+        ok_with_warnings(delete_value_from_json(backlinks, "sourceId"), &result)
     }
 
     fn run_list(&self, timeout: Duration) -> ConformanceResult {
@@ -362,28 +339,12 @@ impl GraphqlDriver {
         if let Some(errors) = non_empty_errors(&result) {
             return graphql_err(&errors[0]);
         }
-        // Carry `applied` and the op kinds through so fixtures can assert
-        // convergence (applied=false on a no-op re-apply) and which
-        // migration actually ran, instead of only a variant-level Ok/Err
-        // comparison (PRD 00184 task 7, BLAKE/BOB).
-        let applied = result["data"]["applySchema"]["applied"]
-            .as_bool()
-            .unwrap_or(false);
-        let ops = result["data"]["applySchema"]["ops"]
-            .as_array()
-            .map(|ops| {
-                ops.iter()
-                    .filter_map(|op| op["kind"].as_str())
-                    .map(|kind| ConformanceValue::String(kind.to_string()))
-                    .collect::<Vec<_>>()
-            })
-            .unwrap_or_default();
-        let mut fields = std::collections::BTreeMap::new();
-        fields.insert("applied".to_string(), ConformanceValue::Bool(applied));
-        fields.insert("ops".to_string(), ConformanceValue::Array(ops));
-        ConformanceResult::Ok {
-            value: ConformanceValue::Object(fields),
-            warnings: vec![],
+        match schema_apply_value_from_json(&result["data"]["applySchema"]) {
+            Ok(value) => ConformanceResult::Ok {
+                value,
+                warnings: vec![],
+            },
+            Err(broken) => broken,
         }
     }
 }
@@ -394,9 +355,18 @@ impl Default for GraphqlDriver {
     }
 }
 
-fn setup_failed_missing(field: &str) -> ConformanceResult {
-    ConformanceResult::SetupFailed {
-        reason: format!("missing arg: {field}"),
+/// Pair a mapped value with the response's `extensions.warnings`. Either part
+/// missing from the response is the step's result, not an empty default.
+fn ok_with_warnings(
+    value: Result<ConformanceValue, ConformanceResult>,
+    response: &serde_json::Value,
+) -> ConformanceResult {
+    match (
+        value,
+        warnings_from_json(&response["extensions"]["warnings"]),
+    ) {
+        (Ok(value), Ok(warnings)) => ConformanceResult::Ok { value, warnings },
+        (Err(broken), _) | (_, Err(broken)) => broken,
     }
 }
 

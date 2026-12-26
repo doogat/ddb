@@ -95,7 +95,67 @@ pub fn crud_baseline() -> WorkflowFixture {
             warnings: vec![],
             error: None,
         },
-        interfaces: vec![InterfaceId::Cli, InterfaceId::Graphql],
+        interfaces: vec![InterfaceId::Cli, InterfaceId::Graphql, InterfaceId::Rest],
+    }
+}
+
+/// Read and delete return one normalized outcome on every driver (PRD 00175).
+///
+/// An untyped target, and a typed linker whose body links to it with the
+/// embedded reference form `[[$0.id]]`. Both are read, so `type` is compared
+/// as null and as a name. The delete of the target breaks exactly one
+/// backlink; the delete of the linker breaks none; the last read asks for an
+/// unknown id. The type is registered through `SchemaApply` because REST has
+/// no SQL route. `cross_driver_read_delete.rs` asserts the literal outcomes.
+pub fn read_delete_parity() -> WorkflowFixture {
+    const RD_NOTE: &str = "\
+types:
+  - name: rd_note
+    columns:
+      - name: rd_label
+        data_type: VARCHAR(255)
+        zone: frontmatter
+        required: false
+";
+    let step = |op, args| Step { op, args };
+    WorkflowFixture {
+        id: "read_delete_parity".into(),
+        title: "Read and delete return the same outcome on every driver".into(),
+        setup: SetupExpectation {
+            auth_mode: AuthMode::None,
+            timeout_ms: 30_000,
+            setup_steps: vec![],
+        },
+        steps: vec![
+            step(
+                StepOp::CreateDoogat,
+                serde_json::json!({
+                    "title": "Parity target", "body": "Target body.\n\nSecond paragraph.",
+                }),
+            ),
+            step(StepOp::SchemaApply, serde_json::json!({"schema": RD_NOTE})),
+            step(
+                StepOp::CreateDoogat,
+                serde_json::json!({
+                    "title": "Parity linker", "body": "See [[$0.id]] for details.",
+                    "type": "rd_note", "fields": {"rd_label": "linker"},
+                }),
+            ),
+            step(StepOp::ReadDoogat, serde_json::json!({"id": "$0.id"})),
+            step(StepOp::ReadDoogat, serde_json::json!({"id": "$2.id"})),
+            step(StepOp::DeleteDoogat, serde_json::json!({"id": "$0.id"})),
+            step(StepOp::DeleteDoogat, serde_json::json!({"id": "$2.id"})),
+            step(
+                StepOp::ReadDoogat,
+                serde_json::json!({"id": "99999999999999"}),
+            ),
+        ],
+        expected: ExpectedBehavior {
+            value: None,
+            warnings: vec![],
+            error: None,
+        },
+        interfaces: vec![InterfaceId::Cli, InterfaceId::Graphql, InterfaceId::Rest],
     }
 }
 
@@ -175,7 +235,7 @@ pub fn filtered_search() -> WorkflowFixture {
     }
 }
 
-/// Create with native JSON-typed `fields` (PRD 00148 Phase 2, GraphQL leg).
+/// Create with native JSON-typed `fields` (PRD 00148 Phase 2).
 ///
 /// Registers a type with a BOOLEAN `done` and an INTEGER `priority` column,
 /// creates a doogat with `fields: {"done": true, "priority": 3}` as a JSON
@@ -184,9 +244,24 @@ pub fn filtered_search() -> WorkflowFixture {
 /// not a stringified rendering. `cross_driver_crud.rs` asserts `done` is not
 /// stored as text and `priority` is an integer.
 ///
-/// GraphQL only: the CLI driver passes fields as `key=value` strings, and the
-/// REST leg the PRD names is owned by PRD 00175 (no REST driver exists yet).
+/// GraphQL and REST: the CLI driver passes fields as `key=value` strings. The
+/// type is registered through `SchemaApply`, which both support. The last
+/// step is `Unsupported` on REST (no SQL route), so the REST leg asserts the
+/// stored frontmatter only.
 pub fn typed_fields_create() -> WorkflowFixture {
+    const TF_TASK: &str = "\
+types:
+  - name: tf_task
+    columns:
+      - name: done
+        data_type: BOOLEAN
+        zone: frontmatter
+        required: false
+      - name: priority
+        data_type: INTEGER
+        zone: frontmatter
+        required: false
+";
     WorkflowFixture {
         id: "typed_fields_create".into(),
         title: "Create with JSON-typed fields stores a native boolean and number".into(),
@@ -197,10 +272,8 @@ pub fn typed_fields_create() -> WorkflowFixture {
         },
         steps: vec![
             Step {
-                op: StepOp::ExecuteSql,
-                args: serde_json::json!({
-                    "sql": "CREATE TABLE tf_task (done BOOLEAN, priority INTEGER)",
-                }),
+                op: StepOp::SchemaApply,
+                args: serde_json::json!({"schema": TF_TASK}),
             },
             Step {
                 op: StepOp::CreateDoogat,
@@ -221,7 +294,7 @@ pub fn typed_fields_create() -> WorkflowFixture {
             warnings: vec![],
             error: None,
         },
-        interfaces: vec![InterfaceId::Graphql],
+        interfaces: vec![InterfaceId::Graphql, InterfaceId::Rest],
     }
 }
 
@@ -237,10 +310,10 @@ pub fn typed_fields_create() -> WorkflowFixture {
 // if any of the three dimensions (code, message, structured fields) is
 // dropped.
 //
-// Driver execution: deferred. GraphQL warning forwarding is tracked by PRD
-// 00154 (graphql-response-extension-warnings-v1); until that lands, drivers
-// return empty warnings on this fixture. When PRD 00154 ships and the
-// comparator gains value-level enforcement (see deferred-scope in PRD
+// Driver execution: deferred. The GraphQL driver forwards
+// `extensions.warnings` for read and delete only (PRD 00175), so its create
+// step still returns empty warnings on this fixture. When the comparator
+// gains value-level enforcement (see deferred-scope in PRD
 // 00148), the same fixture activates without modification — the trigger
 // `Step` will be replaced with a real warning-emitting mutation and the
 // driver output will be compared against `expected.warnings`.
@@ -280,9 +353,9 @@ pub fn warnings_shape_contract() -> WorkflowFixture {
     }
 }
 
-/// PRD 00184: index-evolution apply workflow (REST deferred per the PRD's own
-/// Transport Impact note until driver 00175 lands; FFI is pinned separately
-/// by the `ddb-core` unit test from task 4).
+/// PRD 00184: index-evolution apply workflow (CLI and GraphQL only: the REST
+/// driver of PRD 00175 supports `SchemaApply`, but no REST leg is wired here
+/// yet; FFI is pinned separately by the `ddb-core` unit test from task 4).
 ///
 /// CREATE a type with no `unique_together`, apply a desired schema adding
 /// one (the migration must be reported, not a `SCHEMA_UNSUPPORTED_CHANGE`),

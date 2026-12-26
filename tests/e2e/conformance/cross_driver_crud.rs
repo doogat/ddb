@@ -1,6 +1,7 @@
 use super::comparator::{compare_per_step, DiffClass};
 use super::driver_cli::CliDriver;
 use super::driver_graphql::GraphqlDriver;
+use super::driver_rest::RestDriver;
 use super::workflows;
 
 fn run_crud_baseline() -> (
@@ -138,7 +139,7 @@ const FILTERED_SEARCH_EXPECTED_TITLES: [&[&str]; 4] = [
 ];
 
 /// `(step index, id)` for every `CreateDoogat` step that returned an id.
-fn created_ids(
+pub fn created_ids(
     fixture: &super::fixture::WorkflowFixture,
     results: &[super::result::ConformanceResult],
 ) -> Vec<(usize, String)> {
@@ -224,8 +225,8 @@ fn filtered_search_returns_same_hits_and_full_field_set_on_cli_and_graphql() {
     }
 }
 
-// PRD 00148 Phase 2 (GraphQL leg; REST deferred to PRD 00175): a create with
-// `fields: {"done": true, "priority": 3}` sent as a JSON object must land
+// PRD 00148 Phase 2 (GraphQL leg; the REST leg is the next test): a create
+// with `fields: {"done": true, "priority": 3}` sent as a JSON object must land
 // `done` as a SQL boolean, not the string "true", and `priority` as a number.
 #[test]
 fn typed_fields_create_stores_native_boolean_and_number_on_graphql() {
@@ -265,17 +266,48 @@ fn typed_fields_create_stores_native_boolean_and_number_on_graphql() {
     );
     assert_eq!(priority, "3");
 
-    // The index coerces by column type, so SQL alone cannot tell a native
-    // boolean from the string "true". The stored frontmatter can: YAML keeps
-    // a native `true` / `3` unquoted and quotes the string forms.
-    let id = match &results[1] {
+    assert_stored_fields_are_native(driver.repo_path(), &results[1]);
+}
+
+// REST leg of the test above. REST has no SQL route, so the stored
+// frontmatter is the whole assertion (it is also the stronger one).
+#[test]
+fn typed_fields_create_stores_native_boolean_and_number_on_rest() {
+    let fixture = workflows::typed_fields_create();
+    let driver = RestDriver::new();
+    let results = driver.run_workflow(&fixture);
+    assert_eq!(results.len(), fixture.steps.len());
+    assert!(
+        matches!(results[0], super::result::ConformanceResult::Ok { .. }),
+        "REST schema apply should return Ok, got: {:?}",
+        results[0]
+    );
+    assert!(
+        matches!(
+            results[2],
+            super::result::ConformanceResult::Unsupported { .. }
+        ),
+        "REST has no SQL route, got: {:?}",
+        results[2]
+    );
+    assert_stored_fields_are_native(driver.repo_path(), &results[1]);
+}
+
+/// The index coerces by column type, so SQL alone cannot tell a native
+/// boolean from the string "true". The stored frontmatter can: YAML keeps
+/// a native `true` / `3` unquoted and quotes the string forms.
+fn assert_stored_fields_are_native(
+    repo_path: &std::path::Path,
+    create_result: &super::result::ConformanceResult,
+) {
+    let id = match create_result {
         super::result::ConformanceResult::Ok {
             value: super::result::ConformanceValue::String(id),
             ..
         } => id,
         other => panic!("create should return the id, got {other:?}"),
     };
-    let path = driver.repo_path().join(format!("ddb/{id}.md"));
+    let path = repo_path.join(format!("ddb/{id}.md"));
     let stored =
         std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
     let frontmatter: Vec<&str> = stored.lines().map(str::trim_end).collect();

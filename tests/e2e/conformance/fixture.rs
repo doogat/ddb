@@ -19,8 +19,8 @@ pub struct SetupExpectation {
     /// to satisfy it.
     pub auth_mode: AuthMode,
     /// Per-step timeout in milliseconds. `CliDriver` wraps each subprocess
-    /// in this timeout; `GraphqlDriver` applies it to each HTTP request via
-    /// reqwest client configuration.
+    /// in this timeout; `GraphqlDriver` and `RestDriver` apply it to each HTTP
+    /// request via reqwest client configuration.
     pub timeout_ms: u64,
     /// Named setup actions to perform before operation steps (e.g.
     /// "create_baseline_typedef"). Currently no driver interprets these — a
@@ -54,27 +54,40 @@ pub struct Step {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum StepOp {
     /// Args: `title` (required), `body`, `tags` (string array), `type`,
-    /// `fields` (object of string values). All but `title` are optional.
+    /// `fields` (object; the CLI driver accepts string values only). All but
+    /// `title` are optional. Result value is the new id as a `String`.
     CreateDoogat,
+    /// Args: `id` (required). Result value is an `Object` with exactly `id`,
+    /// `title`, `type` (`Null` when absent) and `body`, the same on every
+    /// driver (`outcome::read_value`).
     ReadDoogat,
+    /// Args: `id`, `title` (both required). Result value is `Null`.
     UpdateDoogat,
+    /// Args: `id` (required). Result value is an `Object` with
+    /// `broken_backlinks`, an `Array` of the ids that still link to the
+    /// deleted doogat, the same on every driver (`outcome::delete_value`).
     DeleteDoogat,
+    /// No args. Result value is transport text: `id | title` lines on the
+    /// CLI, a JSON array on GraphQL and REST.
     ListDoogats,
     /// Args: `query` (required); optional filters mirroring
     /// `ddb_core::app_contract::SearchCommand`: `types` (string array) and
     /// `tag` (string). The CLI's `--type` flag takes one value, so a
     /// multi-element `types` is passed as repeated flags and the CLI rejects
-    /// it; keep cross-driver fixtures to a single type.
+    /// it, and the REST driver reports it as `Unsupported`; keep cross-driver
+    /// fixtures to a single type. Result value is transport text, as for
+    /// `ListDoogats`.
     Search,
     /// Args: `sql` (required). Runs a SQL statement (e.g. `CREATE TABLE` to
-    /// register a typedef before typed creates). Result value is `Null`.
+    /// register a typedef before typed creates). Result value is `Null`,
+    /// except that GraphQL returns the rows of a SELECT as JSON text. REST has
+    /// no SQL route: its driver returns `Unsupported`.
     ExecuteSql,
     /// Args: `schema` (required, a desired-schema YAML doc string), optional
     /// `dry_run` and `allow_destructive` booleans (default `false`). Result
-    /// value is `Null` on success; a plan with ops but `applied: false`
-    /// (a no-op re-apply) is indistinguishable from one that actually applied
-    /// at this variant-level comparison -- fixtures assert via a follow-up
-    /// `ExecuteSql`/`ReadDoogat`-shaped probe, not this step's own value.
+    /// value on GraphQL and REST is an `Object` with `applied` (`Bool`) and
+    /// `ops` (`Array` of op kinds); on the CLI it is the printed plan text, so
+    /// the CLI value does not compare directly with the other two.
     SchemaApply,
 }
 

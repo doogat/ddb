@@ -2,8 +2,8 @@ use super::fixture::Step;
 use super::result::{ConformanceError, ConformanceResult, ConformanceValue, ConformanceWarning};
 
 /// Resolve a single step's args against the prior results and return a new
-/// `Step` with the same op and substituted args. Used identically by both
-/// drivers' `run_workflow` loops — kept here to avoid duplication.
+/// `Step` with the same op and substituted args. Used identically by every
+/// driver's `run_workflow` loop — kept here to avoid duplication.
 pub fn resolve_step(step: &Step, prior: &[ConformanceResult]) -> Step {
     Step {
         op: step.op,
@@ -11,20 +11,15 @@ pub fn resolve_step(step: &Step, prior: &[ConformanceResult]) -> Step {
     }
 }
 
+/// Two reference forms resolve: a string that is exactly `$N.id`, and the
+/// wikilink `[[$N.id]]` anywhere inside a longer string (a doogat body).
+/// Every other occurrence of `$N.id` inside a text stays literal.
 pub fn resolve_refs(args: &serde_json::Value, prior: &[ConformanceResult]) -> serde_json::Value {
     match args {
-        serde_json::Value::String(s) => {
-            if let Some(idx) = parse_ref(s) {
-                if let Some(ConformanceResult::Ok {
-                    value: ConformanceValue::String(id),
-                    ..
-                }) = prior.get(idx)
-                {
-                    return serde_json::Value::String(id.clone());
-                }
-            }
-            args.clone()
-        }
+        serde_json::Value::String(s) => match resolve_ref(s, prior) {
+            Some(id) => serde_json::Value::String(id.to_string()),
+            None => serde_json::Value::String(resolve_wikilink_refs(s, prior)),
+        },
         serde_json::Value::Array(items) => {
             serde_json::Value::Array(items.iter().map(|v| resolve_refs(v, prior)).collect())
         }
@@ -37,6 +32,36 @@ pub fn resolve_refs(args: &serde_json::Value, prior: &[ConformanceResult]) -> se
         }
         _ => args.clone(),
     }
+}
+
+/// The prior step's id if `s` is exactly `$N.id` and step N returned one.
+fn resolve_ref<'a>(s: &str, prior: &'a [ConformanceResult]) -> Option<&'a str> {
+    match prior.get(parse_ref(s)?)? {
+        ConformanceResult::Ok {
+            value: ConformanceValue::String(id),
+            ..
+        } => Some(id),
+        _ => None,
+    }
+}
+
+fn resolve_wikilink_refs(s: &str, prior: &[ConformanceResult]) -> String {
+    let mut resolved = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(start) = rest.find("[[") {
+        let (before, link) = rest.split_at(start + 2);
+        resolved.push_str(before);
+        rest = link;
+        let Some((target, _)) = link.split_once("]]") else {
+            break;
+        };
+        if let Some(id) = resolve_ref(target, prior) {
+            resolved.push_str(id);
+            rest = &link[target.len()..];
+        }
+    }
+    resolved.push_str(rest);
+    resolved
 }
 
 fn parse_ref(s: &str) -> Option<usize> {
@@ -269,6 +294,33 @@ mod tests {
         let prior = vec![ok_string("ID123")];
         let result = resolve_refs(&args, &prior);
         assert_eq!(result, Value::String("prefix$0.id".into()));
+    }
+
+    #[test]
+    fn wikilink_refs_resolve_inside_a_longer_text() {
+        let args = json!({"body": "See [[$0.id]] and [[$1.id]].\n\nEnd [[$0.id]]"});
+        let prior = vec![ok_string("A1"), ok_string("B2")];
+        let result = resolve_refs(&args, &prior);
+        assert_eq!(
+            result,
+            json!({"body": "See [[A1]] and [[B2]].\n\nEnd [[A1]]"})
+        );
+    }
+
+    #[test]
+    fn wikilinks_that_are_not_resolvable_refs_stay_literal() {
+        let prior = vec![ok_string("A1"), ok_null()];
+        for text in [
+            "[[$5.id]]",
+            "[[$1.id]]",
+            "[[20260101000000]]",
+            "[[$0.id|label]]",
+            "open [[$0.id",
+            "bare $0.id in text",
+        ] {
+            let args = Value::String(text.into());
+            assert_eq!(resolve_refs(&args, &prior), args);
+        }
     }
 
     #[test]

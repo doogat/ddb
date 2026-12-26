@@ -5,7 +5,8 @@ use super::driver_cli::*;
 use super::fixture::{
     AuthMode, ExpectedBehavior, InterfaceId, SetupExpectation, Step, StepOp, WorkflowFixture,
 };
-use super::result::{ConformanceError, ConformanceResult, ConformanceValue};
+use super::outcome::{delete_value, string_field};
+use super::result::{ConformanceError, ConformanceResult, ConformanceValue, ConformanceWarning};
 
 /// Build a minimal one-step fixture for driver tests.
 fn fx(step: Step, timeout_ms: u64) -> WorkflowFixture {
@@ -120,17 +121,81 @@ fn create_then_read_round_trips() {
     let read_results = driver.run_workflow(&read_fixture);
     assert_eq!(read_results.len(), 1);
     match &read_results[0] {
-        ConformanceResult::Ok {
-            value: ConformanceValue::String(text),
-            ..
-        } => {
-            assert!(
-                text.contains("RT"),
-                "expected read output to contain title 'RT', got: {text}"
-            );
+        ConformanceResult::Ok { value, warnings } => {
+            assert_eq!(string_field(value, "title"), Some("RT"), "got: {value:?}");
+            assert_eq!(warnings, &vec![], "a clean read has no warnings");
         }
-        other => panic!("expected Ok(String(text)) from read, got: {other:?}"),
+        other => panic!("expected Ok from read, got: {other:?}"),
     }
+}
+
+#[test]
+fn delete_returns_empty_broken_backlinks_when_nothing_links() {
+    let driver = CliDriver::new();
+    let fixture = fx_multi(
+        vec![
+            Step {
+                op: StepOp::CreateDoogat,
+                args: serde_json::json!({"title": "To delete"}),
+            },
+            Step {
+                op: StepOp::DeleteDoogat,
+                args: serde_json::json!({"id": "$0.id"}),
+            },
+        ],
+        30_000,
+    );
+    let results = driver.run_workflow(&fixture);
+    assert_eq!(
+        results[1],
+        ConformanceResult::Ok {
+            value: delete_value(vec![]),
+            warnings: vec![],
+        }
+    );
+}
+
+fn broken_backlink(message: &str) -> ConformanceWarning {
+    ConformanceWarning {
+        code: "BROKEN_BACKLINK".into(),
+        message: message.into(),
+        fields: serde_json::Map::new(),
+    }
+}
+
+#[test]
+fn parse_cli_warnings_keeps_coded_lines_and_skips_tracing() {
+    let stderr = "2026-01-01T00:00:00Z  WARN ddb_core: warning: noise\n\
+                  warning: BROKEN_BACKLINK: 1 (ddb/1.md) still references the deleted doogat\n";
+    assert_eq!(
+        parse_cli_warnings(stderr),
+        Ok(vec![broken_backlink(
+            "1 (ddb/1.md) still references the deleted doogat"
+        )])
+    );
+}
+
+#[test]
+fn parse_cli_warnings_rejects_a_warning_without_a_code() {
+    let result = parse_cli_warnings("warning: something odd: happened\n");
+    assert!(
+        matches!(&result, Err(ConformanceResult::Err(e)) if e.code == "CONTRACT_BREAK"),
+        "got: {result:?}"
+    );
+}
+
+#[test]
+fn broken_backlink_ids_come_from_the_message_source() {
+    let warnings = [broken_backlink(
+        "1 (ddb/1.md) still references the deleted doogat",
+    )];
+    assert_eq!(broken_backlink_ids(&warnings), Ok(vec!["1".to_string()]));
+
+    let result = broken_backlink_ids(&[broken_backlink("reworded")]);
+    assert!(
+        matches!(&result, Err(ConformanceResult::Err(e)) if e.code == "CONTRACT_BREAK"),
+        "got: {result:?}"
+    );
 }
 
 #[test]
@@ -222,24 +287,23 @@ fn resolves_dollar_zero_id_in_second_step_arg() {
         other => panic!("step 0: expected Ok(String(id)), got: {other:?}"),
     };
 
-    // step 1: read must succeed and its output must reference the created doogat
+    // step 1: read must succeed and return the created doogat
     match &results[1] {
-        ConformanceResult::Ok {
-            value: ConformanceValue::String(text),
-            ..
-        } => {
-            assert!(
-                text.contains("T8 test"),
-                "step 1: expected read output to contain title 'T8 test', got: {text}"
+        ConformanceResult::Ok { value, .. } => {
+            assert_eq!(
+                string_field(value, "title"),
+                Some("T8 test"),
+                "step 1: {value:?}"
             );
-            // Confirm the resolved id appears in the output, ruling out an
+            // Confirm the resolved id is the one read, ruling out an
             // implementation that passes a different id.
-            assert!(
-                text.contains(&created_id),
-                "step 1: expected output to reference created id {created_id}, got: {text}"
+            assert_eq!(
+                string_field(value, "id"),
+                Some(created_id.as_str()),
+                "step 1: {value:?}"
             );
         }
-        other => panic!("step 1: expected Ok(String(text)), got: {other:?}"),
+        other => panic!("step 1: expected Ok, got: {other:?}"),
     }
 }
 
@@ -351,16 +415,14 @@ fn three_step_workflow_resolves_step_zero_id_in_step_two() {
 
     // step 2: read via $0.id must succeed and contain the original title
     match &results[2] {
-        ConformanceResult::Ok {
-            value: ConformanceValue::String(text),
-            ..
-        } => {
-            assert!(
-                text.contains("T8 three step"),
-                "step 2: expected read output to contain 'T8 three step', got: {text}"
+        ConformanceResult::Ok { value, .. } => {
+            assert_eq!(
+                string_field(value, "title"),
+                Some("T8 three step"),
+                "step 2: {value:?}"
             );
         }
-        other => panic!("step 2: expected Ok(String(text)), got: {other:?}"),
+        other => panic!("step 2: expected Ok, got: {other:?}"),
     }
 }
 
