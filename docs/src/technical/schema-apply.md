@@ -148,8 +148,7 @@ structured `UNIQUE_VIOLATION`-class error (surfaced as `SCHEMA_APPLY_PARTIAL` at
 `apply_schema` boundary — see the error table below). Re-applying a converged
 `unique_together` doc is an idempotent no-op, same as every other op kind.
 
-The check has limits. It sees only indexed documents, and it runs outside the repo write
-lock. Two documents can still hold the same tuple when duplicates arrive by sync or by a
+The check sees only indexed documents, and it runs outside the repo write lock. Two documents can still hold the same tuple when duplicates arrive by sync or by a
 hand edit. An index rebuild then keeps one row in the typed table; both documents stay in
 git.
 
