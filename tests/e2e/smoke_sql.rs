@@ -66,6 +66,45 @@ fn smoke_11c_ghost_row_recovery() {
 }
 
 #[test]
+fn smoke_add_unique_rejects_duplicates() {
+    let repo = DdbTestRepo::init();
+    repo.ddb()
+        .args(["query", "CREATE TABLE smokeadduq (name TEXT)"])
+        .assert()
+        .success();
+    repo.ddb()
+        .args([
+            "query",
+            "INSERT INTO smokeadduq (title, name) VALUES ('first', 'uq_a')",
+        ])
+        .assert()
+        .success();
+    repo.ddb()
+        .args([
+            "query",
+            "INSERT INTO smokeadduq (title, name) VALUES ('second', 'uq_a')",
+        ])
+        .assert()
+        .success();
+
+    repo.ddb()
+        .args(["query", "ALTER TABLE smokeadduq ADD UNIQUE (name)"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("error:"))
+        .stderr(predicate::str::contains("duplicate group"));
+
+    // The failed add must not store the constraint.
+    repo.ddb()
+        .args([
+            "query",
+            "INSERT INTO smokeadduq (title, name) VALUES ('third', 'uq_a')",
+        ])
+        .assert()
+        .success();
+}
+
+#[test]
 fn smoke_11d_join_smoke_pin() {
     let repo = DdbTestRepo::init();
     repo.ddb()
