@@ -16,3 +16,12 @@
 - A failed add leaves the transaction open. Its other writes can still commit.
 - Reference columns are compared by plain id.
 - Benchmark (debug build, 1,000 documents): ADD UNIQUE with rebuild 1.45 s. After two chained renames in one transaction: add 52 ms, renames 1.22 s, commit 1.62 s, total 2.89 s.
+
+## 3: Keep added constraints safe inside transactions
+
+- An ADD UNIQUE that fails, or whose constraint already exists, does not arm the table guard.
+- A refused statement leaves the transaction open.
+- When two active added constraints hold a column, dropping one of them keeps the column guard.
+- A constraint that is added, dropped and added again in one transaction is checked twice at COMMIT. The result is the same.
+- The test for a committed constraint that is dropped and added again depends on an existing defect: an UPDATE that the live index refuses leaves its write in the buffer. The defect is in the batch deferred file. A fix of it must revise `committed_constraint_that_is_dropped_and_added_again_is_guarded_and_checked`.
+- No test covers the order change in `update_typedef` (index before buffer): no public SQL statement was found that makes the index step fail.

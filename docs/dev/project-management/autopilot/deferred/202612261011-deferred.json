@@ -33,6 +33,15 @@
       "severity": "low",
       "reason": "Index naming existed before PRD 00252; outside its scope",
       "prd": "00252-harden-unique-together-evolution-v1.md"
+    },
+    {
+      "type": "deferred_decision",
+      "cycle": 1,
+      "severity": "high",
+      "issue": "A typed SQL UPDATE writes its document before the unique index accepts it, so a rejected duplicate stays in the transaction buffer (or in git) and the next rebuild drops a row",
+      "file": "ddb-core/src/sql_engine/dml/update.rs:161",
+      "reason": "Existed before PRD 00252 and outside its scope. Measured inside a transaction: the UPDATE returns UNIQUE constraint failed, COMMIT then succeeds and git holds both duplicates. For autocommit this is from code reading only: commit_file runs before update_indexes_atomically and no uniqueness check runs before it. INSERT was measured clean.",
+      "prd": "00252-harden-unique-together-evolution-v1.md"
     }
   ]
 }
