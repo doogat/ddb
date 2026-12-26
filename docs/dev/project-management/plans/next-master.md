@@ -1,5 +1,7 @@
 # Plan for master
 
+Scope: the whole repository
+
 Follow-up items of two reports, processed with the follow-up skill since 2026-12-13.
 Sources: `docs/dev/project-management/audit-results/backlog-review-2026-12-10.md` ("Follow-up pass 3") and `docs/dev/project-management/audit-results/backlog-review-2026-12-12.md`.
 
@@ -69,7 +71,7 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   `autoclaude` in the ddb checkout is the unattended form of this step. State checked 2026-12-25: phase `build`, next phase `build`, 5 of 5 tasks done, no pause or park marker, no loop process.
   Run order since 2026-12-24 (maintainer decision, step "Decide: when to cut the release v0.2.8"): 00186, 00175, 00250, 00251, 00252, then the loop reports the backlog as drained.
   Each other backlog PRD has the line `eligibility: git rev-parse -q --verify refs/tags/v0.2.8` (0e39203), so the loop skips it until the tag v0.2.8 exists. After the release, start the loop again for the rest.
-13b. [x] Resume hold PRDs 00175 and 00252: fix each PRD tree, move to backlog (waiting for the user)
+- [x] Resume hold PRDs 00175 and 00252: fix each PRD tree, move to backlog (waiting for the user)
   Both stalled 2026-12-25 at the plan gate (`module_drift`): the PRD tree omits files that the work must change.
   Files and resume steps: `autopilot/split-notes/`, one note for each PRD. Then start `autoclaude`.
   Done 2026-12-25: each PRD tree lists the omitted files, and each PRD and design corrects the design errors that the planner found (text in 367cf6a, move to backlog in 0a6b6c9).
@@ -77,7 +79,7 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   00252: the rebuild does not fail on a duplicate, it drops a row (`INSERT OR REPLACE`); the design now plans the REST leg when `driver_rest.rs` exists (00175 builds it).
   Check: the gate code (`plan_expansion` in the plugin's `cli/policy.py`) with the task lists of both split notes gives 5 and 4 drift modules for the old PRD text and none for the new text.
   The three design fixes of 00252 that no reviewer had re-checked were read against the code; no new blocker (note in the design review log). No codex re-check ran.
->>> 13c. [ ] Start autoclaude for PRDs 00175 and 00252 (waiting for the user)
+- [x] Start autoclaude for PRDs 00175 and 00252 (waiting for the user)
   Run `autoclaude` in a terminal in the ddb checkout. An agent session cannot start it: the loop needs the setup token and its own sandbox.
   The loop takes 00175, then 00252. Each other backlog PRD waits for the tag v0.2.8 (eligibility gate).
   Start condition: `git status --short docs/dev/project-management/prds/backlog` prints nothing, and no ddb entry is in `~/.claude/autopilot-loops/`.
@@ -88,17 +90,43 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Citation check (`ground_prd.py` of the create-prd skill) on both PRDs: 247 rows, 0 failed. The resume edits had added 7 failed rows; fc8482b repairs them. Both PRDs name the known flaky e2e test under Risks (75c02cf).
   No `state.json` exists (the batch drained), so the loop starts a new batch. Phase 0 deletes the old `contract-card.md` ("never un-park 00175") at that start.
   Optional before the start: `kill 88611 91547`. Two `ddb serve` processes of the agoge run of 2026-12-25 still hold ports 38920 and 38930 (measured 13:00 CET).
-13a. [ ] Cut v0.2.8 with dev/bin/release (waiting for 00186, 00175, 00250-00252 and a green nightly)
+  Done 2026-12-26: the user started the loop at 10:11 CET. Batch 202612261011 builds PRD 00175 (first commit 74845b1). The two `ddb serve` processes are gone.
+- [ ] Save the seven PRD drafts of the agoge report (waiting for the ddb loop to end)
+  Wait check: `! rg -q doogat/ddb ~/.claude/autopilot-loops && test ! -e docs/dev/project-management/autopilot/state.json`
+  Why: the agoge report of 2026-12-25 (`audit-results/agoge-2026-12-25.md`) has 3 critical and 10 high findings that no PRD covers. `create-prd` refuses a save while the loop runs.
+  Do: check each draft again with `ground_prd.py`, then save it with `/create-prd` to `prds/backlog/` under the next free number (00258 on 2026-12-26). Keep the `eligibility:` line. The drafts are in `docs/dev/tmp/follow-up/`, in this run order:
+  `commit-new-documents-only-under-free-ids.md` (finding 1), `merge-typedefs-by-column.md` (2, 12), `bound-sync-and-reindex-cost.md` (3, 16), `keep-or-reject-each-written-field.md` (6, 7, 9, 15),
+  `round-trip-body-column-values.md` (11, hold stub 00257), `finish-column-drop-and-rename.md` (13, 21, 22), `stop-unrequested-writes.md` (10, hold stub 00256).
+  Check: seven new files in `prds/backlog/`, each with `ground_prd.py` exit 0.
+  Order: the drafts are in a gitignored folder of this computer only, so save them before the release work.
+- [ ] Check that the nightly is green on master (waiting for a green nightly on the newest master commit)
+  Wait check: `gh api repos/doogat/ddb/commits/master/status --jq ".statuses[] | select(.state == \"success\") | .context" | rg -q full-validation/passed`
+  Nightly 51306610353 (2026-12-23) and 51565850129 (2026-12-24), both on 5b83de5: `macos-full` was cancelled after 15 minutes with no step.
+  Annotation: "The job was not acquired by Runner of type hosted even after multiple attempts" and a GitHub notice on macOS arm64 capacity. It is not a ddb defect. On 2026-12-22 the same job waited 10 minutes and then ran.
+  Effect: `mark-validated` is skipped, so the nightly stays red and runs again each night.
+  Measured 2026-12-25 13:08 CET: nightly 51772077281 (9956580) is red for the same cause. The four other jobs passed (linux-clippy, linux-core, linux-e2e, windows-full). It is run 1 of the "three more runs" below.
+  Measured 2026-12-26: 51772077281 is still the newest run.
+  If the job gets no runner in three more runs, decide on another runner label for `macos-full` in `.github/workflows/full-validation.yml`. Optional, by the user: `gh run rerun <run id> --repo doogat/ddb --failed` (the agent token cannot start runs).
+  Order: the release needs a validated commit.
+>>> - [ ] Cut v0.2.8 with dev/bin/release (waiting for PRD 00252)
+  Wait check: `ls docs/dev/project-management/prds/done/00175-* docs/dev/project-management/prds/done/00252-*`
   Decided by the maintainer on 2026-12-24. Conditions: PRD 00186 is reviewed and done; PRDs 00175, 00250, 00251 and 00252 are done; one nightly is green on the commit to release.
   The release workflow runs the full validation when the commit has no `full-validation/passed` status, so `macos-full` must get a runner (see the step "Check that the nightly is green").
   `dev/bin/release` is the only release path. jink PRD 00033 waits for 00250, 00251 and 00252, so this release unblocks it.
   Known flaky test until PRD 00248 ships: `concurrent_cold_start_creates_bootstrap_the_index_and_lose_no_commit` (Test run 51592298272 on 9b34b3a, 2026-12-24). It can make one validation run red; the next run decides. To run PRD 00248 before the release, delete its `eligibility:` line.
   Measured 2026-12-25 10:25: the same test failed two more Test runs (51755776748 on abc898d, 51757531794 on 81fa0a6; 642 passed, 1 failed). That is 3 of the 9 Test runs since 2026-12-24.
   Measured 2026-12-25 13:08 CET: the Test run on 9956580 passed, so 3 of the 10 completed Test runs since 2026-12-24 failed on this test.
-  State 2026-12-25: 00186, 00250 and 00251 are done. 00175 and 00252 are in backlog.
-- [ ] Split PRD 00206 (waiting for PRD 00180 to ship)
-- [ ] Write the jink SET ZONE note (waiting for PRD 00198 to ship)
-- [ ] Write PRD 00249 again with /create-prd; it removes the six Windows ignore marks (waiting for PRD 00191 to land)
+  Measured 2026-12-26: 4 of the 12 completed Test runs since 2026-12-24 failed on this test. The newest is run 51782356592 on fc8482b.
+  State 2026-12-26: 00186, 00250 and 00251 are done. The loop builds 00175; 00252 is in backlog.
+  The release includes 428b6da: the macOS files link OpenSSL statically. Before it, the macOS download started only on a host with Homebrew `openssl@3`. The release job checks the links with `otool -L`.
+  After the release: start the loop again (`autoclaude`, by the user). The tag opens the gate of the other backlog PRDs.
+- [ ] Split PRD 00206 (waiting for PRD 00180)
+  Wait check: `ls docs/dev/project-management/prds/done/00180-*`
+- [ ] Write the jink SET ZONE note (waiting for PRD 00198)
+  Wait check: `ls docs/dev/project-management/prds/done/00198-*`
+- [ ] Write PRD 00249 again with /create-prd (waiting for PRD 00191)
+  Wait check: `ls docs/dev/project-management/prds/done/00191-*`
+  Do: the new PRD also removes the six Windows ignore marks with the reason "PRD 00249".
 - [ ] Run PRD 00253 ffi-field-value-json-form
   Hold stub 00235. Saved 2026-12-23 (ca935f8), scope: repo. The discovery review step was skipped on purpose.
   Since 2026-12-24 the loop skips this PRD until the tag v0.2.8 exists (eligibility gate, 0e39203).
@@ -122,7 +150,7 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Hold stub 00207, the horizontal-rule case only. Saved 2026-12-23 (5ead45e), scope: repo. The discovery review step was skipped on purpose.
   A trial run with the new rule showed that one test changes, the pinned one. The trial change is not in the tree.
   Since 2026-12-24 the loop skips this PRD until the tag v0.2.8 exists (eligibility gate, 0e39203).
-- [ ] Upgrade git2 to 0.22 and delete the RUSTSEC-2026-0706 entry of deny.toml (waiting for the git2 0.22.0 release)
+- [ ] Upgrade git2 to 0.22 and delete the RUSTSEC-2026-0706 entry of deny.toml
   Found 2026-12-23: the advisory (issued 2026-12-22, unsound, `DiffBinaryFile::data()`) stopped the "Dependency policy" step of the Test workflow, so clippy and the tests did not run in CI for 00b108d.
   Agent decision 2026-12-23, reversible (e1cb3aa): one ignore entry in `deny.toml`. ddb does not call the function (`diff_paths` in `ddb-core/src/git_ops/read.rs` passes no binary callback), and no stable fixed release exists (0.21.0 is the newest; 0.22.0-rc.1 is a release candidate).
   Check for the release: `cargo info git2`. The maintainer can change this decision: delete the entry to make the step red again.
@@ -132,14 +160,6 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   No nightly is green on 5b83de5 (see the step "Check that the nightly is green"), so the commit has no `full-validation/passed` status. `dev/bin/release` is the only release path.
   Answer 2026-12-24: the loop reviews 00186, then runs 00250, 00251 and 00252 before the other backlog PRDs; v0.2.8 is cut when a nightly is green.
   Done 2026-12-24: the run order is set with an eligibility gate on 19 backlog PRDs (0e39203). 00175 runs before 00250: the REST conformance leg of 00252 needs its driver. The release is the step "Cut v0.2.8".
-- [ ] Check that the nightly is green on master: macos-full must get a runner (waiting for the scheduled nightly)
-  Nightly 51306610353 (2026-12-23) and 51565850129 (2026-12-24), both on 5b83de5: `macos-full` was cancelled after 15 minutes with no step.
-  Annotation: "The job was not acquired by Runner of type hosted even after multiple attempts" and a GitHub notice on macOS arm64 capacity. It is not a ddb defect. On 2026-12-22 the same job waited 10 minutes and then ran.
-  Effect: `mark-validated` is skipped, so the nightly stays red and runs again each night. Check: `gh run list --repo doogat/ddb --workflow Nightly --limit 3`, then the jobs of the newest run.
-  Measured 2026-12-25 10:22 CET: the newest Nightly is still 51565850129 (2026-12-24, 5b83de5, failure). The run of 2026-12-25 has not started (earlier runs started between 11:13 and 11:43 CET).
-  Measured 2026-12-25 13:08 CET: nightly 51772077281 (9956580) is red for the same cause. `macos-full` got no runner for 15 minutes (same annotation, no step). The four other jobs passed (linux-clippy, linux-core, linux-e2e, windows-full).
-  That is three nights in a row with no macOS runner, and run 1 of the "three more runs" below.
-  If the job gets no runner in three more runs, decide on another runner label for `macos-full` in `.github/workflows/full-validation.yml`. Optional, by the user: `gh run rerun <run id> --repo doogat/ddb --failed` (the agent token cannot start runs).
 - [ ] Run PRD 00255 stop-git-auto-maintenance-in-bundle-import
   Saved 2026-12-24 (ba8ed04), scope: repo. The discovery review step was skipped on purpose. The test repair (clone with `--no-local` in the e2e helper and its FFI twin) is 5b142c7.
   Since 2026-12-24 the loop skips this PRD until the tag v0.2.8 exists (eligibility gate, 0e39203).
