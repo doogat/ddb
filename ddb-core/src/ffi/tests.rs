@@ -9,6 +9,7 @@ use crate::service::DoogatService;
 use tempfile::TempDir;
 
 mod error_parity_tests;
+mod read_delete_tests;
 mod records_tests;
 mod structured_crud_tests;
 
@@ -1591,6 +1592,7 @@ fn independent_c_succeeds(f: &NsFixture, prune: bool) {
         open_driver(&f.node2)
             .read_doogat(C_ID.into())
             .unwrap()
+            .content
             .contains("title: Imported C"),
         "prune={prune}: C's doogat must be readable"
     );
@@ -1637,6 +1639,7 @@ fn assert_retry_merges_only_a(f: &NsFixture, prune: bool) {
         driver
             .read_doogat(A_EXTRA_ID.into())
             .unwrap()
+            .content
             .contains("title: Imported A"),
         "prune={prune}: A's imported doogat must be readable"
     );
@@ -1644,6 +1647,7 @@ fn assert_retry_merges_only_a(f: &NsFixture, prune: bool) {
         driver
             .read_doogat(C_ID.into())
             .unwrap()
+            .content
             .contains("title: Imported C"),
         "prune={prune}: C's doogat must survive A's retry"
     );

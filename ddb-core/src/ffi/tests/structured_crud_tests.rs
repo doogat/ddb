@@ -60,7 +60,8 @@ fn sql_rows(driver: &DoogatDriver, sql: &str) -> Vec<Vec<String>> {
 fn stored_doogat(driver: &DoogatDriver, id: &str, path: &str) -> ParsedDoogat {
     let raw = driver
         .read_doogat(id.to_string())
-        .unwrap_or_else(|e| panic!("the stored doogat {id} must be readable, got {e:?}"));
+        .unwrap_or_else(|e| panic!("the stored doogat {id} must be readable, got {e:?}"))
+        .content;
     crate::parser::parse(&raw, path)
         .unwrap_or_else(|e| panic!("the stored file must still parse, got {e:?} for:\n{raw}"))
 }
