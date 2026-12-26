@@ -91,15 +91,15 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   No `state.json` exists (the batch drained), so the loop starts a new batch. Phase 0 deletes the old `contract-card.md` ("never un-park 00175") at that start.
   Optional before the start: `kill 88611 91547`. Two `ddb serve` processes of the agoge run of 2026-12-25 still hold ports 38920 and 38930 (measured 13:00 CET).
   Done 2026-12-26: the user started the loop at 10:11 CET. Batch 202612261011 builds PRD 00175 (first commit 74845b1). The two `ddb serve` processes are gone.
-- [ ] Save the seven PRD drafts of the agoge report (waiting for the ddb loop to end)
+>>> - [ ] Save the seven PRD drafts of the agoge report (waiting for the ddb loop to end)
   Wait check: `! rg -q doogat/ddb ~/.claude/autopilot-loops && test ! -e docs/dev/project-management/autopilot/state.json`
-  Why: the agoge report of 2026-12-25 (`audit-results/agoge-2026-12-25.md`) has 3 critical and 10 high findings that no PRD covers. `create-prd` refuses a save while the loop runs.
+  Why: the agoge report of 2026-12-25 (`audit-results/agoge-2026-12-25.md`) has 3 critical and 9 high findings that no PRD covers. `create-prd` refuses a save while the loop runs.
   Do: check each draft again with `ground_prd.py`, then save it with `/create-prd` to `prds/backlog/` under the next free number (00258 on 2026-12-26). Keep the `eligibility:` line. The drafts are in `docs/dev/tmp/follow-up/`, in this run order:
   `commit-new-documents-only-under-free-ids.md` (finding 1), `merge-typedefs-by-column.md` (2, 12), `bound-sync-and-reindex-cost.md` (3, 16), `keep-or-reject-each-written-field.md` (6, 7, 9, 15),
   `round-trip-body-column-values.md` (11, hold stub 00257), `finish-column-drop-and-rename.md` (13, 21, 22), `stop-unrequested-writes.md` (10, hold stub 00256).
   Check: seven new files in `prds/backlog/`, each with `ground_prd.py` exit 0.
   Order: the drafts are in a gitignored folder of this computer only, so save them before the release work.
-- [ ] Check that the nightly is green on master (waiting for a green nightly on the newest master commit)
+- [ ] Check that the nightly is green on master (waiting for the scheduled nightly)
   Wait check: `gh api repos/doogat/ddb/commits/master/status --jq ".statuses[] | select(.state == \"success\") | .context" | rg -q full-validation/passed`
   Nightly 51306610353 (2026-12-23) and 51565850129 (2026-12-24), both on 5b83de5: `macos-full` was cancelled after 15 minutes with no step.
   Annotation: "The job was not acquired by Runner of type hosted even after multiple attempts" and a GitHub notice on macOS arm64 capacity. It is not a ddb defect. On 2026-12-22 the same job waited 10 minutes and then ran.
@@ -108,7 +108,7 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Measured 2026-12-26: 51772077281 is still the newest run.
   If the job gets no runner in three more runs, decide on another runner label for `macos-full` in `.github/workflows/full-validation.yml`. Optional, by the user: `gh run rerun <run id> --repo doogat/ddb --failed` (the agent token cannot start runs).
   Order: the release needs a validated commit.
->>> - [ ] Cut v0.2.8 with dev/bin/release (waiting for PRD 00252)
+- [ ] Cut v0.2.8 with dev/bin/release (waiting for PRD 00252)
   Wait check: `ls docs/dev/project-management/prds/done/00175-* docs/dev/project-management/prds/done/00252-*`
   Decided by the maintainer on 2026-12-24. Conditions: PRD 00186 is reviewed and done; PRDs 00175, 00250, 00251 and 00252 are done; one nightly is green on the commit to release.
   The release workflow runs the full validation when the commit has no `full-validation/passed` status, so `macos-full` must get a runner (see the step "Check that the nightly is green").
@@ -119,7 +119,14 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Measured 2026-12-26: 4 of the 12 completed Test runs since 2026-12-24 failed on this test. The newest is run 51782356592 on fc8482b.
   State 2026-12-26: 00186, 00250 and 00251 are done. The loop builds 00175; 00252 is in backlog.
   The release includes 428b6da: the macOS files link OpenSSL statically. Before it, the macOS download started only on a host with Homebrew `openssl@3`. The release job checks the links with `otool -L`.
-  After the release: start the loop again (`autoclaude`, by the user). The tag opens the gate of the other backlog PRDs.
+  After the release and the step "Land the git2 0.22 upgrade": start the loop again (`autoclaude`, by the user). The tag opens the gate of the other backlog PRDs.
+- [ ] Land the git2 0.22 upgrade on master (waiting for the release v0.2.8)
+  Wait check: `git rev-parse -q --verify refs/tags/v0.2.8`
+  Why: git2 0.22.0 is released and fixes RUSTSEC-2026-0706. Found 2026-12-23: the advisory (issued 2026-12-22, unsound, `DiffBinaryFile::data()`) stopped the "Dependency policy" step of the Test workflow, so clippy and the tests did not run in CI for 00b108d. Since e1cb3aa one ignore entry in `deny.toml` covers it.
+  Prepared 2026-12-26: branch `feature/upgrade-git2-0-22`, commit 1ce84f0 (pushed). It also deletes the ignore entry. Passed on macOS: clippy 1.89.0 for the workspace, 129 `git_ops` unit tests, 6 tests of `sync_test`. Not run: the full `cargo test-ci`, the e2e tests, `cargo deny` (its database is read-only in the agent sandbox).
+  Do: cherry-pick 1ce84f0 to master in a worktree, run `cargo test-ci` and `cargo test -p ddb-e2e`, push master, then delete the branch.
+  Check: the Test workflow is green on that commit, with the "Dependency policy" step.
+  Order: after v0.2.8, because it moves libgit2 from 1.9.4 to 2.0.0 and ddb does not call the function of the advisory (`diff_paths` in `ddb-core/src/git_ops/read.rs` passes no binary callback). Before the next start of the loop, so that the loop does not build on a moving dependency.
 - [ ] Split PRD 00206 (waiting for PRD 00180)
   Wait check: `ls docs/dev/project-management/prds/done/00180-*`
 - [ ] Write the jink SET ZONE note (waiting for PRD 00198)
@@ -150,10 +157,6 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Hold stub 00207, the horizontal-rule case only. Saved 2026-12-23 (5ead45e), scope: repo. The discovery review step was skipped on purpose.
   A trial run with the new rule showed that one test changes, the pinned one. The trial change is not in the tree.
   Since 2026-12-24 the loop skips this PRD until the tag v0.2.8 exists (eligibility gate, 0e39203).
-- [ ] Upgrade git2 to 0.22 and delete the RUSTSEC-2026-0706 entry of deny.toml
-  Found 2026-12-23: the advisory (issued 2026-12-22, unsound, `DiffBinaryFile::data()`) stopped the "Dependency policy" step of the Test workflow, so clippy and the tests did not run in CI for 00b108d.
-  Agent decision 2026-12-23, reversible (e1cb3aa): one ignore entry in `deny.toml`. ddb does not call the function (`diff_paths` in `ddb-core/src/git_ops/read.rs` passes no binary callback), and no stable fixed release exists (0.21.0 is the newest; 0.22.0-rc.1 is a release candidate).
-  Check for the release: `cargo info git2`. The maintainer can change this decision: delete the entry to make the step red again.
 - [x] Decide: when to cut the release v0.2.8
   The last release is v0.2.7 (2026-07-17). The standing policy is one release for each phase; jink takes ddb from releases only.
   Facts 2026-12-24: master holds the code of wip PRD 00186 (build complete, review not run). PRD 00252 says: ship it before v0.2.8, or keep the CHANGELOG entry of PRD 00184 out of that release.
