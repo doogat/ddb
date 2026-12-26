@@ -1,0 +1,146 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Docs say a failed check at COMMIT \"leaves the transaction open\". That holds only for `execute_sql(\"COMMIT\")` / `execute_batch`. `commit_transaction` (service, FFI, schema apply) drops the buffer and rolls back (ddb-core/src/service/sql.rs:113-121), so an FFI caller cannot fix the data and retry. State both behaviours",
+    "file": "docs/src/technical/sql-engine.md:80",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The freshness contract is stale after this diff. It still says a caller of `begin_transaction` must refresh first (\"owns the freshness contract\"), but `begin_transaction` now calls `ensure_fresh` itself (ddb-core/src/service/sql.rs:97). Say that, and keep \"no refresh inside an open transaction\"",
+    "file": "docs/src/technical/sql-engine.md:388",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`probe_column_type` hardcodes its own core-column list beside `is_core_column`, which the same function already calls. Replace lines 16-21 with `if col != \"type\" && is_core_column(col)`. Columns arrive lowercased from `parse_quoted_column_list`, so behaviour is the same",
+    "file": "ddb-core/src/sql_engine/ddl/unique_ops.rs:16",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The PRD success metric says a rejected add carries `UNIQUE_VIOLATION` inside `SCHEMA_APPLY_PARTIAL` on the apply path, but the inner code is dropped. The wrapper formats only the inner Display, which for `Structured` is the message alone, and the context holds only `applied_ops` and `failed_op`, so no caller can branch on it. GraphQL redacts the whole error to `internal error`, so the duplicate message is lost there too. The apply-path test asserts only the message text. The PRD test strategy and the design ask only for the duplicate message, so the two parts of the spec pull apart here.",
+    "file": "ddb-core/src/service/schema_apply.rs:117",
+    "reason": "single-voice; the binding design asks for the duplicate message inside SCHEMA_APPLY_PARTIAL, not for a second code"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "🟡",
+    "issue": "A transaction can still publish a violated constraint through a reused column name when the constraint predates the transaction. With a committed `UNIQUE (a)`, run `BEGIN; RENAME COLUMN a TO z; RENAME COLUMN b TO a; COMMIT`. The column guard and the commit check look only at `unique_adds`, and the rename does not rewrite `unique_together`, so the rebuild indexes the old `b` data and `INSERT OR REPLACE` silently drops rows with duplicate values from the index. Found by reading the code, not run. The design calls the missing rewrite pre-existing and out of scope, but it is not among the three deferred records that the PRD exit criteria list.",
+    "file": "ddb-core/src/sql_engine/ddl/rename.rs:250",
+    "reason": "existed before PRD 00252 and out of its scope per the design; recorded as deferred because the index silently loses rows"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "F2 The apply rejection test checks only the message. Returning a bare `UNIQUE_VIOLATION` instead of `SCHEMA_APPLY_PARTIAL` would pass.",
+    "file": "ddb-core/src/service/unique_evolution_tests.rs:175",
+    "reason": "single-voice; the wrapping code is already asserted in service/schema_apply.rs tests (lines 1235, 1423 and 1508)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "F3 The reversed NULL tuple test exercises an existing constraint's no-op path. It never checks NULL in the first position.",
+    "file": "ddb-core/src/service/unique_evolution_tests.rs:358",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "F4 The dropped-and-readded constraint test discards the UPDATE result, accepting unrelated statement errors without checking their cause.",
+    "file": "ddb-core/src/service/unique_evolution_tests/transaction.rs:393",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "F5 The changelog promises `UNIQUE_VIOLATION` for schema apply callers, which receive `SCHEMA_APPLY_PARTIAL` instead.",
+    "file": "CHANGELOG.md:70",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "F6 `fresh_service` duplicates the existing `service/tests.rs` setup helper exactly.",
+    "file": "ddb-core/src/service/unique_evolution_tests.rs:40",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "F7 Separate assertions repeatedly execute the same three-driver workflows, creating redundant repositories and server runs.",
+    "file": "tests/e2e/conformance/cross_driver_schema_apply.rs:54",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "F8 The document scan enumerates indexed paths only. A buffered INSERT whose indexing fails could escape the commit check if its pending write survives.",
+    "file": "ddb-core/src/sql_engine/ddl/unique_ops.rs:98",
+    "reason": "single-voice; the build session measured a constraint-rejected INSERT and found no surviving pending write (batch deferred record on typed UPDATE)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "F9 The supplied completion evidence omits the required timings for ordinary and chained-rename checks over 1,000 documents.",
+    "file": "N/A",
+    "reason": "single-voice; refuted: both timings are at docs/dev/project-management/meta/assumptions.md:18"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The documented apply-path case (a plan that adds a constraint and drops one of its columns fails at the drop, as `SCHEMA_APPLY_PARTIAL`) has no test. The guard is tested only through raw SQL",
+    "file": "docs/src/technical/schema-apply.md:156",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Test comments still describe the removed live-table check (a \"duplicate-check SELECT\" that must see, or is skipped for, a column the live table lacks), also at lines 1215-1217 and 1255-1257",
+    "file": "ddb-core/src/service/schema_apply.rs:1080",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Raw `ADD UNIQUE` and `DROP UNIQUE` work only as a lone statement. In a multi-statement batch the custom-DDL regex does not match, sqlparser parses the statement as `AddConstraint`, and `handle_alter_table` returns `unsupported ALTER TABLE operation`. CLI `ddb query` and the shared server can open a transaction only inside one batch, so the new \"Inside a transaction\" rules cannot be reached there, and the docs do not say so. Found by reading the code, not run.",
+    "file": "docs/src/technical/sql-engine.md:78",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Check-then-act: the duplicate check and the git commit are not under one repo write lock, and no refresh runs inside a transaction. A second process that commits a duplicate in that window leaves git violating the constraint, and the rebuild drops a row. The design accepts this as pre-existing, and the docs say the check runs outside the lock but name only sync and hand edits as sources of duplicates.",
+    "file": "ddb-core/src/sql_engine/ddl/unique_ops.rs:161",
+    "reason": "single-voice; the design accepts it as pre-existing and the docs state that the check runs outside the write lock"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "F10 The REST workflow comment gives `/schema/apply`, while the PRD identifies the public endpoint as `/rest/schema/apply`.",
+    "file": "tests/e2e/conformance/workflows.rs:367",
+    "reason": "single-voice"
+  }
+]
