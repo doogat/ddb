@@ -354,9 +354,8 @@ pub fn warnings_shape_contract() -> WorkflowFixture {
     }
 }
 
-/// PRD 00184: index-evolution apply workflow (CLI and GraphQL only: the REST
-/// driver of PRD 00175 supports `SchemaApply`, but no REST leg is wired here
-/// yet; FFI is pinned separately by the `ddb-core` unit test from task 4).
+/// PRD 00184: index-evolution apply workflow on CLI, GraphQL and REST (FFI is
+/// pinned separately by the `ddb-core` unit test from task 4).
 ///
 /// CREATE a type with no `unique_together`, apply a desired schema adding
 /// one (the migration must be reported, not a `SCHEMA_UNSUPPORTED_CHANGE`),
@@ -364,11 +363,12 @@ pub fn warnings_shape_contract() -> WorkflowFixture {
 /// then DROP the constraint (destructive re-apply of the original
 /// no-constraint doc) -- the drop leg BLAKE's task-7 finding named as never
 /// exercised. Every step runs through the shared CRUD driver surface (CLI's
-/// `schema apply` / GraphQL's `applySchema` mutation) via
-/// `StepOp::SchemaApply`, exercised on both drivers by the same fixture per
-/// the repo's one-fixture-many-drivers pattern. `cross_driver_schema_apply.rs`
-/// asserts `applied`/op-kind value parity per step (not just variant-level
-/// Ok/Err) and probes duplicate enforcement before and after the drop.
+/// `schema apply` / GraphQL's `applySchema` mutation / REST's
+/// `POST /schema/apply`) via `StepOp::SchemaApply`, exercised on the three
+/// drivers by the same fixture per the repo's one-fixture-many-drivers
+/// pattern. `cross_driver_schema_apply.rs` asserts `applied`/op-kind value
+/// parity per step (not just variant-level Ok/Err) and probes duplicate
+/// enforcement before and after the drop.
 pub fn index_evolution_migration() -> WorkflowFixture {
     const NO_CONSTRAINT: &str = "\
 types:
@@ -420,7 +420,7 @@ types:
             warnings: vec![],
             error: None,
         },
-        interfaces: vec![InterfaceId::Cli, InterfaceId::Graphql],
+        interfaces: vec![InterfaceId::Cli, InterfaceId::Graphql, InterfaceId::Rest],
     }
 }
 
@@ -431,7 +431,8 @@ types:
 /// succeed, not merely report `drop_unique_constraint` in the plan). Kept
 /// separate from `index_evolution_migration` because its middle step is
 /// expected to fail, which would break that fixture's own all-succeed
-/// invariant.
+/// invariant. The rows are written with `StepOp::CreateDoogat`, not SQL,
+/// because REST has no route that executes SQL.
 pub fn index_evolution_duplicate_enforcement_and_drop() -> WorkflowFixture {
     const NO_CONSTRAINT: &str = "\
 types:
@@ -468,9 +469,10 @@ types:
             },
             // 1: seed one row.
             Step {
-                op: StepOp::ExecuteSql,
+                op: StepOp::CreateDoogat,
                 args: serde_json::json!({
-                    "sql": "INSERT INTO ie_widget (ie_label) VALUES ('dup-probe')"
+                    "title": "Dup probe", "type": "ie_widget",
+                    "fields": {"ie_label": "dup-probe"},
                 }),
             },
             // 2: migrate -- add unique_together over ie_label.
@@ -478,11 +480,12 @@ types:
                 op: StepOp::SchemaApply,
                 args: serde_json::json!({"schema": WITH_CONSTRAINT}),
             },
-            // 3: a duplicate insert must now be REJECTED on both drivers.
+            // 3: a duplicate create must now be REJECTED on every driver.
             Step {
-                op: StepOp::ExecuteSql,
+                op: StepOp::CreateDoogat,
                 args: serde_json::json!({
-                    "sql": "INSERT INTO ie_widget (ie_label) VALUES ('dup-probe')"
+                    "title": "Dup probe", "type": "ie_widget",
+                    "fields": {"ie_label": "dup-probe"},
                 }),
             },
             // 4: drop the constraint (destructive).
@@ -490,12 +493,13 @@ types:
                 op: StepOp::SchemaApply,
                 args: serde_json::json!({"schema": NO_CONSTRAINT, "allow_destructive": true}),
             },
-            // 5: the same duplicate insert must now SUCCEED -- the drop
+            // 5: the same duplicate create must now SUCCEED -- the drop
             // actually lifted enforcement, not just the typedef record.
             Step {
-                op: StepOp::ExecuteSql,
+                op: StepOp::CreateDoogat,
                 args: serde_json::json!({
-                    "sql": "INSERT INTO ie_widget (ie_label) VALUES ('dup-probe')"
+                    "title": "Dup probe", "type": "ie_widget",
+                    "fields": {"ie_label": "dup-probe"},
                 }),
             },
         ],
@@ -504,7 +508,7 @@ types:
             warnings: vec![],
             error: None,
         },
-        interfaces: vec![InterfaceId::Cli, InterfaceId::Graphql],
+        interfaces: vec![InterfaceId::Cli, InterfaceId::Graphql, InterfaceId::Rest],
     }
 }
 
