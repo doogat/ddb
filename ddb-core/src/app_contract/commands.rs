@@ -67,10 +67,12 @@ pub struct UpdateCommand {
 
 /// Command to delete a doogat by its 14-digit ID. The service returns a
 /// result that includes any broken backlinks created by the deletion, which
-/// transports should surface rather than discard.
+/// transports should surface rather than discard. `message` is the commit
+/// message; `None` means "delete doogat" followed by the ID.
 #[derive(Debug, Clone)]
 pub struct DeleteCommand {
     pub id: String,
+    pub message: Option<String>,
 }
 
 /// Command to apply a declarative desired-schema document. `schema_doc` is the

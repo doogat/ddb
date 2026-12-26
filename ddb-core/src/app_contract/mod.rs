@@ -35,5 +35,5 @@ pub use fields_normalize::{normalize_create_fields, normalize_update_fields, Raw
 mod results;
 pub use results::{
     AppSearchResult, BrokenBacklink, CreateResult, DeleteResult, ListResult, ReadResult,
-    UpdateResult,
+    UpdateResult, BROKEN_BACKLINK,
 };

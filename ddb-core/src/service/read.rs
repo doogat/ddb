@@ -1,3 +1,4 @@
+use crate::app_contract::{summarize_reindex_warnings, AppOutput, ReadCommand, ReadResult};
 use crate::error::Result;
 use crate::parser;
 use crate::types::ParsedDoogat;
@@ -7,6 +8,26 @@ use crate::traits::{GitBackend, IndexPort};
 use super::DoogatService;
 
 impl<G: GitBackend, I: IndexPort> DoogatService<G, I> {
+    /// Read a doogat through the app contract. `raw_content` and the parsed
+    /// `doogat` come from the same single file read, so they cannot disagree.
+    /// Attaches a warning when the freshness check skipped malformed files.
+    pub fn read(&self, cmd: ReadCommand) -> Result<AppOutput<ReadResult>> {
+        let reindex_warnings = self.ensure_fresh()?;
+        let path = self.index.resolve_path(&cmd.id)?;
+        let raw_content = self.repo.read_file(&path)?;
+        let mut doogat = parser::parse(&raw_content, &path)?;
+        doogat.updated_at = self.index.lookup_updated_at(&cmd.id).unwrap_or(None);
+        Ok(AppOutput {
+            value: ReadResult {
+                doogat,
+                raw_content,
+            },
+            warnings: summarize_reindex_warnings(reindex_warnings)
+                .into_iter()
+                .collect(),
+        })
+    }
+
     /// Read a doogat's raw content by ID.
     pub fn read_doogat(&self, id: &str) -> Result<String> {
         self.ensure_fresh()?;

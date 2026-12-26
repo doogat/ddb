@@ -1,5 +1,9 @@
 use rusqlite::params;
 
+use crate::app_contract::{
+    summarize_reindex_warnings, AppOutput, AppWarning, BrokenBacklink, DeleteCommand, DeleteResult,
+    BROKEN_BACKLINK,
+};
 use crate::cascade_delete::{self, CascadeNode};
 use crate::error::Result;
 use crate::indexer::{escape_sql_ident, with_savepoint};
@@ -8,6 +12,40 @@ use crate::traits::{GitBackend, IndexPort};
 use super::DoogatService;
 
 impl<G: GitBackend, I: IndexPort> DoogatService<G, I> {
+    /// Delete a doogat through the app contract. Each broken backlink is
+    /// reported twice: as a typed entry in the result and as a
+    /// `BROKEN_BACKLINK` warning. A reindex warning, if any, comes first.
+    pub fn delete(&self, cmd: DeleteCommand) -> Result<AppOutput<DeleteResult>> {
+        // `delete_doogat` drops the warnings of its own freshness check, so
+        // run the first check here and keep them.
+        let reindex_warnings = self.ensure_fresh()?;
+        let message = cmd
+            .message
+            .unwrap_or_else(|| format!("delete doogat {}", cmd.id));
+        let broken_backlinks: Vec<BrokenBacklink> = self
+            .delete_doogat(&cmd.id, &message)?
+            .into_iter()
+            .map(|(source_id, source_path)| BrokenBacklink {
+                source_id,
+                source_path,
+            })
+            .collect();
+        let warnings = summarize_reindex_warnings(reindex_warnings)
+            .into_iter()
+            .chain(broken_backlinks.iter().map(|b| AppWarning {
+                code: BROKEN_BACKLINK,
+                message: format!(
+                    "{} ({}) still references the deleted doogat",
+                    b.source_id, b.source_path
+                ),
+            }))
+            .collect();
+        Ok(AppOutput {
+            value: DeleteResult { broken_backlinks },
+            warnings,
+        })
+    }
+
     /// Delete a doogat and its CASCADE descendants in one Git commit.
     /// Returns broken backlinks `(source_id, source_path)` for the root.
     /// RESTRICT and cycle checks finish before any index or Git writes.

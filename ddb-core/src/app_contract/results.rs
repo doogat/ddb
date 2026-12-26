@@ -1,11 +1,16 @@
 //! Result types for the application contract layer.
 //!
 //! These DTOs are the canonical shapes that PRD 00148's cross-interface
-//! conformance harness will assert against once it lands. They have no
-//! in-tree consumer yet by design — adding the shapes first lets the
-//! harness be written against a stable contract.
+//! conformance harness will assert against once it lands. Adding the shapes
+//! first lets the harness be written against a stable contract, so a DTO may
+//! have no in-tree consumer yet. `ReadResult`, `DeleteResult` and
+//! `BrokenBacklink` do: `DoogatService::read` and `DoogatService::delete`
+//! return them.
 
 use crate::types::ParsedDoogat;
+
+/// Stable code of the warning that a delete attaches for each [`BrokenBacklink`].
+pub const BROKEN_BACKLINK: &str = "BROKEN_BACKLINK";
 
 /// A backlink that is broken after a delete because its source still references the removed doogat.
 #[derive(Debug, Clone)]
@@ -30,6 +35,8 @@ pub struct CreateResult {
 #[derive(Debug, Clone)]
 pub struct ReadResult {
     pub doogat: ParsedDoogat,
+    /// The exact file content that `doogat` was parsed from.
+    pub raw_content: String,
 }
 
 /// Returned by a successful update operation.
