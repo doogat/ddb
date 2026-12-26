@@ -1,5 +1,8 @@
 use super::*;
 use crate::events::{DoogatEvent, EventKind};
+use ddb_core::app_contract::DeleteResult;
+use std::path::Path;
+use std::process::Command;
 use std::time::Duration;
 use tokio::sync::broadcast;
 
@@ -230,6 +233,217 @@ async fn delete_emits_exactly_one_deleted_event_with_resolved_type() {
     })
     .await
     .expect("delete shared-cell test timed out");
+}
+
+// ---------------------------------------------------------------------------
+// Delete output: broken backlinks and warnings. The fixtures are committed with
+// raw git under fixed ids, so the actor meets them at its next freshness check.
+
+const TARGET: &str = "20250101000001";
+/// Differs from `TARGET` in the last digit only.
+const DECOY: &str = "20250101000002";
+const LINKER_A: &str = "20250101000011";
+const LINKER_B: &str = "20250101000012";
+/// Links to `DECOY`, never to `TARGET`; nothing links to it.
+const BYSTANDER: &str = "20250101000013";
+const POISON_PATH: &str = "ddb/29990101000000.md";
+
+/// Run git in `dir` and return its trimmed stdout.
+fn git(dir: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .current_dir(dir)
+        .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+        .args(args)
+        .output()
+        .expect("git failed to run");
+    assert!(
+        out.status.success(),
+        "git {args:?} failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+fn stage(dir: &Path, path: &str, content: &str) {
+    std::fs::write(dir.join(path), content).unwrap();
+    git(dir, &["add", "--", path]);
+}
+
+/// Commit two linkers to `TARGET` and a bystander that links to `DECOY`.
+fn commit_linked_doogats(dir: &Path) {
+    for (id, doogat_type, body) in [
+        (TARGET, "item", "body".to_string()),
+        (DECOY, "item", "body".to_string()),
+        (LINKER_A, "note", format!("See [[{TARGET}]].")),
+        (LINKER_B, "note", format!("See [[{TARGET}]].")),
+        (BYSTANDER, "note", format!("See [[{DECOY}]].")),
+    ] {
+        let content = format!("---\nid: {id}\ntitle: t{id}\ntype: {doogat_type}\n---\n{body}\n");
+        stage(dir, &format!("ddb/{id}.md"), &content);
+    }
+    git(dir, &["commit", "-m", "add linked doogats"]);
+}
+
+fn commit_poison_doogat(dir: &Path) {
+    stage(dir, POISON_PATH, "---\n: invalid yaml [\n---\nbody\n");
+    git(dir, &["commit", "-m", "add poison doogat"]);
+}
+
+/// `(source_id, source_path)` of each broken backlink, sorted.
+fn sorted_backlinks(out: &AppOutput<DeleteResult>) -> Vec<(String, String)> {
+    let mut links: Vec<_> = out
+        .value
+        .broken_backlinks
+        .iter()
+        .map(|b| (b.source_id.clone(), b.source_path.clone()))
+        .collect();
+    links.sort();
+    links
+}
+
+/// `(code, message)` of each warning, in output order.
+fn warning_pairs(out: &AppOutput<DeleteResult>) -> Vec<(String, String)> {
+    out.warnings
+        .iter()
+        .map(|w| (w.code.to_string(), w.message.clone()))
+        .collect()
+}
+
+fn backlink(source: &str) -> (String, String) {
+    (source.to_string(), format!("ddb/{source}.md"))
+}
+
+fn backlink_warning(source: &str) -> (String, String) {
+    (
+        "BROKEN_BACKLINK".to_string(),
+        format!("{source} (ddb/{source}.md) still references the deleted doogat"),
+    )
+}
+
+#[tokio::test]
+async fn delete_returns_an_entry_and_a_warning_for_each_broken_backlink() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let tmp = tempfile::tempdir().unwrap();
+        let actor = spawn_actor(tmp.path(), EventBus::new());
+        commit_linked_doogats(tmp.path());
+
+        let two = actor.delete_doogat(TARGET.into()).await.unwrap();
+        assert_eq!(
+            sorted_backlinks(&two),
+            vec![backlink(LINKER_A), backlink(LINKER_B)]
+        );
+        let mut warnings = warning_pairs(&two);
+        warnings.sort();
+        assert_eq!(
+            warnings,
+            vec![backlink_warning(LINKER_A), backlink_warning(LINKER_B)]
+        );
+
+        // The bystander is reported for the doogat that it does link to.
+        let one = actor.delete_doogat(DECOY.into()).await.unwrap();
+        assert_eq!(sorted_backlinks(&one), vec![backlink(BYSTANDER)]);
+        assert_eq!(warning_pairs(&one), vec![backlink_warning(BYSTANDER)]);
+    })
+    .await
+    .expect("delete backlink test timed out");
+}
+
+/// The first freshness check of a delete consumes the skipped-file report, so a
+/// verb that drops that check's warnings loses them for good.
+#[tokio::test]
+async fn delete_keeps_reindex_warning_first_and_emits_one_deleted_event() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let tmp = tempfile::tempdir().unwrap();
+        let bus = EventBus::new();
+        let actor = parity_actor(tmp.path(), bus.clone()).await;
+        commit_linked_doogats(tmp.path());
+        // Index the valid doogats now: only the malformed file is news to the delete.
+        actor.get_doogat(DECOY.into()).await.unwrap();
+        commit_poison_doogat(tmp.path());
+        let mut rx = bus.subscribe();
+
+        let out = actor.delete_doogat(DECOY.into()).await.unwrap();
+
+        let warnings = warning_pairs(&out);
+        assert_eq!(
+            warnings.len(),
+            2,
+            "one warning per problem, got: {warnings:?}"
+        );
+        assert_eq!(warnings[0].0, "REINDEX_SKIPPED_FILES");
+        assert!(
+            warnings[0].1.contains(POISON_PATH),
+            "the warning must name the skipped file, got: {warnings:?}"
+        );
+        assert_eq!(warnings[1], backlink_warning(BYSTANDER));
+        assert_eq!(sorted_backlinks(&out), vec![backlink(BYSTANDER)]);
+        assert_eq!(
+            drain(&mut rx),
+            vec![(EventKind::Deleted, DECOY.to_string(), item())]
+        );
+    })
+    .await
+    .expect("delete reindex-warning test timed out");
+}
+
+#[tokio::test]
+async fn clean_delete_has_no_backlinks_and_no_warnings() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let tmp = tempfile::tempdir().unwrap();
+        let actor = spawn_actor(tmp.path(), EventBus::new());
+        commit_linked_doogats(tmp.path());
+
+        // The bystander has an outgoing link, but nothing links to it.
+        let out = actor.delete_doogat(BYSTANDER.into()).await.unwrap();
+
+        assert_eq!(sorted_backlinks(&out), vec![]);
+        assert_eq!(warning_pairs(&out), vec![]);
+    })
+    .await
+    .expect("clean delete test timed out");
+}
+
+#[tokio::test]
+async fn delete_commit_subject_names_the_deleted_doogat() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let tmp = tempfile::tempdir().unwrap();
+        let actor = spawn_actor(tmp.path(), EventBus::new());
+        commit_linked_doogats(tmp.path());
+
+        for id in [TARGET, BYSTANDER] {
+            actor.delete_doogat(id.into()).await.unwrap();
+            assert_eq!(
+                git(tmp.path(), &["log", "-1", "--format=%s"]),
+                format!("delete doogat {id}")
+            );
+        }
+    })
+    .await
+    .expect("delete commit-subject test timed out");
+}
+
+#[tokio::test]
+async fn delete_of_unknown_id_is_not_found_and_changes_nothing() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let tmp = tempfile::tempdir().unwrap();
+        let bus = EventBus::new();
+        let actor = spawn_actor(tmp.path(), bus.clone());
+        commit_linked_doogats(tmp.path());
+        let head = git(tmp.path(), &["rev-parse", "HEAD"]);
+        let mut rx = bus.subscribe();
+
+        let unknown = "20250101000003";
+        match actor.delete_doogat(unknown.into()).await {
+            Err(DoogatError::NotFound(m)) => assert!(m.contains(unknown), "got: {m}"),
+            Err(e) => panic!("expected NotFound, got: {e}"),
+            Ok(_) => panic!("a delete of an unknown id must fail"),
+        }
+
+        assert!(drain(&mut rx).is_empty());
+        assert_eq!(git(tmp.path(), &["rev-parse", "HEAD"]), head);
+    })
+    .await
+    .expect("unknown-id delete test timed out");
 }
 
 #[tokio::test]

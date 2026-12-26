@@ -69,13 +69,16 @@ fn integration_45_a1_cross_mutation_parity_after_unique_failure() {
 
     // (c) deleteDoogat still works on the same table
     let deleted = server.graphql(&format!(
-        r#"mutation {{ deleteDoogat(id: "{created_id}") }}"#
+        r#"mutation {{ deleteDoogat(id: "{created_id}") {{ brokenBacklinks {{ sourceId }} }} }}"#
     ));
     assert!(
         deleted.get("errors").is_none(),
         "deleteDoogat after UNIQUE failure should succeed: {deleted}"
     );
-    assert_eq!(deleted["data"]["deleteDoogat"], serde_json::json!(true));
+    assert_eq!(
+        deleted["data"]["deleteDoogat"],
+        serde_json::json!({ "brokenBacklinks": [] })
+    );
 }
 
 #[test]
@@ -202,7 +205,9 @@ fn integration_45_r10_restrict_blocks_sql_and_graphql_delete() {
         "error message should name the blocking child table: {sql_msg}"
     );
 
-    let gql_delete = server.graphql(&format!(r#"mutation {{ deleteDoogat(id: "{link_id}") }}"#));
+    let gql_delete = server.graphql(&format!(
+        r#"mutation {{ deleteDoogat(id: "{link_id}") {{ brokenBacklinks {{ sourceId }} }} }}"#
+    ));
     assert!(
         gql_delete.get("errors").is_some(),
         "deleteDoogat should be blocked by RESTRICT: {gql_delete}"

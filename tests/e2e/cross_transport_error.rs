@@ -72,7 +72,7 @@ fn delete_unknown_id_reports_not_found_on_both_transports() {
     assert_eq!(rest_status, 404, "REST delete of unknown id should be 404");
 
     let gql_code = graphql_error_code(&server.graphql(&format!(
-        "mutation {{ deleteDoogat(id: \"{MISSING_ID}\") }}"
+        "mutation {{ deleteDoogat(id: \"{MISSING_ID}\") {{ brokenBacklinks {{ sourceId }} }} }}"
     )));
 
     assert_eq!(rest_code, "NOT_FOUND", "REST should report NOT_FOUND");

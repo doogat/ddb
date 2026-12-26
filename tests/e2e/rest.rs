@@ -48,9 +48,14 @@ fn rest_crud_lifecycle() {
     let body: Value = resp.json().expect("invalid json");
     assert_eq!(body["data"]["title"], "REST Updated");
 
-    // Delete — DELETE /rest/doogats/:id returns 204 No Content.
+    // Delete — DELETE /rest/doogats/:id returns 200 + the delete result.
     let resp = server.rest_delete(&format!("/doogats/{id}"));
-    assert_eq!(resp.status(), 204, "delete should return 204 No Content");
+    assert_eq!(resp.status(), 200, "delete should return 200");
+    let body: Value = resp.json().expect("invalid json");
+    assert_eq!(
+        body,
+        json!({ "data": { "broken_backlinks": [] }, "warnings": [] })
+    );
 
     // Read after delete — the doogat is gone, so 404 with the documented body.
     let resp = server.rest_get(&format!("/doogats/{id}"));

@@ -80,9 +80,14 @@ fn crud_lifecycle() {
     assert_eq!(updated["body"].as_str().unwrap(), "Updated body");
 
     // Delete
-    let result = server.graphql(&format!(r#"mutation {{ deleteDoogat(id: "{id}") }}"#));
+    let result = server.graphql(&format!(
+        r#"mutation {{ deleteDoogat(id: "{id}") {{ brokenBacklinks {{ sourceId }} }} }}"#
+    ));
     assert!(result.get("errors").is_none(), "delete failed: {result}");
-    assert_eq!(result["data"]["deleteDoogat"], true);
+    assert_eq!(
+        result["data"]["deleteDoogat"],
+        serde_json::json!({ "brokenBacklinks": [] })
+    );
 
     // Verify deleted
     let result = server.graphql(&format!(r#"{{ doogat(id: "{id}") {{ id }} }}"#));
@@ -205,7 +210,12 @@ fn rest_crud_lifecycle() {
 
     // Delete
     let resp = server.rest_delete(&format!("/doogats/{id}"));
-    assert_eq!(resp.status(), 204);
+    assert_eq!(resp.status(), 200);
+    let deleted: serde_json::Value = resp.json().unwrap();
+    assert_eq!(
+        deleted,
+        serde_json::json!({ "data": { "broken_backlinks": [] }, "warnings": [] })
+    );
 
     // Verify deleted
     let resp = server.rest_get(&format!("/doogats/{id}"));

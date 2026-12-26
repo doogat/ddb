@@ -220,9 +220,14 @@ fn delete_doogat_cleans_materialized_row() {
     assert_eq!(rows[0]["url"].as_str().unwrap(), "https://gone.com");
 
     // Delete via GraphQL
-    let r = server.graphql(&format!(r#"mutation {{ deleteDoogat(id: "{id}") }}"#));
+    let r = server.graphql(&format!(
+        r#"mutation {{ deleteDoogat(id: "{id}") {{ brokenBacklinks {{ sourceId }} }} }}"#
+    ));
     assert!(r.get("errors").is_none(), "deleteDoogat failed: {r}");
-    assert_eq!(r["data"]["deleteDoogat"], true);
+    assert_eq!(
+        r["data"]["deleteDoogat"],
+        serde_json::json!({ "brokenBacklinks": [] })
+    );
 
     // Verify materialized row is gone
     let rows = select_objects(

@@ -225,7 +225,7 @@ impl GraphqlDriver {
         };
         let result = match self.post_graphql(
             serde_json::json!({
-                "query": r#"mutation($id: ID!) { deleteDoogat(id: $id) }"#,
+                "query": r#"mutation($id: ID!) { deleteDoogat(id: $id) { brokenBacklinks { sourceId sourcePath } } }"#,
                 "variables": { "id": id },
             }),
             timeout,

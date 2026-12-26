@@ -3,6 +3,7 @@ use crate::events::EventBus;
 use ddb_core::service::DoogatService;
 use ddb_core::types::{ColumnDef, TableSchema, Zone};
 
+mod delete_result;
 mod field_name_collisions;
 mod type_name_collisions;
 

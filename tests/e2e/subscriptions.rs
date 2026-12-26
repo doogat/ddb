@@ -46,7 +46,9 @@ fn subscribe_delete_receive() {
     let mut ws = server.ws_subscribe("subscription { doogatDeleted }");
 
     // Delete
-    let result = server.graphql(&format!(r#"mutation {{ deleteDoogat(id: "{id}") }}"#));
+    let result = server.graphql(&format!(
+        r#"mutation {{ deleteDoogat(id: "{id}") {{ brokenBacklinks {{ sourceId }} }} }}"#
+    ));
     assert!(result.get("errors").is_none(), "delete failed: {result}");
 
     // Read event
