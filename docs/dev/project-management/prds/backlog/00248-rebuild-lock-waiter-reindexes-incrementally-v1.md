@@ -7,7 +7,7 @@ eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 
 # Rebuild Lock Waiter Reindexes Incrementally
 
-- New symbols: `locked_rebuild_keeps_the_index_when_a_stored_head_exists`, `locked_rebuild_runs_the_full_rebuild_when_the_diff_fails_under_the_lock`, `rebuild_stores_the_head_it_listed`
+- New symbols: `locked_rebuild_keeps_the_index_when_a_stored_head_exists`, `locked_rebuild_runs_the_full_rebuild_when_the_diff_fails_under_the_lock`
 
 ## Problem
 
@@ -36,7 +36,7 @@ Everything else stays: the lock, the post-lock re-check, the public signatures, 
 - An in-memory index takes no lock, as today, and follows the same incremental-or-full rule.
 - Regression test that fails against the old code once: a healthy, stale index with a sentinel row in `_ddb_meta` keeps the sentinel after `locked_rebuild`.
 
-- `rebuild_inner` reads HEAD before `list_doogats` and stores that value. Today it lists first and reads HEAD last, so a commit that lands during the rebuild is recorded as indexed and its documents stay missing until the next edit. Found 2026-12-26 by code reading after CI run 51951804758 (commit 1639c05) failed both `rest::read_tests` with `NotFound`: the actor rebuilds on startup while the test commits. A HEAD that is too old is safe, because the next `rebuild_if_stale` diffs from it.
+- Already shipped outside this PRD, before v0.2.8 (2026-12-26): `rebuild_inner` reads HEAD before `list_doogats` and stores that value. The test `rebuild_stores_the_head_it_listed` must stay green.
 
 ### Nice to have
 - A trace line when a waiter chooses incremental over full rebuild.
@@ -64,7 +64,6 @@ Everything else stays: the lock, the post-lock re-check, the public signatures, 
 
 ### Phase 1: Fix
 - [ ] In `locked_rebuild`, after the lock and the integrity check, reindex incrementally when `stored_head_oid` returns a HEAD; when the diff fails under the lock, run the full `rebuild` directly (depends on: Phase 0) - Acceptance: the Phase 0 test passes; `cargo test -p ddb-core --lib rebuild_if_stale_waits_for_the_rebuild_lock_when_diff_paths_fails` passes with the test unchanged; a new test `locked_rebuild_runs_the_full_rebuild_when_the_diff_fails_under_the_lock` (on-disk index, stored HEAD that `diff_paths` cannot resolve) returns `Ok` with a rebuilt index and no lock-timeout error; the existing corrupt-index and no-stored-HEAD tests still see a full rebuild.
-- [ ] In `rebuild_inner`, read HEAD before `list_doogats` and store that value at the end (no deps) - Acceptance: a new test `rebuild_stores_the_head_it_listed` in ddb-core/src/indexer/tests/mod.rs uses a `DoogatSource` whose HEAD moves after the listing; it fails against the old code, and after the fix `is_stale` returns true and `rebuild_if_stale` indexes the late document.
 - [ ] Smoke check: run `cargo build -p ddb-cli`, then run `cargo test -p ddb-e2e concurrent_cold_start` 20 times, each run as its own command (depends on: the fix) - Acceptance: 0 failures. This check does not discriminate: the race is rare and the old code usually passes too, so the sentinel test is the proof. If a run fails, the task fails: put the failing output in the completion notes and do not guess a second fix.
 
 ### Phase 2: Docs

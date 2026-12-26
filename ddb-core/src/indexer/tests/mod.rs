@@ -4927,6 +4927,67 @@ fn probe_rebuild_mid_flight<P: FnOnce()>(
     worker.join().unwrap()
 }
 
+/// A source whose HEAD moves right after the first listing, as when another
+/// process commits while a full rebuild runs.
+struct LateCommitSource {
+    inner: GitRepo,
+    late: std::cell::Cell<Option<(&'static str, &'static str)>>,
+}
+
+impl DoogatSource for LateCommitSource {
+    fn list_doogats(&self) -> Result<Vec<String>> {
+        let paths = self.inner.list_doogats()?;
+        if let Some((path, content)) = self.late.take() {
+            self.inner.commit_file(path, content, "late commit")?;
+        }
+        Ok(paths)
+    }
+
+    fn read_file(&self, path: &str) -> Result<String> {
+        self.inner.read_file(path)
+    }
+
+    fn head_oid(&self) -> Result<crate::types::CommitHash> {
+        self.inner.head_oid()
+    }
+
+    fn diff_paths(
+        &self,
+        old_oid: &str,
+        new_oid: &str,
+    ) -> Result<Vec<(crate::types::DiffKind, String)>> {
+        self.inner.diff_paths(old_oid, new_oid)
+    }
+}
+
+#[test]
+fn rebuild_stores_the_head_it_listed() {
+    // Storing a HEAD newer than the listing marks the late document as indexed
+    // while no row exists for it, and it stays missing until its next edit.
+    let dir = tempfile::tempdir().unwrap();
+    let repo = GitRepo::init(dir.path()).unwrap();
+    let source = LateCommitSource {
+        inner: repo,
+        late: std::cell::Cell::new(Some((
+            "ddb/20260101000001.md",
+            "---\nid: 20260101000001\ntitle: Late\n---\nbody\n",
+        ))),
+    };
+    let idx = Index::open_in_memory().unwrap();
+
+    idx.rebuild(&source).unwrap();
+
+    assert!(
+        idx.is_stale(&source).unwrap(),
+        "the rebuild did not index the late commit, so it must not claim its HEAD"
+    );
+    idx.rebuild_if_stale(&source).unwrap();
+    assert_eq!(
+        idx.resolve_path("20260101000001").unwrap(),
+        "ddb/20260101000001.md"
+    );
+}
+
 /// Try to take `<dir>/ddb-rebuild.lock` without waiting: `Err` means someone
 /// else owns it at this instant, `Ok` means it is free. `write_lock::acquire`
 /// checks `start.elapsed() >= timeout` on contention, so a zero timeout answers

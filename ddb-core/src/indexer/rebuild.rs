@@ -468,6 +468,10 @@ impl Index {
     ) -> Result<crate::types::RebuildReport> {
         tracing::info!("rebuild_triggered");
 
+        // Read HEAD before the listing. A commit that lands during the rebuild
+        // then leaves the index stale, and the next freshness check diffs from
+        // here. Reading it last would mark that commit as indexed.
+        let head = repo.head_oid()?.to_string();
         let paths = repo.list_doogats()?;
 
         // Phase 1: sequential git reads + parallel parsing (rayon). Runs
@@ -511,11 +515,7 @@ impl Index {
         report.tables_materialized = mat_report.0;
         report.types_inferred = mat_report.1;
 
-        let head = repo.head_oid()?.to_string();
-        self.conn.execute(
-            "INSERT OR REPLACE INTO _ddb_meta (key, value) VALUES ('head', ?1)",
-            params![head],
-        )?;
+        self.store_head(&head)?;
 
         tracing::info!(
             indexed = report.indexed,
