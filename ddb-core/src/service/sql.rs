@@ -92,6 +92,11 @@ impl<G: GitBackend, I: IndexPort> DoogatService<G, I> {
         if self.txn.is_some() {
             return Err(DoogatError::SqlEngine("transaction already active".into()));
         }
+        // No refresh runs while the transaction is open, so a commit that is
+        // not indexed by now stays invisible to every check inside it.
+        for warning in self.ensure_fresh()? {
+            tracing::warn!(?warning, "begin_transaction: reindex warning");
+        }
         let mut engine = SqlEngine::new(&self.index, &self.repo);
         engine.execute("BEGIN")?;
         self.txn = engine.suspend_transaction();

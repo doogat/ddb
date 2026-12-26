@@ -5,6 +5,8 @@ mod tables;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use schema_helpers::extract_column_values;
+
 /// Column names reserved for core doogat fields in materialized tables.
 ///
 /// Exposed at the crate root via `ddb_core::indexer::is_core_column` so
@@ -35,6 +37,15 @@ pub(crate) fn normalize_bool_str(val: &str) -> String {
     }
 }
 
+/// SQLite column type of a typedef `data_type` in the materialized table.
+pub(crate) fn sql_column_type(data_type: &str) -> &'static str {
+    match data_type.to_uppercase().as_str() {
+        "INTEGER" | "BOOLEAN" => "INTEGER",
+        "REAL" => "REAL",
+        _ => "TEXT",
+    }
+}
+
 /// Build SQL column definitions from schema columns, including core columns.
 fn build_column_definitions(columns: &[crate::types::ColumnDef]) -> Vec<String> {
     let mut col_defs = vec![
@@ -47,12 +58,7 @@ fn build_column_definitions(columns: &[crate::types::ColumnDef]) -> Vec<String> 
         if is_core_column(&col.name) {
             continue;
         }
-        let sql_type = match col.data_type.to_uppercase().as_str() {
-            "INTEGER" => "INTEGER",
-            "REAL" => "REAL",
-            "BOOLEAN" => "INTEGER",
-            _ => "TEXT",
-        };
+        let sql_type = sql_column_type(&col.data_type);
         let check = if let Some(ref vals) = col.allowed_values {
             let quoted: Vec<String> = vals
                 .iter()

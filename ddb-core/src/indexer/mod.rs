@@ -18,6 +18,7 @@ use crate::git_ops::write_lock;
 use crate::traits::DoogatSource;
 use crate::types::{ParsedDoogat, QueryValue, TableSchema};
 pub(crate) use filter::escape_sql_ident;
+pub(crate) use materialize::{extract_column_values, sql_column_type};
 
 impl From<rusqlite::Error> for DoogatError {
     fn from(e: rusqlite::Error) -> Self {

@@ -419,10 +419,9 @@ fn add_drop_add_round_trip_matches_single_add() {
 fn add_unique_over_twice_renamed_column_still_rejects_pre_existing_duplicates() {
     // Regression (PRD 00184 task 8 follow-up, Pat review): a column renamed
     // MORE THAN ONCE inside the same transaction (a -> b -> c) must still
-    // resolve all the way back to its live name (a) for the duplicate-check
-    // SELECT, not stop at the intermediate name (b), which is itself never
-    // live -- `live_probe_column` walks the rename chain transitively for
-    // exactly this case. The declarative differ can't express a two-hop
+    // have its existing values checked. The live table keeps the first name
+    // (a) until commit; `check_unique_tuple` reads the buffered documents,
+    // which hold the last name. The declarative differ can't express a two-hop
     // rename in one apply (one `rename_from` per column), so this exercises
     // the raw SQL path directly, inside one explicit transaction.
     let (dir, repo, index) = setup();

@@ -70,7 +70,7 @@ pub(super) fn check_required_fields(
 }
 
 /// Build column names, placeholders, and values for an INSERT from a parsed doogat.
-pub(super) fn extract_column_values(
+pub(crate) fn extract_column_values(
     schema: &crate::types::TableSchema,
     id: &str,
     doogat: &crate::types::ParsedDoogat,

@@ -67,6 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **sql**: `ALTER TABLE ... ADD UNIQUE`, raw or from a schema apply, checks the values that the documents hold, so duplicates under a new, renamed or not yet indexed key fail with `UNIQUE_VIOLATION` before any commit instead of dropping a row from the index. (PRD 00252)
 - **service**: a delete reports each surviving doogat that still links to any removed doogat, CASCADE descendants included, once; it no longer reports doogats that the delete removed or whose links it stripped. (PRD 00175)
 - **release**: the macOS download starts on a host without Homebrew `openssl@3`; OpenSSL is now linked statically.
 - **docs**: the guide names the config folder for the auto-update opt-out on macOS and Windows; the path it gave before had no effect there.
