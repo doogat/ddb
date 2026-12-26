@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, HashMap};
 use rusqlite::Connection;
 
 use crate::app_contract::{
-    AppWarning, ApplySchemaCommand, CreateCommand, UnregisteredTypePolicy, UpdateCommand,
-    REINDEX_SKIPPED_FILES,
+    AppWarning, ApplySchemaCommand, CreateCommand, ReadCommand, UnregisteredTypePolicy,
+    UpdateCommand, REINDEX_SKIPPED_FILES,
 };
 use crate::error::{DoogatError, Result};
 use crate::git_ops::GitRepo;
@@ -575,4 +575,78 @@ fn apply_schema_dry_run_return_point_also_carries_the_reindex_warning() {
          skip into exactly one REINDEX_SKIPPED_FILES warning, got: {:?}",
         output.warnings.iter().map(|w| w.code).collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn read_returns_the_parsed_doogat_and_the_exact_file_content() {
+    // Uneven spacing, extra blank lines and a missing final newline: a
+    // re-rendered document would differ from the file.
+    for (path, raw, title, body, updated_at) in [
+        (
+            "ddb/20260101000000.md",
+            "---\ntitle:    First Doc\ntags: [zeta,   alpha]\n---\n\n\n\nFirst body\n\n\nafter gap",
+            "First Doc",
+            "First body\n\n\nafter gap",
+            Some("20260101000000"),
+        ),
+        (
+            "ddb/20260101000001.md",
+            "---\ntags: []\ntitle: \"First Doc Draft\"\n---\nDraft body\n\n\n",
+            "First Doc Draft",
+            "Draft body",
+            Some("20260203040506"),
+        ),
+        (
+            "ddb/20260101000002.md",
+            "---\ntitle: Empty\n---\n",
+            "Empty",
+            "",
+            None,
+        ),
+    ] {
+        let tmp = tempfile::TempDir::new().unwrap();
+        GitRepo::init(tmp.path()).unwrap();
+        let repo = GitRepo::open(tmp.path()).unwrap();
+        repo.commit_file(path, raw, "seed doc").unwrap();
+        let mock = MockIndex::new(path, updated_at);
+        let svc =
+            DoogatService::from_parts(repo, mock, Box::new(NoopMirror), tmp.path().to_path_buf());
+
+        let output = svc
+            .read(ReadCommand {
+                id: "ignored-id".to_string(),
+            })
+            .expect("read must return Ok");
+
+        assert_eq!(output.value.raw_content, raw);
+        let doogat = output.value.doogat;
+        assert_eq!(doogat.meta.title.as_deref(), Some(title));
+        assert_eq!(doogat.body.trim(), body);
+        assert_eq!(doogat.updated_at.as_deref(), updated_at);
+    }
+}
+
+#[test]
+fn read_surfaces_one_reindex_warning_however_many_files_were_skipped() {
+    for (skipped, expected) in [(0, 0), (1, 1), (3, 1)] {
+        let (_tmp, svc) = seeded_mock_service(Some(rebuild_report_with_warnings(skipped)));
+
+        let output = svc
+            .read(ReadCommand {
+                id: "ignored-id".to_string(),
+            })
+            .expect("skipped files must not fail the read");
+
+        assert_eq!(
+            reindex_warning_count(&output.warnings),
+            expected,
+            "{skipped} skipped files, got: {:?}",
+            output.warnings
+        );
+        assert_eq!(output.warnings.len(), expected);
+        assert_eq!(
+            output.value.doogat.meta.title.as_deref(),
+            Some("Original Title")
+        );
+    }
 }

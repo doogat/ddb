@@ -1,4 +1,7 @@
 use super::DoogatService;
+use crate::app_contract::{
+    AppWarning, BrokenBacklink, DeleteCommand, ReadCommand, BROKEN_BACKLINK, REINDEX_SKIPPED_FILES,
+};
 use crate::error::{codes, DoogatError};
 use crate::sql_engine::SqlResult;
 
@@ -296,4 +299,204 @@ fn cascade_delete_composes_surviving_references_to_multiple_targets() {
         assert_eq!(count(&svc, "survivor_parent"), 0);
         assert_eq!(count(&svc, "survivor_child"), 0);
     }
+}
+
+// ── app-contract `read` / `delete` facades ──────────────────────────────────
+
+const TARGET: &str = "20260101000000";
+/// Differs from `TARGET` in the last digit only, so prefix matching fails.
+const NEAR_MISS: &str = "20260101000001";
+const SOURCE_A: &str = "20260101000002";
+const SOURCE_B: &str = "20260101000003";
+/// Links to `NEAR_MISS`, never to `TARGET`.
+const OTHER: &str = "20260101000004";
+/// Never committed. Shares its first 13 digits with every id above.
+const MISSING: &str = "20260101000009";
+
+fn doc(id: &str, title: &str, body: &str) -> String {
+    format!("---\nid: {id}\ntitle: {title}\n---\n{body}")
+}
+
+/// `SOURCE_A` and `SOURCE_B` link to `TARGET`; `OTHER` links to `NEAR_MISS`.
+fn linked_service() -> (tempfile::TempDir, DoogatService) {
+    let (tmp, svc) = fresh();
+    for (id, title, body) in [
+        (TARGET, "Target", "Target body".to_string()),
+        (NEAR_MISS, "Near Miss", "Near miss body".to_string()),
+        (SOURCE_A, "Source A", format!("See [[{TARGET}]]")),
+        (SOURCE_B, "Source B", format!("Also [[{TARGET}]]")),
+        (OTHER, "Other", format!("See [[{NEAR_MISS}]]")),
+    ] {
+        svc.repo
+            .commit_file(&format!("ddb/{id}.md"), &doc(id, title, &body), "seed")
+            .unwrap();
+    }
+    svc.reindex().unwrap();
+    (tmp, svc)
+}
+
+fn delete_cmd(id: &str, message: Option<&str>) -> DeleteCommand {
+    DeleteCommand {
+        id: id.to_string(),
+        message: message.map(str::to_string),
+    }
+}
+
+fn read_cmd(id: &str) -> ReadCommand {
+    ReadCommand { id: id.to_string() }
+}
+
+/// `(source_id, source_path)` of each entry, sorted: the order is unspecified.
+fn sorted_backlinks(backlinks: &[BrokenBacklink]) -> Vec<(&str, &str)> {
+    let mut pairs: Vec<_> = backlinks
+        .iter()
+        .map(|b| (b.source_id.as_str(), b.source_path.as_str()))
+        .collect();
+    pairs.sort_unstable();
+    pairs
+}
+
+/// One `BROKEN_BACKLINK` warning per entry, each naming its own entry.
+fn assert_backlink_warnings(warnings: &[AppWarning], backlinks: &[BrokenBacklink]) {
+    assert_eq!(warnings.len(), backlinks.len(), "got: {warnings:?}");
+    for (warning, backlink) in warnings.iter().zip(backlinks) {
+        assert_eq!(warning.code, BROKEN_BACKLINK);
+        assert_eq!(
+            warning.message,
+            format!(
+                "{} ({}) still references the deleted doogat",
+                backlink.source_id, backlink.source_path
+            )
+        );
+    }
+}
+
+/// The last commit message without the `HLC:` trailer that the repo appends.
+fn last_commit_message(svc: &DoogatService) -> String {
+    let commit = svc.repo.repo.head().unwrap().peel_to_commit().unwrap();
+    let message = commit.message().unwrap();
+    message
+        .split_once("\n\nHLC: ")
+        .map_or(message, |(text, _)| text)
+        .to_string()
+}
+
+#[test]
+fn delete_warns_once_per_broken_backlink_and_ignores_links_to_other_doogats() {
+    let (_tmp, svc) = linked_service();
+
+    let output = svc.delete(delete_cmd(TARGET, None)).unwrap();
+
+    assert_eq!(BROKEN_BACKLINK, "BROKEN_BACKLINK");
+    assert_eq!(
+        sorted_backlinks(&output.value.broken_backlinks),
+        [
+            (SOURCE_A, "ddb/20260101000002.md"),
+            (SOURCE_B, "ddb/20260101000003.md"),
+        ]
+    );
+    assert_backlink_warnings(&output.warnings, &output.value.broken_backlinks);
+    let mut messages: Vec<_> = output.warnings.iter().map(|w| w.message.as_str()).collect();
+    messages.sort_unstable();
+    assert_eq!(
+        messages,
+        [
+            "20260101000002 (ddb/20260101000002.md) still references the deleted doogat",
+            "20260101000003 (ddb/20260101000003.md) still references the deleted doogat",
+        ]
+    );
+
+    // The dangling links to TARGET must not be blamed on the next delete.
+    let next = svc.delete(delete_cmd(NEAR_MISS, None)).unwrap();
+    assert_eq!(
+        sorted_backlinks(&next.value.broken_backlinks),
+        [(OTHER, "ddb/20260101000004.md")]
+    );
+    assert_backlink_warnings(&next.warnings, &next.value.broken_backlinks);
+}
+
+#[test]
+fn clean_delete_reports_nothing_and_removes_only_the_named_doogat() {
+    let (_tmp, svc) = linked_service();
+
+    // OTHER has an outgoing link but no incoming one.
+    let output = svc.delete(delete_cmd(OTHER, None)).unwrap();
+
+    assert!(output.value.broken_backlinks.is_empty());
+    assert!(output.warnings.is_empty(), "got: {:?}", output.warnings);
+    assert!(svc.repo.read_file("ddb/20260101000004.md").is_err());
+    assert!(svc.index.resolve_path(OTHER).is_err());
+    assert!(svc.read(read_cmd(OTHER)).is_err());
+    for id in [TARGET, NEAR_MISS, SOURCE_A, SOURCE_B] {
+        assert!(svc.repo.read_file(&format!("ddb/{id}.md")).is_ok(), "{id}");
+        assert!(svc.index.resolve_path(id).is_ok(), "{id}");
+    }
+}
+
+#[test]
+fn delete_puts_one_reindex_warning_before_the_backlink_warnings() {
+    let (_tmp, svc) = linked_service();
+    for path in ["ddb/20260102000000.md", "ddb/20260102000001.md"] {
+        svc.repo
+            .commit_file(
+                path,
+                "---\ntitle: [unclosed\n---\nbody",
+                "import malformed file",
+            )
+            .unwrap();
+    }
+
+    let output = svc.delete(delete_cmd(TARGET, None)).unwrap();
+
+    assert_eq!(output.value.broken_backlinks.len(), 2);
+    let (first, rest) = output.warnings.split_first().unwrap();
+    assert_eq!(first.code, REINDEX_SKIPPED_FILES);
+    assert_backlink_warnings(rest, &output.value.broken_backlinks);
+
+    // Nothing is stale now, so the next delete has no skipped file to report.
+    let next = svc.delete(delete_cmd(OTHER, None)).unwrap();
+    assert!(next.warnings.is_empty(), "got: {:?}", next.warnings);
+}
+
+#[test]
+fn delete_commits_with_the_given_message_or_a_default_that_names_the_id() {
+    let (_tmp, svc) = linked_service();
+
+    for (id, message, expected) in [
+        (OTHER, None, "delete doogat 20260101000004"),
+        (SOURCE_A, Some("retire source a"), "retire source a"),
+        (SOURCE_B, None, "delete doogat 20260101000003"),
+        (TARGET, Some("drop the old target"), "drop the old target"),
+    ] {
+        svc.delete(delete_cmd(id, message)).unwrap();
+        assert_eq!(last_commit_message(&svc), expected);
+    }
+}
+
+#[test]
+fn delete_of_a_missing_id_is_an_error_and_makes_no_commit() {
+    let (_tmp, svc) = linked_service();
+    let head = svc.repo.head_oid().unwrap().0;
+
+    for message in [None, Some("must not be committed")] {
+        assert!(svc.delete(delete_cmd(MISSING, message)).is_err());
+        assert_eq!(svc.repo.head_oid().unwrap().0, head);
+    }
+}
+
+#[test]
+fn read_returns_the_requested_doogat_and_an_error_for_a_missing_id() {
+    let (_tmp, svc) = linked_service();
+
+    for (id, title, body) in [
+        (TARGET, "Target", "Target body"),
+        (NEAR_MISS, "Near Miss", "Near miss body"),
+    ] {
+        let output = svc.read(read_cmd(id)).unwrap();
+        assert_eq!(output.value.raw_content, doc(id, title, body));
+        assert_eq!(output.value.doogat.meta.title.as_deref(), Some(title));
+        assert!(output.warnings.is_empty(), "got: {:?}", output.warnings);
+    }
+
+    assert!(svc.read(read_cmd(MISSING)).is_err());
 }
