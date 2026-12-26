@@ -29,6 +29,9 @@ impl SqlEngine<'_> {
     }
 
     pub(super) fn handle_commit(&mut self) -> Result<SqlResult> {
+        // Before any git write: an error leaves the transaction open.
+        self.recheck_added_constraints()?;
+
         let buf = self
             .txn
             .as_ref()

@@ -23,6 +23,9 @@ impl<'a> SqlEngine<'a> {
             )));
         }
 
+        // Before the loop, so that a refused multi-table drop does nothing.
+        self.refuse_table_change_after_add_unique()?;
+
         for name in names {
             let table_name = unquote_identifier(&name.to_string());
             self.handle_drop_table(&table_name, if_exists, cascade)?;
@@ -116,7 +119,9 @@ impl<'a> SqlEngine<'a> {
         // Immediate commit — NOT transaction-buffered. DROP TABLE is outside the
         // PRD 00161 task-10 transactional-apply scope: schema-apply never drops a
         // whole type (only columns, via the buffered ALTER path), so this handler
-        // is unreachable under an open apply transaction.
+        // is unreachable under an open apply transaction. After ADD UNIQUE the
+        // guard in `handle_drop` refuses it: this commit would land before COMMIT
+        // has checked the added constraint.
         self.repo.commit_batch(
             &write_refs,
             &[typedef_path],

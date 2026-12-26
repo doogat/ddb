@@ -94,6 +94,12 @@ impl<'a> SqlEngine<'a> {
                     ..
                 } => {
                     let col_name = column_name.value.to_lowercase();
+                    if self.in_added_constraint(&schema, &col_name) {
+                        return Err(DoogatError::SqlEngine(
+                            "cannot drop a column after ADD UNIQUE on it in the same transaction; drop the constraint or commit first"
+                                .into(),
+                        ));
+                    }
                     let pos = schema.columns.iter().position(|c| c.name == col_name);
                     match pos {
                         Some(i) => {
@@ -368,19 +374,15 @@ impl<'a> SqlEngine<'a> {
     /// `TransactionBuffer` (mirroring the row-write path in `dml.rs`) and
     /// flushed as one `commit_batch` on COMMIT, so a multi-op schema apply is
     /// atomic. The `index_doogat` call always runs under the SAVEPOINT so a
-    /// later op's `load_typedef_location` lookup finds the type.
+    /// later op's `load_typedef_location` lookup finds the type. It runs before
+    /// the write is buffered, so a failed statement leaves nothing for COMMIT.
     pub(super) fn update_typedef(&mut self, table_name: &str, schema: &TableSchema) -> Result<()> {
         let (typedef_id, typedef_path) = self.load_typedef_location(table_name)?;
         let id = DoogatId(typedef_id);
         let schema_doogat = build_typedef_doogat(&id, schema);
         let content = parser::serialize(&schema_doogat);
         let parsed = parser::parse(&content, &typedef_path)?;
-        if let Some(ref mut buf) = self.txn {
-            buf.writes.push(PendingWrite {
-                path: typedef_path,
-                content,
-            });
-        } else {
+        if self.txn.is_none() {
             self.repo.commit_file(
                 &typedef_path,
                 &content,
@@ -388,6 +390,12 @@ impl<'a> SqlEngine<'a> {
             )?;
         }
         self.index.index_doogat(&parsed)?;
+        if let Some(ref mut buf) = self.txn {
+            buf.writes.push(PendingWrite {
+                path: typedef_path,
+                content,
+            });
+        }
         Ok(())
     }
 

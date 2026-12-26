@@ -41,6 +41,13 @@ fn sorted(columns: &[String]) -> Vec<String> {
     out
 }
 
+/// True when the type has a constraint on this set of columns, in any order.
+fn has_constraint(schema: &TableSchema, columns: &[String]) -> bool {
+    let key = sorted(columns);
+    let existing = schema.unique_together.as_deref().unwrap_or_default();
+    existing.iter().any(|c| sorted(c) == key)
+}
+
 impl<'a> SqlEngine<'a> {
     /// Fail with `UNIQUE_VIOLATION` when two documents of the type hold the
     /// same non-NULL values in `columns`, buffered writes included.
@@ -144,9 +151,7 @@ impl<'a> SqlEngine<'a> {
                 return Err(column_not_found(col));
             }
         }
-        let key = sorted(columns);
-        let existing = schema.unique_together.as_deref().unwrap_or_default();
-        if existing.iter().any(|c| sorted(c) == key) {
+        if has_constraint(&schema, columns) {
             return Ok(SqlResult::Ok(format!(
                 "unique constraint ({cols}) already present on {table_name}"
             )));
@@ -159,10 +164,52 @@ impl<'a> SqlEngine<'a> {
             .get_or_insert_with(Vec::new)
             .push(columns.to_vec());
         self.update_typedef(table_name, &schema)?;
+        if let Some(ref mut buf) = self.txn {
+            buf.unique_adds
+                .push((table_name.to_string(), columns.to_vec()));
+        }
         self.rematerialize_or_defer(table_name)?;
         Ok(SqlResult::Ok(format!(
             "unique constraint ({cols}) added on {table_name}"
         )))
+    }
+
+    /// Check the constraints that the open transaction added against its final
+    /// data. A constraint that the transaction dropped again is skipped.
+    pub(in crate::sql_engine) fn recheck_added_constraints(&mut self) -> Result<()> {
+        let Some(buf) = &self.txn else {
+            return Ok(());
+        };
+        for (table_name, columns) in buf.unique_adds.clone() {
+            let schema = self.load_schema(&table_name)?;
+            if has_constraint(&schema, &columns) {
+                self.check_unique_tuple(&schema, &columns)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Refuse a table rename or drop after `ADD UNIQUE` in the open transaction.
+    /// Both commit to git at once, but the added constraint is still unchecked.
+    pub(super) fn refuse_table_change_after_add_unique(&self) -> Result<()> {
+        if self.txn.as_ref().is_some_and(|b| !b.unique_adds.is_empty()) {
+            return Err(DoogatError::SqlEngine(
+                "cannot rename or drop a table after ADD UNIQUE in the same transaction; commit first"
+                    .into(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// True while a constraint that the open transaction added holds `column`.
+    pub(super) fn in_added_constraint(&self, schema: &TableSchema, column: &str) -> bool {
+        self.txn.as_ref().is_some_and(|buf| {
+            buf.unique_adds.iter().any(|(table, columns)| {
+                *table == schema.table_name
+                    && columns.iter().any(|c| c == column)
+                    && has_constraint(schema, columns)
+            })
+        })
     }
 
     pub(in crate::sql_engine) fn handle_drop_unique_constraint(

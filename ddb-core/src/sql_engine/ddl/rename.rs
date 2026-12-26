@@ -24,6 +24,7 @@ impl<'a> SqlEngine<'a> {
         typedef_path: &str,
         new_name: &str,
     ) -> Result<SqlResult> {
+        self.refuse_table_change_after_add_unique()?;
         validate_rename_target_name(new_name)?;
 
         if self.load_typedef_location(new_name).is_ok() {
@@ -65,6 +66,8 @@ impl<'a> SqlEngine<'a> {
         // never emits a rename-table op, so this handler is unreachable under an
         // open apply transaction. Do not invoke it inside a BEGIN/COMMIT
         // expecting atomicity. Transactional rename is PRD 00161 task 11.
+        // After ADD UNIQUE the guard above refuses it: this commit would land
+        // before COMMIT has checked the added constraint.
         self.repo.commit_batch(
             &write_refs,
             &delete_refs,
@@ -244,6 +247,12 @@ impl<'a> SqlEngine<'a> {
         old_name: &str,
         new_name: &str,
     ) -> Result<SqlResult> {
+        if self.in_added_constraint(schema, old_name) {
+            return Err(DoogatError::SqlEngine(
+                "cannot rename a column after ADD UNIQUE on it in the same transaction; commit first"
+                    .into(),
+            ));
+        }
         if schema.columns.iter().any(|c| c.name == new_name) {
             return Err(DoogatError::SqlEngine(format!(
                 "column already exists: {new_name}"

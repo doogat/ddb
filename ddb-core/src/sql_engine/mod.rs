@@ -68,6 +68,9 @@ pub struct TransactionBuffer {
     /// rematerializes each listed type against the now-committed state.
     /// Order-preserving and deduped on insert.
     pub rematerialize: Vec<String>,
+    /// Table and columns of each constraint that `ADD UNIQUE` added in this
+    /// transaction. `handle_commit` checks them again against the final data.
+    pub unique_adds: Vec<(String, Vec<String>)>,
 }
 
 pub struct SqlEngine<'a> {
