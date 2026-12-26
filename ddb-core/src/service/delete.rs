@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use rusqlite::params;
 
@@ -68,8 +68,7 @@ impl<G: GitBackend, I: IndexPort> DoogatService<G, I> {
         plan: Vec<(String, String)>,
         message: &str,
     ) -> Result<Vec<(String, String)>> {
-        // Keyed by source id, so each survivor is reported once.
-        let mut broken = BTreeMap::new();
+        let mut broken = Vec::new();
         let edits =
             cascade_delete::reference_edits(&self.index, &plan, |path| self.repo.read_file(path))?;
         let schemas = self.index.load_all_typedefs(&self.repo);
@@ -89,13 +88,7 @@ impl<G: GitBackend, I: IndexPort> DoogatService<G, I> {
             }
             // Ask after the edits are indexed (stripped links are gone) and
             // before the plan rows are removed.
-            for (id, path) in &plan {
-                for (source_id, source_path) in self.index.backlinks_by_target(id, path)? {
-                    if !plan.iter().any(|(planned, _)| *planned == source_id) {
-                        broken.insert(source_id, source_path);
-                    }
-                }
-            }
+            broken = self.surviving_backlinks(&plan)?;
             for (id, _) in &plan {
                 let doogat_type: Option<String> = self.index.sql_conn().query_row(
                     "SELECT type FROM doogats WHERE id = ?1",
@@ -143,6 +136,21 @@ impl<G: GitBackend, I: IndexPort> DoogatService<G, I> {
                 tracing::warn!(error = %e, id = %id, "nosql mirror delete failed; the record stays readable over NoSQL");
             }
         }
-        Ok(broken.into_iter().collect())
+        Ok(broken)
+    }
+
+    /// `(source_id, source_path)` of each doogat outside the plan that still
+    /// links to a planned one, once, sorted by id.
+    fn surviving_backlinks(&self, plan: &[(String, String)]) -> Result<Vec<(String, String)>> {
+        let planned: BTreeSet<&str> = plan.iter().map(|(id, _)| id.as_str()).collect();
+        let mut survivors = BTreeMap::new();
+        for (id, path) in plan {
+            for (source_id, source_path) in self.index.backlinks_by_target(id, path)? {
+                if !planned.contains(source_id.as_str()) {
+                    survivors.insert(source_id, source_path);
+                }
+            }
+        }
+        Ok(survivors.into_iter().collect())
     }
 }
