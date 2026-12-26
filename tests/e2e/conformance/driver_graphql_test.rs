@@ -156,6 +156,38 @@ fn create_then_read_round_trip_shows_title() {
 }
 
 #[test]
+fn read_reports_no_type_as_null_and_keeps_a_set_type() {
+    let driver = GraphqlDriver::new();
+    let step = |op, args| Step { op, args };
+    let fixture = fx(
+        vec![
+            step(
+                StepOp::ExecuteSql,
+                serde_json::json!({"sql": "CREATE TABLE note (priority TEXT)"}),
+            ),
+            step(StepOp::CreateDoogat, serde_json::json!({"title": "Plain"})),
+            step(
+                StepOp::CreateDoogat,
+                serde_json::json!({"title": "Typed", "type": "note"}),
+            ),
+            step(StepOp::ReadDoogat, serde_json::json!({"id": "$1.id"})),
+            step(StepOp::ReadDoogat, serde_json::json!({"id": "$2.id"})),
+        ],
+        30_000,
+    );
+    let results = driver.run_workflow(&fixture);
+    let type_of = |index: usize| match &results[index] {
+        ConformanceResult::Ok {
+            value: ConformanceValue::Object(fields),
+            ..
+        } => fields.get("type").cloned(),
+        _ => panic!("step {index} expected a read, got: {results:?}"),
+    };
+    assert_eq!(type_of(3), Some(ConformanceValue::Null));
+    assert_eq!(type_of(4), Some(ConformanceValue::String("note".into())));
+}
+
+#[test]
 fn read_nonexistent_returns_err() {
     let driver = GraphqlDriver::new();
     let fixture = fx(

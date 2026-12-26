@@ -166,7 +166,12 @@ impl GraphqlDriver {
         if let Some(errors) = non_empty_errors(&result) {
             return graphql_err(&errors[0]);
         }
-        ok_with_warnings(read_value_from_json(&result["data"]["doogat"]), &result)
+        // GraphQL sends "" for an untyped doogat; the neutral value is null.
+        let mut doogat = result["data"]["doogat"].clone();
+        if doogat["type"] == "" {
+            doogat["type"] = serde_json::Value::Null;
+        }
+        ok_with_warnings(read_value_from_json(&doogat), &result)
     }
 
     fn run_update(&self, args: &serde_json::Value, timeout: Duration) -> ConformanceResult {

@@ -248,17 +248,31 @@ fn doogat_to_value_merges_body_tags_deduplicated() {
     }
 }
 
-#[test]
-fn doogat_to_value_gives_null_type_for_untyped_doogat() {
-    let untyped = ddb_core::parser::parse(
-        "---\nid: 20260301140300\ntitle: Plain\n---\nBody\n",
+fn gql_type_of(frontmatter: &str) -> Option<GqlValue> {
+    let doogat = ddb_core::parser::parse(
+        &format!("---\nid: 20260301140300\ntitle: Plain\n{frontmatter}---\nBody\n"),
         "ddb/20260301140300.md",
     )
     .unwrap();
-    let GqlValue::Object(obj) = doogat_to_value(&untyped) else {
+    let GqlValue::Object(obj) = doogat_to_value(&doogat) else {
         panic!("expected object")
     };
-    assert_eq!(obj.get("type").unwrap(), &GqlValue::Null);
+    obj.get("type").cloned()
+}
+
+#[test]
+fn doogat_to_value_gives_empty_string_type_for_untyped_doogat() {
+    assert_eq!(gql_type_of(""), Some(GqlValue::from("")));
+}
+
+#[test]
+fn doogat_to_value_keeps_the_type_of_a_typed_doogat() {
+    for name in ["bookmark", "note", "null"] {
+        assert_eq!(
+            gql_type_of(&format!("type: \"{name}\"\n")),
+            Some(GqlValue::from(name))
+        );
+    }
 }
 
 #[test]
