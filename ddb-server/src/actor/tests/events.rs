@@ -1,6 +1,7 @@
 use super::*;
 use crate::events::{DoogatEvent, EventKind};
 use ddb_core::app_contract::DeleteResult;
+use ddb_core::hlc::{append_hlc_trailer, extract_hlc};
 use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
@@ -244,8 +245,11 @@ const TARGET: &str = "20250101000001";
 const DECOY: &str = "20250101000002";
 const LINKER_A: &str = "20250101000011";
 const LINKER_B: &str = "20250101000012";
+const LINKER_C: &str = "20250101000014";
 /// Links to `DECOY`, never to `TARGET`; nothing links to it.
 const BYSTANDER: &str = "20250101000013";
+/// Has no `type:`; nothing links to it.
+const UNTYPED: &str = "20250101000015";
 const POISON_PATH: &str = "ddb/29990101000000.md";
 
 /// Run git in `dir` and return its trimmed stdout.
@@ -269,24 +273,57 @@ fn stage(dir: &Path, path: &str, content: &str) {
     git(dir, &["add", "--", path]);
 }
 
-/// Commit two linkers to `TARGET` and a bystander that links to `DECOY`.
+/// Commit three linkers to `TARGET`, a bystander that links to `DECOY`, and an
+/// untyped doogat.
 fn commit_linked_doogats(dir: &Path) {
     for (id, doogat_type, body) in [
         (TARGET, "item", "body".to_string()),
         (DECOY, "item", "body".to_string()),
         (LINKER_A, "note", format!("See [[{TARGET}]].")),
         (LINKER_B, "note", format!("See [[{TARGET}]].")),
+        (LINKER_C, "note", format!("See [[{TARGET}]].")),
         (BYSTANDER, "note", format!("See [[{DECOY}]].")),
     ] {
         let content = format!("---\nid: {id}\ntitle: t{id}\ntype: {doogat_type}\n---\n{body}\n");
         stage(dir, &format!("ddb/{id}.md"), &content);
     }
+    let untyped = format!("---\nid: {UNTYPED}\ntitle: untyped\n---\nbody\n");
+    stage(dir, &format!("ddb/{UNTYPED}.md"), &untyped);
     git(dir, &["commit", "-m", "add linked doogats"]);
 }
 
 fn commit_poison_doogat(dir: &Path) {
     stage(dir, POISON_PATH, "---\n: invalid yaml [\n---\nbody\n");
     git(dir, &["commit", "-m", "add poison doogat"]);
+}
+
+/// The last commit is the delete of `id`: exact subject, HLC trailer, no more.
+fn assert_delete_commit(dir: &Path, id: &str) {
+    let message = git(dir, &["log", "-1", "--format=%B"]);
+    let hlc = extract_hlc(&message).unwrap_or_else(|| panic!("no HLC trailer in: {message}"));
+    assert_eq!(
+        message,
+        append_hlc_trailer(&format!("delete doogat {id}"), &hlc)
+    );
+}
+
+/// A doogat that a `NOT NULL REFERENCES` row blocks from deletion.
+async fn restricted_doogat(actor: &ActorHandle) -> String {
+    for sql in [
+        "CREATE TABLE parent (name VARCHAR(255) NOT NULL)",
+        "CREATE TABLE blocker (parent_id VARCHAR(255) NOT NULL REFERENCES parent(id))",
+        "INSERT INTO parent (name) VALUES ('kept')",
+    ] {
+        actor.execute_sql(sql.into()).await.unwrap();
+    }
+    let selected = actor.execute_sql("SELECT id FROM parent".into()).await;
+    let Ok(SqlResult::Rows { rows, .. }) = selected else {
+        panic!("the parent row must be selectable");
+    };
+    let id = rows[0][0].clone();
+    let insert = format!("INSERT INTO blocker (parent_id) VALUES ('{id}')");
+    actor.execute_sql(insert).await.unwrap();
+    id
 }
 
 /// `(source_id, source_path)` of each broken backlink, sorted.
@@ -327,17 +364,12 @@ async fn delete_returns_an_entry_and_a_warning_for_each_broken_backlink() {
         let actor = spawn_actor(tmp.path(), EventBus::new());
         commit_linked_doogats(tmp.path());
 
-        let two = actor.delete_doogat(TARGET.into()).await.unwrap();
-        assert_eq!(
-            sorted_backlinks(&two),
-            vec![backlink(LINKER_A), backlink(LINKER_B)]
-        );
-        let mut warnings = warning_pairs(&two);
+        let linkers = [LINKER_A, LINKER_B, LINKER_C];
+        let all = actor.delete_doogat(TARGET.into()).await.unwrap();
+        assert_eq!(sorted_backlinks(&all), linkers.map(backlink));
+        let mut warnings = warning_pairs(&all);
         warnings.sort();
-        assert_eq!(
-            warnings,
-            vec![backlink_warning(LINKER_A), backlink_warning(LINKER_B)]
-        );
+        assert_eq!(warnings, linkers.map(backlink_warning));
 
         // The bystander is reported for the doogat that it does link to.
         let one = actor.delete_doogat(DECOY.into()).await.unwrap();
@@ -412,14 +444,55 @@ async fn delete_commit_subject_names_the_deleted_doogat() {
 
         for id in [TARGET, BYSTANDER] {
             actor.delete_doogat(id.into()).await.unwrap();
-            assert_eq!(
-                git(tmp.path(), &["log", "-1", "--format=%s"]),
-                format!("delete doogat {id}")
-            );
+            assert_delete_commit(tmp.path(), id);
         }
     })
     .await
     .expect("delete commit-subject test timed out");
+}
+
+#[tokio::test]
+async fn deleted_event_type_is_none_for_an_untyped_doogat() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let tmp = tempfile::tempdir().unwrap();
+        let bus = EventBus::new();
+        let actor = spawn_actor(tmp.path(), bus.clone());
+        commit_linked_doogats(tmp.path());
+        let mut rx = bus.subscribe();
+
+        for (id, doogat_type) in [(UNTYPED, None), (BYSTANDER, Some("note".to_string()))] {
+            actor.delete_doogat(id.into()).await.unwrap();
+            assert_eq!(
+                drain(&mut rx),
+                vec![(EventKind::Deleted, id.to_string(), doogat_type)]
+            );
+        }
+    })
+    .await
+    .expect("deleted-event type test timed out");
+}
+
+#[tokio::test]
+async fn restricted_delete_is_a_references_violation_and_changes_nothing() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let tmp = tempfile::tempdir().unwrap();
+        let bus = EventBus::new();
+        let actor = spawn_actor(tmp.path(), bus.clone());
+        let id = restricted_doogat(&actor).await;
+        let head = git(tmp.path(), &["rev-parse", "HEAD"]);
+        let mut rx = bus.subscribe();
+
+        match actor.delete_doogat(id).await {
+            Err(DoogatError::Structured { code, .. }) => assert_eq!(code, "REFERENCES_VIOLATION"),
+            Err(e) => panic!("expected REFERENCES_VIOLATION, got: {e}"),
+            Ok(_) => panic!("a restricted delete must fail"),
+        }
+
+        assert!(drain(&mut rx).is_empty());
+        assert_eq!(git(tmp.path(), &["rev-parse", "HEAD"]), head);
+    })
+    .await
+    .expect("restricted delete test timed out");
 }
 
 #[tokio::test]

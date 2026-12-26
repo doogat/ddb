@@ -1,12 +1,16 @@
 //! `DELETE /doogats/{id}` returns 200 with the broken backlinks and warnings.
 
 use super::*;
+use crate::events::{DoogatEvent, EventBus, EventKind};
 use axum::body::Body;
 use axum::http::Request;
+use ddb_core::hlc::{append_hlc_trailer, extract_hlc};
 use ddb_core::service::DoogatService;
+use ddb_core::sql_engine::SqlResult;
 use serde_json::{json, Value};
 use std::path::Path as FsPath;
 use std::process::Command;
+use tokio::sync::broadcast::Receiver;
 use tower::ServiceExt;
 
 const TARGET: &str = "20250101000001";
@@ -14,12 +18,14 @@ const TARGET: &str = "20250101000001";
 const DECOY: &str = "20250101000002";
 const LINKER_A: &str = "20250101000011";
 const LINKER_B: &str = "20250101000012";
+const LINKER_C: &str = "20250101000014";
 /// Links to `DECOY`, never to `TARGET`; nothing links to it.
 const BYSTANDER: &str = "20250101000013";
 const UNKNOWN: &str = "20250101000003";
 const POISON_PATH: &str = "ddb/29990101000000.md";
 
-fn git(dir: &FsPath, args: &[&str]) {
+/// Run git in `dir` and return its trimmed stdout.
+fn git(dir: &FsPath, args: &[&str]) -> String {
     let out = Command::new("git")
         .current_dir(dir)
         .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
@@ -31,6 +37,7 @@ fn git(dir: &FsPath, args: &[&str]) {
         "git {args:?} failed: {}",
         String::from_utf8_lossy(&out.stderr)
     );
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
 fn stage(dir: &FsPath, path: &str, content: &str) {
@@ -38,13 +45,14 @@ fn stage(dir: &FsPath, path: &str, content: &str) {
     git(dir, &["add", "--", path]);
 }
 
-/// Commit two linkers to `TARGET` and a bystander that links to `DECOY`.
+/// Commit three linkers to `TARGET` and a bystander that links to `DECOY`.
 fn commit_linked_doogats(dir: &FsPath) {
     for (id, body) in [
         (TARGET, "body".to_string()),
         (DECOY, "body".to_string()),
         (LINKER_A, format!("See [[{TARGET}]].")),
         (LINKER_B, format!("See [[{TARGET}]].")),
+        (LINKER_C, format!("See [[{TARGET}]].")),
         (BYSTANDER, format!("See [[{DECOY}]].")),
     ] {
         let content = format!("---\nid: {id}\ntitle: t{id}\n---\n{body}\n");
@@ -58,17 +66,58 @@ fn commit_poison_doogat(dir: &FsPath) {
     git(dir, &["commit", "-m", "add poison doogat"]);
 }
 
+/// The last commit is the delete of `id`: exact subject, HLC trailer, no more.
+fn assert_delete_commit(dir: &FsPath, id: &str) {
+    let message = git(dir, &["log", "-1", "--format=%B"]);
+    let hlc = extract_hlc(&message).unwrap_or_else(|| panic!("no HLC trailer in: {message}"));
+    assert_eq!(
+        message,
+        append_hlc_trailer(&format!("delete doogat {id}"), &hlc)
+    );
+}
+
+/// A doogat that a `NOT NULL REFERENCES` row blocks from deletion.
+async fn restricted_doogat(actor: &ActorHandle) -> String {
+    for sql in [
+        "CREATE TABLE parent (name VARCHAR(255) NOT NULL)",
+        "CREATE TABLE blocker (parent_id VARCHAR(255) NOT NULL REFERENCES parent(id))",
+        "INSERT INTO parent (name) VALUES ('kept')",
+    ] {
+        actor.execute_sql(sql.into()).await.unwrap();
+    }
+    let selected = actor.execute_sql("SELECT id FROM parent".into()).await;
+    let Ok(SqlResult::Rows { rows, .. }) = selected else {
+        panic!("the parent row must be selectable");
+    };
+    let id = rows[0][0].clone();
+    let insert = format!("INSERT INTO blocker (parent_id) VALUES ('{id}')");
+    actor.execute_sql(insert).await.unwrap();
+    id
+}
+
+/// `(kind, doogat_id, doogat_type)` of every event received so far.
+fn drain(rx: &mut Receiver<DoogatEvent>) -> Vec<(EventKind, String, Option<String>)> {
+    std::iter::from_fn(|| rx.try_recv().ok())
+        .map(|e| (e.kind, e.doogat_id, e.doogat_type))
+        .collect()
+}
+
 /// Actor and pool over a repo that holds the linked doogats.
 fn linked_repo(dir: &FsPath) -> (ActorHandle, ReadPool) {
+    let repo = empty_repo(dir);
+    commit_linked_doogats(dir);
+    repo
+}
+
+fn empty_repo(dir: &FsPath) -> (ActorHandle, ReadPool) {
     DoogatService::init(dir).expect("init repo");
     let actor = ActorHandle::spawn(
         dir.to_path_buf(),
-        crate::events::EventBus::new(),
+        EventBus::new(),
         ddb_core::git_ops::DEFAULT_REMOTE_TIMEOUT,
     )
     .expect("spawn actor");
     let pool = ReadPool::new(dir.to_path_buf(), 1).expect("read pool");
-    commit_linked_doogats(dir);
     (actor, pool)
 }
 
@@ -118,13 +167,15 @@ async fn delete_returns_exact_body_with_every_broken_backlink() {
     sort_list(&mut body, "/data/broken_backlinks");
     sort_list(&mut body, "/warnings");
     assert_eq!(status, StatusCode::OK, "got: {body}");
+    let linkers = [LINKER_A, LINKER_B, LINKER_C];
     assert_eq!(
         body,
         json!({
-            "data": { "broken_backlinks": [backlink(LINKER_A), backlink(LINKER_B)] },
-            "warnings": [backlink_warning(LINKER_A), backlink_warning(LINKER_B)],
+            "data": { "broken_backlinks": linkers.map(backlink) },
+            "warnings": linkers.map(backlink_warning),
         })
     );
+    assert_delete_commit(tmp.path(), TARGET);
 
     let (status, body) = send(&repo, "DELETE", DECOY).await;
     assert_eq!(status, StatusCode::OK, "got: {body}");
@@ -135,6 +186,7 @@ async fn delete_returns_exact_body_with_every_broken_backlink() {
             "warnings": [backlink_warning(BYSTANDER)],
         })
     );
+    assert_delete_commit(tmp.path(), DECOY);
 }
 
 #[tokio::test]
@@ -177,6 +229,22 @@ async fn delete_reports_skipped_malformed_file_before_broken_backlink() {
 }
 
 #[tokio::test]
+async fn restricted_delete_returns_409_and_changes_nothing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let repo = empty_repo(tmp.path());
+    let id = restricted_doogat(&repo.0).await;
+    let head = git(tmp.path(), &["rev-parse", "HEAD"]);
+    let mut rx = repo.0.event_bus().subscribe();
+
+    let (status, body) = send(&repo, "DELETE", &id).await;
+
+    assert_eq!(status, StatusCode::CONFLICT, "got: {body}");
+    assert_eq!(body["error"], "REFERENCES_VIOLATION", "got: {body}");
+    assert_eq!(drain(&mut rx), vec![]);
+    assert_eq!(git(tmp.path(), &["rev-parse", "HEAD"]), head);
+}
+
+#[tokio::test]
 async fn delete_of_unknown_id_returns_404_not_found() {
     let tmp = tempfile::tempdir().unwrap();
     let repo = linked_repo(tmp.path());
@@ -195,9 +263,15 @@ async fn deleted_doogat_is_gone_and_its_neighbour_stays() {
     repo.0.get_doogat(TARGET.into()).await.unwrap();
     let (before, body) = send(&repo, "GET", TARGET).await;
     assert_eq!(before, StatusCode::OK, "got: {body}");
+    let mut rx = repo.0.event_bus().subscribe();
 
     let (status, body) = send(&repo, "DELETE", TARGET).await;
     assert_eq!(status, StatusCode::OK, "got: {body}");
+
+    assert_eq!(
+        drain(&mut rx),
+        vec![(EventKind::Deleted, TARGET.to_string(), None)]
+    );
 
     let (after, body) = send(&repo, "GET", TARGET).await;
     assert_eq!(after, StatusCode::NOT_FOUND, "got: {body}");
