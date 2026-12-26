@@ -65,12 +65,12 @@ Exactly one table maps a code → (category, HTTP status, redaction, FFI variant
 
 **Current gap**: `ddb-server/src/error.rs`, `http_error.rs`, `ddb-core/src/ffi/records.rs:111-126`, `pgwire.rs`. Unified by **00173** (unify-server-error-mapping-paths); FFI/PgWire wired in **00177**/**00180**.
 
-### I7 — App-contract-first, FFI included · GAP (00172, 00176-00178)
+### I7 — App-contract-first, FFI included · PARTIAL (create/read/update/delete/search/applySchema hold)
 Every verb flows through `AppCommand → DoogatService → AppOutput`. FFI is a transport and uses the contract, not raw service methods. Do not add per-verb actor command/reply enum plumbing.
 
-**Why**: the contract is only wired for create/read/update/delete/applySchema; search command DTOs are dead code, FFI CRUD takes raw markdown and can't surface warnings, and ~1000 LOC of twin-enum actor plumbing grows ~30 lines per verb. Finishing the contract is what makes transports thin and a generated client possible.
+**Why**: a verb outside the contract lets each transport own its own policy and drop warnings. A thin transport over one contract is also what makes a generated client possible.
 
-**Current gap**: `ddb-core/src/app_contract/` (unused DTOs), `ddb-core/src/ffi/driver.rs` (raw path), `ddb-server/src/actor/` (twin enums). Closed by **00172** (collapse-actor-plumbing) → **00175** (route read/delete, done) → **00176/00177** (search, FFI CRUD) → **00178** (structured-fields input). Whether the remaining verbs (sql passthrough, sync/maintenance, discovery, batch) get AppCommand DTOs or are declared specialized surfaces is decided when this invariant flips to HOLDS.
+**Current state**: create, read, update, delete, search and schema apply have command DTOs in `ddb-core/src/app_contract/`, and FFI calls them. The server actor takes closures instead of per-verb command/reply enums. Shipped by **00172** (collapse-actor-plumbing), **00175** (read/delete), **00176** (search), **00177** (FFI CRUD) and **00178** (structured-fields input). The remaining verbs (SQL passthrough, sync/maintenance, discovery, batch, attachments) still call service methods directly. Whether they get command DTOs or are declared specialized surfaces is not decided; this invariant flips to HOLDS when it is.
 
 ### I8 — A result type has one core definition · GAP (00176)
 Transports serialize the core type; they must not redefine field subsets. A new public result field lands in the core type first.
