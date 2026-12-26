@@ -636,3 +636,116 @@ fn read_returns_the_requested_doogat_and_an_error_for_a_missing_id() {
 
     assert_not_found(svc.read(read_cmd(MISSING)), MISSING);
 }
+
+// ── broken backlinks: only survivors that still link to a removed doogat ────
+
+/// Commits an untyped doogat for each `(id, body)` pair, then reindexes.
+fn seed(svc: &DoogatService, docs: &[(&str, String)]) {
+    for (id, body) in docs {
+        svc.repo
+            .commit_file(&format!("ddb/{id}.md"), &doc(id, "Seeded", body), "seed")
+            .unwrap();
+    }
+    svc.reindex().unwrap();
+}
+
+/// Deletes `id` and expects exactly `sources`, sorted by id, in entries and warnings.
+fn assert_delete_reports(svc: &DoogatService, id: &str, sources: &[&str]) {
+    let output = svc.delete(delete_cmd(id, None)).unwrap();
+    let paths: Vec<_> = sources.iter().map(|s| format!("ddb/{s}.md")).collect();
+    let expected: Vec<_> = sources
+        .iter()
+        .copied()
+        .zip(paths.iter().map(String::as_str))
+        .collect();
+    assert_eq!(sorted_backlinks(&output.value.broken_backlinks), expected);
+    assert_backlink_warnings(&output.warnings, &output.value.broken_backlinks);
+}
+
+#[test]
+fn delete_does_not_report_a_child_that_the_cascade_removes() {
+    let (_tmp, mut svc) = fresh();
+    let (parent, _child) = pair(&mut svc);
+    seed(&svc, &[(SOURCE_A, format!("See [[{parent}]]"))]);
+
+    assert_delete_reports(&svc, &parent, &[SOURCE_A]);
+}
+
+#[test]
+fn delete_does_not_report_a_survivor_whose_reference_line_it_strips() {
+    let (_tmp, mut svc) = fresh();
+    svc.execute_sql("CREATE TABLE parent (name TEXT)").unwrap();
+    svc.execute_sql("CREATE TABLE survivor (name TEXT, parent VARCHAR(255) REFERENCES parent(id))")
+        .unwrap();
+    let parent = insert(&mut svc, "INSERT INTO parent (name) VALUES ('parent')");
+    let stripped = insert(
+        &mut svc,
+        &format!("INSERT INTO survivor (name, parent) VALUES ('survivor', '{parent}')"),
+    );
+    let path = svc.index.resolve_path(&stripped).unwrap();
+    seed(&svc, &[(SOURCE_A, format!("See [[{parent}]]"))]);
+
+    assert_delete_reports(&svc, &parent, &[SOURCE_A]);
+
+    let content = svc.repo.read_file(&path).unwrap();
+    assert!(!content.contains(&parent), "link survived: {content}");
+}
+
+#[test]
+fn delete_reports_survivors_that_link_only_to_a_cascade_deleted_descendant() {
+    let (_tmp, mut svc) = fresh();
+    let (parent, child) = pair(&mut svc);
+    let child_path = svc.index.resolve_path(&child).unwrap();
+    seed(
+        &svc,
+        &[
+            (SOURCE_A, format!("See [[{child}]]")),
+            (SOURCE_B, format!("See [[{child_path}]]")),
+        ],
+    );
+
+    let mut broken = svc.delete_doogat(&parent, "delete parent").unwrap();
+
+    broken.sort_unstable();
+    let expected = [SOURCE_A, SOURCE_B].map(|s| (s.to_string(), format!("ddb/{s}.md")));
+    assert_eq!(broken, expected);
+}
+
+#[test]
+fn delete_reports_body_links_in_exact_repo_path_form() {
+    let (_tmp, svc) = fresh();
+    seed(
+        &svc,
+        &[
+            (TARGET, "Target body".to_string()),
+            (NEAR_MISS, "Near miss body".to_string()),
+            (SOURCE_A, format!("See [[ddb/{TARGET}.md]]")),
+            (SOURCE_B, format!("Also [[ddb/{TARGET}.md]]")),
+            // Neither of these is the repo path of TARGET.
+            (
+                OTHER,
+                format!("[[ddb/{NEAR_MISS}.md]] [[old/ddb/{TARGET}.md]]"),
+            ),
+        ],
+    );
+
+    assert_delete_reports(&svc, TARGET, &[SOURCE_A, SOURCE_B]);
+}
+
+#[test]
+fn delete_reports_a_source_once_however_many_links_it_has_to_removed_doogats() {
+    let (_tmp, mut svc) = fresh();
+    let (parent, child) = pair(&mut svc);
+    let parent_path = svc.index.resolve_path(&parent).unwrap();
+    let child_path = svc.index.resolve_path(&child).unwrap();
+    seed(
+        &svc,
+        &[
+            (SOURCE_A, format!("[[{parent}]] [[{child}]]")),
+            (SOURCE_B, format!("[[{parent}]] [[{parent_path}]]")),
+            (OTHER, format!("[[{child}]] [[{child_path}]]")),
+        ],
+    );
+
+    assert_delete_reports(&svc, &parent, &[SOURCE_A, SOURCE_B, OTHER]);
+}
