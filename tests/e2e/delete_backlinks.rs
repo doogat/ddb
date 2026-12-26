@@ -5,13 +5,14 @@ use std::process::Output;
 const POISON_ID: &str = "29990101000000";
 const SKIPPED_PREFIX: &str = "warning: REINDEX_SKIPPED_FILES: ";
 
-fn git(repo: &DdbTestRepo, args: &[&str]) {
+fn git(repo: &DdbTestRepo, args: &[&str]) -> Vec<u8> {
     let out = std::process::Command::new("git")
         .args(args)
         .current_dir(repo.path())
         .output()
         .unwrap();
     assert!(out.status.success(), "git {args:?} failed: {out:?}");
+    out.stdout
 }
 
 /// Commit a malformed doogat behind the index's back.
@@ -40,6 +41,21 @@ fn stored_bytes(repo: &DdbTestRepo, id: &str) -> Vec<u8> {
     std::fs::read(repo.path().join(format!("ddb/{id}.md"))).unwrap()
 }
 
+fn committed_bytes(repo: &DdbTestRepo, id: &str) -> Vec<u8> {
+    git(repo, &["show", &format!("HEAD:ddb/{id}.md")])
+}
+
+/// Add CRLF lines to the body with raw git, so no ddb write path touches them.
+fn commit_crlf_body(repo: &DdbTestRepo, id: &str) {
+    let path = format!("ddb/{id}.md");
+    let mut content = stored_bytes(repo, id);
+    content.extend_from_slice(b"\r\nfirst line\r\nsecond line\r\n");
+    std::fs::write(repo.path().join(&path), &content).unwrap();
+    git(repo, &["-c", "core.autocrlf=false", "add", "--", &path]);
+    git(repo, &["commit", "-m", "add CRLF lines"]);
+    assert_eq!(committed_bytes(repo, id), content, "CRLF was lost");
+}
+
 /// Contract warning lines only; stderr can also carry tracing lines.
 fn warning_lines(out: &Output) -> Vec<String> {
     String::from_utf8_lossy(&out.stderr)
@@ -54,6 +70,23 @@ fn broken_backlink_line(source_id: &str) -> String {
         "warning: BROKEN_BACKLINK: {source_id} (ddb/{source_id}.md) \
          still references the deleted doogat"
     )
+}
+
+fn assert_skipped_poison_line(line: &str) {
+    assert!(line.starts_with(SKIPPED_PREFIX), "{line}");
+    assert!(line.contains(&format!("ddb/{POISON_ID}.md")), "{line}");
+}
+
+fn assert_fails_naming_id(out: &Output, id: &str) {
+    assert!(!out.status.success(), "succeeded: {out:?}");
+    assert!(out.stdout.is_empty(), "unexpected stdout: {out:?}");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr
+            .lines()
+            .any(|l| l.starts_with("error: ") && l.contains(id)),
+        "no error line names {id}: {stderr}"
+    );
 }
 
 #[test]
@@ -79,6 +112,11 @@ fn delete_reports_broken_backlinks() {
     // Delete A — should warn about B's broken backlink
     let out = run(&repo, &["delete", &a_id]);
     assert!(out.status.success(), "delete failed: {out:?}");
+    let subject = git(&repo, &["log", "-1", "--format=%s"]);
+    assert_eq!(
+        String::from_utf8_lossy(&subject).trim_end(),
+        format!("delete doogat {a_id}")
+    );
     assert_eq!(warning_lines(&out), [broken_backlink_line(&b_id)]);
     assert!(out.stdout.is_empty(), "unexpected stdout: {out:?}");
 
@@ -98,6 +136,7 @@ fn delete_reports_one_warning_for_each_linking_doogat() {
     let other = create(&repo, "Target two", "Other body.");
     let first = create(&repo, "First", &format!("See [[{target}]]."));
     let second = create(&repo, "Second", &format!("Also [[{target}|Target]]."));
+    let third = create(&repo, "Third", &format!("And [[{target}]]."));
     // Links to a different doogat, so it must not be reported
     create(&repo, "Bystander", &format!("See [[{other}]]."));
     repo.ddb().arg("reindex").assert().success();
@@ -110,7 +149,7 @@ fn delete_reports_one_warning_for_each_linking_doogat() {
     // Ids are timestamps in creation order, so this list is sorted
     assert_eq!(
         warnings,
-        [broken_backlink_line(&first), broken_backlink_line(&second)]
+        [&first, &second, &third].map(|id| broken_backlink_line(id))
     );
     assert!(out.stdout.is_empty(), "unexpected stdout: {out:?}");
 }
@@ -181,20 +220,26 @@ fn read_and_get_print_exact_stored_bytes_without_warnings() {
     let ids = [
         create(&repo, "Plain", "Ends without a newline"),
         create(&repo, "Spaced", "Žluťoučký kůň\n\nends with newlines\n\n"),
+        create(&repo, "Windows", "Body with CRLF lines."),
     ];
+    commit_crlf_body(&repo, &ids[2]);
+    // An uncommitted edit is not stored content, so it must not be printed
+    let mut edited = stored_bytes(&repo, &ids[0]);
+    edited.extend_from_slice(b"\nuncommitted edit\n");
+    std::fs::write(repo.path().join(format!("ddb/{}.md", ids[0])), edited).unwrap();
 
     for command in ["read", "get"] {
         for id in &ids {
             let out = run(&repo, &[command, id]);
             assert!(out.status.success(), "{command} failed: {out:?}");
-            assert_eq!(out.stdout, stored_bytes(&repo, id), "{command} {id}");
+            assert_eq!(out.stdout, committed_bytes(&repo, id), "{command} {id}");
             assert!(warning_lines(&out).is_empty(), "{command}: {out:?}");
         }
     }
 }
 
 /// The first `command` after a raw-git poison commit keeps content on stdout
-/// and reports the skipped file on stderr.
+/// and reports the skipped file on stderr. The next run is silent.
 fn assert_first_run_reports_skipped_file(command: &str) {
     let repo = DdbTestRepo::init();
     let id = create(&repo, "Valid", "Valid body.");
@@ -202,12 +247,17 @@ fn assert_first_run_reports_skipped_file(command: &str) {
     commit_poison_doogat(&repo);
 
     let out = run(&repo, &[command, &id]);
+    let again = run(&repo, &[command, &id]);
 
     assert!(out.status.success(), "{command} failed: {out:?}");
     assert_eq!(out.stdout, stored_bytes(&repo, &id));
     let warnings = warning_lines(&out);
-    assert_eq!(warnings.len(), 1, "{out:?}");
-    assert!(warnings[0].starts_with(SKIPPED_PREFIX), "{warnings:?}");
+    assert_eq!(warnings.len(), 1, "first: {out:?}\nsecond: {again:?}");
+    assert_skipped_poison_line(&warnings[0]);
+
+    assert!(again.status.success(), "{command} failed: {again:?}");
+    assert_eq!(again.stdout, out.stdout);
+    assert!(warning_lines(&again).is_empty(), "{command}: {again:?}");
 }
 
 #[test]
@@ -233,7 +283,7 @@ fn first_delete_after_malformed_commit_reports_skipped_file_then_backlink() {
     assert!(out.status.success(), "delete failed: {out:?}");
     let warnings = warning_lines(&out);
     assert_eq!(warnings.len(), 2, "{out:?}");
-    assert!(warnings[0].starts_with(SKIPPED_PREFIX), "{warnings:?}");
+    assert_skipped_poison_line(&warnings[0]);
     assert_eq!(warnings[1], broken_backlink_line(&linker));
     assert!(out.stdout.is_empty(), "unexpected stdout: {out:?}");
     assert!(!repo.path().join(format!("ddb/{target}.md")).exists());
@@ -248,9 +298,7 @@ fn unknown_id_fails_with_empty_stdout() {
     let unknown = format!("19{}", &id[2..]);
 
     for command in ["read", "get", "delete"] {
-        let out = run(&repo, &[command, &unknown]);
-        assert!(!out.status.success(), "{command} succeeded: {out:?}");
-        assert!(out.stdout.is_empty(), "{command} stdout: {out:?}");
+        assert_fails_naming_id(&run(&repo, &[command, &unknown]), &unknown);
     }
     assert_eq!(stored_bytes(&repo, &id), before);
 }
@@ -262,9 +310,7 @@ fn read_and_get_of_malformed_doogat_fail_with_empty_stdout() {
     commit_poison_doogat(&repo);
 
     for command in ["read", "get"] {
-        let out = run(&repo, &[command, POISON_ID]);
-        assert!(!out.status.success(), "{command} succeeded: {out:?}");
-        assert!(out.stdout.is_empty(), "{command} stdout: {out:?}");
+        assert_fails_naming_id(&run(&repo, &[command, POISON_ID]), POISON_ID);
 
         let out = run(&repo, &[command, &valid]);
         assert!(out.status.success(), "{command} failed: {out:?}");
