@@ -963,3 +963,19 @@
 {"id":"bf476b95","ended_at":1798277511,"elapsed_s":12,"outcome":"error","detail":"sonnet-run.sh: OAuth refresh failed (Keychain); same prompt sent to a native sonnet reviewer"}
 {"id":"bf476b95","ended_at":1798277538,"elapsed_s":39,"outcome":"ok","detail":"native sonnet reviewer, 2 LOW"}
 {"kind":"handoff","site":"build","edge":"leave","at":1798277575,"phase":"build","prd":"00175-route-read-delete-through-contract-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798277586,"phase":"build","prd":"00175-route-read-delete-through-contract-v1.md"}
+{"id":"d6825004","kind":"tess","task":"2","queued_at":1798277690,"prompt_bytes":10920}
+{"id":"d6825004","ended_at":1798277913,"elapsed_s":223,"outcome":"ok","detail":null}
+{"id":"1e32b908","kind":"devon","task":"2","queued_at":1798277934,"prompt_bytes":4686}
+{"id":"1e32b908","ended_at":1798278159,"elapsed_s":225,"outcome":"ok","detail":null}
+{"id":"0bd2313e","kind":"tess","task":"2","queued_at":1798278176,"prompt_bytes":10561}
+{"id":"0bd2313e","ended_at":1798278292,"elapsed_s":116,"outcome":"ok","detail":null}
+{"id":"ba37488c","kind":"ivan","task":"2","queued_at":1798278301,"prompt_bytes":25912}
+{"id":"ba37488c","ended_at":1798278428,"elapsed_s":127,"outcome":"ok","detail":null}
+{"id":"f4d8ec24","kind":"deslop","task":"2","queued_at":1798278460,"prompt_bytes":13036}
+{"id":"f4d8ec24","ended_at":1798278482,"elapsed_s":22,"outcome":"ok","detail":null}
+{"id":"b31fcfc6","kind":"pat","task":"2","queued_at":1798278488,"prompt_bytes":53286}
+{"id":"b31fcfc6","ended_at":1798278532,"elapsed_s":44,"outcome":"error","detail":null}
+{"id":"330e8747","kind":"pat","task":"2","queued_at":1798278537,"prompt_bytes":41090}
+{"id":"330e8747","ended_at":1798278576,"elapsed_s":39,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798278616,"phase":"build","prd":"00175-route-read-delete-through-contract-v1.md"}

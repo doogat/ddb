@@ -152,7 +152,7 @@ Engram re-queried 2026-08-16 (fifth run, topic `master Migrate smoke/integration
 
 ## GitHub State (refreshed 2026-12-26)
 
-- 0 open issues, 0 open PRs, master only. Latest release v0.2.7; 695 unreleased commits. Local master equals origin/master at 78c0d82.
+- 0 open issues, 0 open PRs. Latest release v0.2.7; 695 unreleased commits. origin/master is at 78c0d82; local master is ahead (00175 task commits plus release fix 428b6da of another session). Another session owns `origin/feature/upgrade-git2-0-22`.
 - Latest Test, CodeQL and Docs runs: success. Last failed Test (51782356592, fc8482b): only `concurrent_cold_start_creates_bootstrap_the_index_and_lose_no_commit` (`no such table: _ddb_fts`), the known flake that PRD 00248 owns.
 - Nightly 51772077281 (9956580) red: `macos-full` got no runner; the four other jobs passed. Third night in a row, not a ddb defect.
 - Disk: 22 GB free, `target/` 54 GB (measured 2026-12-26 09:12 UTC).
