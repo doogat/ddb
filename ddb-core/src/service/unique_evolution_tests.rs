@@ -155,6 +155,13 @@ fn add_unique(svc: &mut DoogatService, cols: &str) -> Result<SqlResult> {
     svc.execute_sql(&format!("ALTER TABLE widget ADD UNIQUE ({cols})"))
 }
 
+/// Asserts that the add succeeds and that all `rows` widgets are still there.
+fn assert_add_accepted(svc: &mut DoogatService, cols: &str, rows: usize) {
+    let result = add_unique(svc, cols);
+    assert!(result.is_ok(), "{cols}: {result:?}");
+    assert_eq!(select(svc, "SELECT id FROM widget").len(), rows, "{cols}");
+}
+
 #[test]
 fn add_unique_rejects_duplicates_held_only_in_frontmatter() {
     let (_tmp, mut svc) = widgets_with_undeclared_duplicate_code();
@@ -243,6 +250,16 @@ fn raw_add_unique_reports_unique_violation() {
         .expect_err("expected an error: both rows hold label dup");
 
     assert_eq!(unique_violation(err), rejected_add("label", 1));
+}
+
+#[test]
+fn add_unique_ignores_equal_values_in_documents_of_another_type() {
+    let (_tmp, mut svc, _) = widget_with_labels(&["dup"]);
+    svc.execute_sql("CREATE TABLE gadget (label VARCHAR(255))")
+        .unwrap();
+    insert(&mut svc, "INSERT INTO gadget (label) VALUES ('dup')");
+
+    assert_add_accepted(&mut svc, "label", 1);
 }
 
 #[test]
@@ -335,9 +352,9 @@ fn add_unique_exempts_tuples_with_a_null_member() {
         &["a: x\nb: y\nother: one\n", "a: x\nb: y\nother: two\n"],
     );
 
-    add_unique(&mut svc, "a, empty").expect("the second member is NULL in both rows");
-    add_unique(&mut svc, "empty, a").expect("the first member is NULL in both rows");
-    add_unique(&mut svc, "a, other").expect("the rows differ in the second member");
+    assert_add_accepted(&mut svc, "a, empty", 3);
+    assert_add_accepted(&mut svc, "empty, a", 3);
+    assert_add_accepted(&mut svc, "a, other", 3);
 
     let err = add_unique(&mut svc, "a, b")
         .expect_err("expected an error: the rows are equal in both columns");
@@ -345,25 +362,85 @@ fn add_unique_exempts_tuples_with_a_null_member() {
 }
 
 #[test]
-fn add_unique_compares_values_with_the_column_type() {
+fn add_unique_compares_every_member_of_a_tuple_separately() {
     let (_tmp, mut svc) = widget_with_raw_rows(
-        "int_same INTEGER, int_diff INTEGER, real_same REAL, real_diff REAL, \
-         bool_same BOOLEAN, bool_diff BOOLEAN, text_same VARCHAR(255), text_diff VARCHAR(255)",
+        "a VARCHAR(255), b VARCHAR(255), other VARCHAR(255), p VARCHAR(255), q VARCHAR(255)",
         &[
-            "int_same: \"1\"\nint_diff: \"1\"\nreal_same: \"1.5\"\nreal_diff: \"1.5\"\n\
-             bool_same: true\nbool_diff: true\ntext_same: \"01\"\ntext_diff: \"1\"\n",
-            "int_same: \"01\"\nint_diff: \"10\"\nreal_same: \"1.50\"\nreal_diff: \"1.7\"\n\
-             bool_same: true\nbool_diff: false\ntext_same: \"01\"\ntext_diff: \"01\"\n",
+            "a: x\nb: y\nother: one\np: \"x,y\"\nq: \"z\"\n",
+            "a: x\nb: y\nother: two\np: \"x\"\nq: \"y,z\"\n",
         ],
     );
 
-    for col in ["int_same", "real_same", "bool_same", "text_same"] {
+    assert_add_accepted(&mut svc, "a, b, other", 3);
+    assert_add_accepted(&mut svc, "p, q", 3);
+
+    let err = add_unique(&mut svc, "a, b")
+        .expect_err("expected an error: the rows are equal in both columns");
+    assert_eq!(unique_violation(err), rejected_add("a, b", 1));
+}
+
+/// `title` is a core field, `note` is a body section, `owner` is a reference.
+#[test]
+fn add_unique_rejects_duplicates_in_title_body_and_reference_columns() {
+    let (_tmp, mut svc) = fresh_service();
+    svc.execute_sql("CREATE TABLE gadget (label VARCHAR(255))")
+        .unwrap();
+    let owner = insert(&mut svc, "INSERT INTO gadget (label) VALUES ('owner')");
+    svc.execute_sql(
+        "CREATE TABLE widget (title VARCHAR(255), note TEXT, \
+         owner VARCHAR(255) REFERENCES gadget(id))",
+    )
+    .unwrap();
+    for _ in 0..2 {
+        let id = insert(
+            &mut svc,
+            &format!("INSERT INTO widget (title, note, owner) VALUES ('T', 'N', '{owner}')"),
+        );
+        let text = read_doc(&svc, &id);
+        assert!(text.contains("## note\n\nN\n"), "{text}");
+        assert!(text.contains(&format!("- owner:: [[{owner}]]")), "{text}");
+    }
+
+    for col in ["title", "note", "owner"] {
         let err = add_unique(&mut svc, col).expect_err(&format!("{col} must hold duplicates"));
         assert_eq!(unique_violation(err), rejected_add(col, 1));
     }
-    for col in ["int_diff", "real_diff", "bool_diff", "text_diff"] {
-        let result = add_unique(&mut svc, col);
-        assert!(result.is_ok(), "{col}: {result:?}");
+}
+
+#[test]
+fn add_unique_compares_values_with_the_column_type() {
+    let (_tmp, mut svc) = widget_with_raw_rows(
+        "int_same INTEGER, int_diff INTEGER, real_same REAL, real_diff REAL, \
+         bool_same BOOLEAN, bool_diff BOOLEAN, text_same VARCHAR(255), text_diff VARCHAR(255), \
+         int_word INTEGER, text_case VARCHAR(255)",
+        &[
+            "int_same: \"1\"\nint_diff: \"1\"\nreal_same: \"1.5\"\nreal_diff: \"1.5\"\n\
+             bool_same: true\nbool_diff: true\ntext_same: \"01\"\ntext_diff: \"1\"\n\
+             int_word: abc\ntext_case: Dup\n",
+            "int_same: \"01\"\nint_diff: \"10\"\nreal_same: \"1.50\"\nreal_diff: \"1.7\"\n\
+             bool_same: true\nbool_diff: false\ntext_same: \"01\"\ntext_diff: \"01\"\n\
+             int_word: abc\ntext_case: dup\n",
+        ],
+    );
+
+    for col in [
+        "int_same",
+        "real_same",
+        "bool_same",
+        "text_same",
+        "int_word",
+    ] {
+        let err = add_unique(&mut svc, col).expect_err(&format!("{col} must hold duplicates"));
+        assert_eq!(unique_violation(err), rejected_add(col, 1));
+    }
+    for col in [
+        "int_diff",
+        "real_diff",
+        "bool_diff",
+        "text_diff",
+        "text_case",
+    ] {
+        assert_add_accepted(&mut svc, col, 3);
     }
 }
 
@@ -405,6 +482,10 @@ fn add_unique_accepts_data_after_a_buffered_delete_of_the_duplicate() {
         select(&mut svc, "SELECT id FROM widget"),
         vec![vec![ids[1].clone()]]
     );
+    let err = svc
+        .execute_sql("INSERT INTO widget (label) VALUES ('dup')")
+        .expect_err("the committed constraint must reject a second label dup");
+    unique_violation(err);
 }
 
 #[test]
