@@ -1,4 +1,4 @@
-use ddb_core::app_contract::AppOutput;
+use ddb_core::app_contract::{AppOutput, DeleteResult};
 use ddb_core::error::DoogatError;
 use ddb_core::schema_diff::plan::SchemaApplyReport;
 use ddb_core::service::UpsertOutcome;
@@ -51,6 +51,7 @@ no_reload_intent!(
     Option<ParsedDoogat>,
     Vec<ParsedDoogat>,
     AppOutput<ParsedDoogat>,
+    AppOutput<DeleteResult>,
     PaginatedSearchResult,
     Vec<TableSchema>,
     Vec<String>,

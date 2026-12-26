@@ -73,6 +73,23 @@ pub struct WarningJson {
 }
 
 #[derive(Serialize)]
+pub struct BrokenBacklinkJson {
+    pub source_id: String,
+    pub source_path: String,
+}
+
+#[derive(Serialize)]
+pub struct DeleteResultJson {
+    pub broken_backlinks: Vec<BrokenBacklinkJson>,
+}
+
+#[derive(Serialize)]
+pub struct DeleteResponse {
+    pub data: DeleteResultJson,
+    pub warnings: Vec<WarningJson>,
+}
+
+#[derive(Serialize)]
 pub struct SingleResponse {
     pub data: DoogatJson,
     pub warnings: Vec<WarningJson>,
@@ -94,7 +111,7 @@ pub struct SchemaApplyResponse {
 }
 
 /// Map app-contract warnings into the REST `WarningJson` wire shape. Shared by
-/// the create and update handlers so the conversion stays single-sourced.
+/// the create, update and delete handlers so the conversion stays single-sourced.
 fn warnings_to_json(warnings: Vec<ddb_core::app_contract::AppWarning>) -> Vec<WarningJson> {
     warnings
         .into_iter()
@@ -557,9 +574,21 @@ async fn update_doogat(
 async fn delete_doogat(
     Extension(actor): Extension<ActorHandle>,
     Path(id): Path<String>,
-) -> Result<StatusCode, (StatusCode, Json<ErrorBody>)> {
-    actor.delete_doogat(id).await.map_err(rest_error)?;
-    Ok(StatusCode::NO_CONTENT)
+) -> Result<Json<DeleteResponse>, (StatusCode, Json<ErrorBody>)> {
+    let output = actor.delete_doogat(id).await.map_err(rest_error)?;
+    let broken_backlinks = output
+        .value
+        .broken_backlinks
+        .into_iter()
+        .map(|b| BrokenBacklinkJson {
+            source_id: b.source_id,
+            source_path: b.source_path,
+        })
+        .collect();
+    Ok(Json(DeleteResponse {
+        data: DeleteResultJson { broken_backlinks },
+        warnings: warnings_to_json(output.warnings),
+    }))
 }
 
 async fn apply_schema(

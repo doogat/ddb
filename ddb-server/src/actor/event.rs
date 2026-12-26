@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use chrono::Utc;
-use ddb_core::app_contract::AppOutput;
+use ddb_core::app_contract::{AppOutput, DeleteResult};
 use ddb_core::error::DoogatError;
 use ddb_core::schema_diff::plan::SchemaApplyReport;
 use ddb_core::service::UpsertOutcome;
@@ -79,7 +79,7 @@ fn emit_deleted_if<T>(bus: &EventBus, intent: &EventIntent, result: &Result<T, D
 /// Implement [`IntentEmit`] for verb return types that emit only under `Deleted`
 /// (reads, counts, SQL results, attachment info, maintenance reports, ...). A
 /// mutating verb that returns one of these payload types (e.g. `delete` returns
-/// `ActorResult<()>`) still emits via the `Deleted` intent.
+/// `ActorResult<AppOutput<DeleteResult>>`) still emits via the `Deleted` intent.
 macro_rules! no_emit_intent {
     ($($ty:ty),* $(,)?) => {
         $(
@@ -98,6 +98,7 @@ no_emit_intent!(
     i64,
     ParsedDoogat,
     Option<ParsedDoogat>,
+    AppOutput<DeleteResult>,
     PaginatedSearchResult,
     SqlResult,
     Vec<SqlResult>,

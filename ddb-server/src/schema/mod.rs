@@ -80,6 +80,8 @@ pub fn build_schema(
         .register(q.broken_sequence_type)
         .register(s.change_event_type)
         .register(m.sync_result_type)
+        .register(m.delete_result_type)
+        .register(m.broken_backlink_type)
         .register(m.singleton_conflict_type)
         .register(m.collision_loser_kept_verbatim_type)
         .register(m.compact_result_type)

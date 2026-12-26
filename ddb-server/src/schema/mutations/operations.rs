@@ -2,6 +2,7 @@ use async_graphql::dynamic::*;
 use async_graphql::{Name, Value as GqlValue};
 use base64::engine::general_purpose as base64_engine;
 use base64::Engine as _;
+use ddb_core::app_contract::DeleteResult;
 use ddb_core::error::DoogatError;
 use ddb_core::schema_diff::plan::SchemaApplyReport;
 use ddb_core::types::{BatchCreateInput, BatchUpdateInput};
@@ -176,17 +177,40 @@ pub(super) fn build_create_many_field() -> Field {
     )
 }
 
+fn delete_result_to_value(result: &DeleteResult) -> GqlValue {
+    let backlinks: Vec<GqlValue> = result
+        .broken_backlinks
+        .iter()
+        .map(|b| {
+            let mut o = IndexMap::new();
+            o.insert(Name::new("sourceId"), GqlValue::from(b.source_id.as_str()));
+            o.insert(
+                Name::new("sourcePath"),
+                GqlValue::from(b.source_path.as_str()),
+            );
+            GqlValue::Object(o)
+        })
+        .collect();
+    let mut obj = IndexMap::new();
+    obj.insert(Name::new("brokenBacklinks"), GqlValue::List(backlinks));
+    GqlValue::Object(obj)
+}
+
 pub(super) fn build_delete_doogat_field() -> Field {
-    Field::new("deleteDoogat", TypeRef::named_nn(TypeRef::BOOLEAN), |ctx| {
+    Field::new("deleteDoogat", TypeRef::named_nn("DeleteResult"), |ctx| {
         FieldFuture::new(async move {
             let a = ctx.data::<ActorHandle>()?;
             let id = ctx.args.try_get("id")?.string()?.to_string();
-            a.delete_doogat(id).await.map_err(to_graphql_error)?;
-            Ok(Some(FieldValue::value(GqlValue::from(true))))
+            let output = a
+                .delete_doogat(id)
+                .await
+                .map_err(|e| to_graphql_error_from_app(e.into()))?;
+            forward_warnings(&ctx, &output.warnings);
+            Ok(Some(FieldValue::owned_any(delete_result_to_value(&output.value))))
         })
     })
     .argument(InputValue::new("id", TypeRef::named_nn(TypeRef::ID)).description("The ID of the doogat to delete."))
-    .description("Delete a doogat by ID. Cascades: removes junction table rows referencing this ID and cleans dangling wikilinks. All changes in a single atomic commit.")
+    .description("Delete a doogat by ID. Cascades: removes junction table rows referencing this ID and cleans dangling wikilinks. Returns the broken backlinks that the deletion created. All changes in a single atomic commit.")
 }
 
 pub(super) fn build_attach_file_field() -> Field {

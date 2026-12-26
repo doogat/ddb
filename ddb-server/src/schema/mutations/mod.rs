@@ -20,6 +20,9 @@ pub(crate) struct MutationOutput {
     /// PRD 00161 T6: applySchema output types.
     pub schema_apply_report_type: Object,
     pub plan_op_report_type: Object,
+    /// PRD 00175: deleteDoogat output types.
+    pub delete_result_type: Object,
+    pub broken_backlink_type: Object,
     pub attach_input: InputObject,
 }
 
@@ -60,6 +63,8 @@ pub(crate) fn build_mutation_fields(type_schemas: &[TableSchema]) -> MutationOut
         upsert_result_type: types::build_upsert_result_type(),
         schema_apply_report_type: types::build_schema_apply_report_type(),
         plan_op_report_type: types::build_plan_op_report_type(),
+        delete_result_type: types::build_delete_result_type(),
+        broken_backlink_type: types::build_broken_backlink_type(),
         attach_input: types::build_attach_input(),
     }
 }

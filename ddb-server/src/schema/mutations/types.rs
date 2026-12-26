@@ -156,6 +156,23 @@ pub(super) fn build_upsert_result_type() -> Object {
         .field(simple_field("created", TypeRef::named_nn(TypeRef::BOOLEAN)))
 }
 
+// -- DeleteResult + BrokenBacklink output types (PRD 00175) --
+pub(super) fn build_broken_backlink_type() -> Object {
+    Object::new("BrokenBacklink")
+        .description("A backlink left dangling by a delete because its source still references the removed doogat.")
+        .field(simple_field("sourceId", TypeRef::named_nn(TypeRef::ID)))
+        .field(simple_field("sourcePath", TypeRef::named_nn(TypeRef::STRING)))
+}
+
+pub(super) fn build_delete_result_type() -> Object {
+    Object::new("DeleteResult")
+        .description("Result of deleting a doogat.")
+        .field(simple_field(
+            "brokenBacklinks",
+            TypeRef::named_nn_list_nn("BrokenBacklink"),
+        ))
+}
+
 // -- SchemaApplyReport + PlanOpReport output types (PRD 00161 T6) --
 pub(super) fn build_plan_op_report_type() -> Object {
     Object::new("PlanOpReport")

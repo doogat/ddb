@@ -9,7 +9,10 @@ pub use reload_signal::{ReloadIntent, ReloadSignal};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use ddb_core::app_contract::{AppOutput, CreateCommand, UnregisteredTypePolicy, UpdateCommand};
+use ddb_core::app_contract::{
+    AppOutput, CreateCommand, DeleteCommand, DeleteResult, ReadCommand, UnregisteredTypePolicy,
+    UpdateCommand,
+};
 use ddb_core::error::DoogatError;
 use ddb_core::schema_diff::plan::SchemaApplyReport;
 use ddb_core::service::DoogatService;
@@ -337,7 +340,7 @@ impl ActorHandle {
         .await
     }
 
-    pub async fn delete_doogat(&self, id: String) -> ActorResult<()> {
+    pub async fn delete_doogat(&self, id: String) -> ActorResult<AppOutput<DeleteResult>> {
         let doogat_type: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
         let doogat_type_for_closure = doogat_type.clone();
         self.call(
@@ -347,15 +350,19 @@ impl ActorHandle {
             },
             ReloadIntent::None,
             move |svc| {
-                let resolved = svc
-                    .get_doogat_parsed(&id)
-                    .ok()
-                    .and_then(|z| z.meta.doogat_type);
+                // `read`, not `get_doogat_parsed`: its freshness check consumes the
+                // reindex warnings, so they must be carried over to the output.
+                let (resolved, mut warnings) = match svc.read(ReadCommand { id: id.clone() }) {
+                    Ok(output) => (output.value.doogat.meta.doogat_type, output.warnings),
+                    Err(_) => (None, Vec::new()),
+                };
                 *doogat_type_for_closure
                     .lock()
                     .unwrap_or_else(|e| e.into_inner()) = resolved;
-                svc.delete_doogat(&id, &format!("delete doogat {id}"))
-                    .map(|_broken| ())
+                let mut output = svc.delete(DeleteCommand { id, message: None })?;
+                warnings.append(&mut output.warnings);
+                output.warnings = warnings;
+                Ok(output)
             },
         )
         .await
