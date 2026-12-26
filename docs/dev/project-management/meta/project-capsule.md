@@ -66,7 +66,7 @@ Generated: 2026-12-26 (00175 entering build; full catchup). Older architecture a
 ### Current (2026-12-26)
 
 - [x] 00186 offline-sdl-export-and-capability-handshake-v1 (2 cycles, in `done/`). Open HIGH: `ddb schema sdl` commits a migration in a non-ddb git repo (hold stub 00256).
-- [ ] 00175 route-read-delete-through-contract-v1 (IN PROGRESS, in `wip/`): resumed after the PRD tree was completed. The PRD section "Corrections to the design" wins over the design text; planner notes in `autopilot/split-notes/00175-route-read-delete-through-contract-v1.md`.
+- [x] 00175 route-read-delete-through-contract-v1 (2 cycles, in `done/`). One MEDIUM deferred: typedef names can collide with fixed GraphQL types.
 - [x] 00250 schema-apply-string-default-round-trips-v1 (2 cycles, in `done/`). One MEDIUM deferred: unquoted YAML scalar defaults are dropped on parse (`schema_parse.rs:43`).
 - [x] 00251 schema-apply-title-template-v1 (2 cycles, in `done/`). Four deferred items in the batch deferred JSON; hold stub 00257 (body-column rename rewrites headings that share a prefix).
 - [ ] 00252 harden-unique-together-evolution-v1 (in `backlog/`, next after 00175; its REST leg uses the `driver_rest.rs` that 00175 builds).

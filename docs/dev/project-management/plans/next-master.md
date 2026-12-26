@@ -117,7 +117,7 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Measured 2026-12-25 10:25: the same test failed two more Test runs (51755776748 on abc898d, 51757531794 on 81fa0a6; 642 passed, 1 failed). That is 3 of the 9 Test runs since 2026-12-24.
   Measured 2026-12-25 13:08 CET: the Test run on 9956580 passed, so 3 of the 10 completed Test runs since 2026-12-24 failed on this test.
   Measured 2026-12-26: 4 of the 12 completed Test runs since 2026-12-24 failed on this test. The newest is run 51782356592 on fc8482b.
-  State 2026-12-26: 00186, 00250 and 00251 are done. The loop builds 00175; 00252 is in backlog.
+  State 2026-12-26: 00175, 00186, 00250 and 00251 are done. 00252 is next in the loop.
   The release includes 428b6da: the macOS files link OpenSSL statically. Before it, the macOS download started only on a host with Homebrew `openssl@3`. The release job checks the links with `otool -L`.
   After the release and the step "Land the git2 0.22 upgrade": start the loop again (`autoclaude`, by the user). The tag opens the gate of the other backlog PRDs.
 - [ ] Land the git2 0.22 upgrade on master (waiting for the release v0.2.8)
