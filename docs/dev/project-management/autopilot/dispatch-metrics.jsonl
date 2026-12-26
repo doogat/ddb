@@ -1129,3 +1129,8 @@
 {"id":"999f8d88","ended_at":1798297317,"elapsed_s":693,"outcome":"ok","detail":null}
 {"id":"afbb801e","ended_at":1798297317,"elapsed_s":50,"outcome":"error","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798297334,"phase":"review","prd":"00252-harden-unique-together-evolution-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798297350,"phase":"build","prd":"00252-harden-unique-together-evolution-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798297357,"phase":"review","prd":"00252-harden-unique-together-evolution-v1.md"}
+{"id":"7212fbf5","kind":"pat","task":"7","queued_at":1798297523,"prompt_bytes":6349}
+{"id":"7212fbf5","ended_at":1798297538,"elapsed_s":15,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798299046,"phase":"done","prd":"00252-harden-unique-together-evolution-v1.md"}
