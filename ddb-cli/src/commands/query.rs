@@ -97,10 +97,7 @@ pub(crate) fn search(
 }
 
 pub(crate) fn get(repo: &std::path::Path, id: &str) -> ddb_core::error::Result<()> {
-    let svc = DoogatService::open(repo)?;
-    let content = svc.read_doogat(id)?;
-    out!("{content}")?;
-    Ok(())
+    super::crud::read(repo, id)
 }
 
 pub(crate) fn scan(

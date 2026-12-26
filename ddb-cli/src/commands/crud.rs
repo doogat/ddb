@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 
-use ddb_core::app_contract::{CreateCommand, UnregisteredTypePolicy, UpdateCommand};
+use ddb_core::app_contract::{
+    CreateCommand, DeleteCommand, ReadCommand, UnregisteredTypePolicy, UpdateCommand,
+};
 use ddb_core::service::DoogatService;
 use ddb_core::types::ConflictAction;
 
@@ -73,8 +75,10 @@ pub(crate) fn create(
 
 pub(crate) fn read(repo: &std::path::Path, id: &str) -> ddb_core::error::Result<()> {
     let svc = DoogatService::open(repo)?;
-    let content = svc.read_doogat(id)?;
-    out!("{content}")?;
+    let output = svc.read(ReadCommand { id: id.to_string() })?;
+    out!("{}", output.value.raw_content)?;
+    crate::warnings::write_warnings(&output.warnings, &mut std::io::stderr())
+        .unwrap_or_else(|e| eprintln!("warning write failed: {e}"));
     Ok(())
 }
 
@@ -123,16 +127,12 @@ pub(crate) fn update(repo: &std::path::Path, args: UpdateArgs) -> ddb_core::erro
 
 pub(crate) fn delete(repo: &std::path::Path, id: &str) -> ddb_core::error::Result<()> {
     let svc = DoogatService::open(repo)?;
-    let broken = svc.delete_doogat(id, &format!("delete doogat {id}"))?;
-    if !broken.is_empty() {
-        eprintln!(
-            "warning: {} doogat(s) have broken backlinks after deleting {id}:",
-            broken.len()
-        );
-        for (src_id, src_path) in &broken {
-            eprintln!("  - {src_id} ({src_path})");
-        }
-    }
+    let output = svc.delete(DeleteCommand {
+        id: id.to_string(),
+        message: None,
+    })?;
+    crate::warnings::write_warnings(&output.warnings, &mut std::io::stderr())
+        .unwrap_or_else(|e| eprintln!("warning write failed: {e}"));
     Ok(())
 }
 
