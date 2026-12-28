@@ -1172,3 +1172,21 @@
 {"id":"cfaee177","ended_at":1798464721,"elapsed_s":692,"outcome":"ok","detail":null}
 {"id":"9a3cada6","ended_at":1798464721,"elapsed_s":78,"outcome":"error","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798464732,"phase":"review","prd":"00268-quote-frontmatter-text-that-yaml-misreads-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798464753,"phase":"review","prd":"00268-quote-frontmatter-text-that-yaml-misreads-v1.md"}
+{"id":"8889e9cf","kind":"tess","task":"4","queued_at":1798464794,"prompt_bytes":15168}
+{"id":"8889e9cf","ended_at":1798464854,"elapsed_s":60,"outcome":"ok","detail":null}
+{"id":"a173f584","kind":"ivan","task":"4","queued_at":1798464872,"prompt_bytes":18142}
+{"id":"a173f584","ended_at":1798464957,"elapsed_s":85,"outcome":"ok","detail":null}
+{"id":"96e1a14e","kind":"pat","task":"4","queued_at":1798464987,"prompt_bytes":16918}
+{"id":"96e1a14e","ended_at":1798465040,"elapsed_s":53,"outcome":"ok","detail":"native fallback: nested claude runner failed OAuth refresh"}
+{"id":"3d37f8fe","kind":"ivan","task":"4","queued_at":1798465048,"prompt_bytes":5111}
+{"id":"3d37f8fe","ended_at":1798465174,"elapsed_s":126,"outcome":"ok","detail":null}
+{"id":"26cb32e1","kind":"pat","task":"4","queued_at":1798465185,"prompt_bytes":9429}
+{"id":"26cb32e1","ended_at":1798465232,"elapsed_s":47,"outcome":"ok","detail":null}
+{"id":"cb3a2a78","kind":"deslop","task":"4","queued_at":1798465256,"prompt_bytes":1859}
+{"id":"cb3a2a78","ended_at":1798465276,"elapsed_s":20,"outcome":"ok","detail":null}
+{"id":"8dda1d81","kind":"pat","task":"5","queued_at":1798465304,"prompt_bytes":8604}
+{"id":"8dda1d81","ended_at":1798465316,"elapsed_s":12,"outcome":"ok","detail":null}
+{"id":"40272121","kind":"pat","task":"6","queued_at":1798465377,"prompt_bytes":12796}
+{"id":"40272121","ended_at":1798465396,"elapsed_s":19,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798467009,"phase":"review","prd":"00268-quote-frontmatter-text-that-yaml-misreads-v1.md"}

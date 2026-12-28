@@ -19,3 +19,14 @@
 - In the sync scenario both nodes change their own second field, as the design says.
 - The sync scenario writes the document with plain git, so the old writer cannot fail it early.
 - Open (Pat, LOW): the scenario repeats a git spawn-and-assert block.
+
+## 4: [D1] crdt_resolver/frontmatter.rs (rework cycle 1)
+
+- Tag order after a merge is not specified; a new spelling with the same numeric value is a real edit.
+- Merge output quotes number-like or bool-like text in `id`, `title`, `date` and `type`; both sync paths re-serialize it.
+- A `!tag`ged scalar in a text field is replaced by its source string.
+- The merge lists tags without the two-space indent.
+
+## 6: [D1] parser/tests.rs (rework cycle 1)
+
+- Open (Pat, LOW): `parser/tests.rs` is still about 1315 lines, over the 800-line limit, from content older than this PRD.
