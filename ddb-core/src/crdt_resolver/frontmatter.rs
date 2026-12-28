@@ -99,6 +99,10 @@ pub(super) fn parse_zones(content: &str) -> Result<Doogat> {
     parser::split_zones(content)
 }
 
+/// Prefix of merge text that holds serialized YAML instead of plain text.
+/// It keeps null apart from the text `null`, and `"123"` apart from `123`.
+const YAML_MARKER: &str = "\0yaml:";
+
 /// A frontmatter value: either a scalar string or a list of strings.
 #[derive(Debug, Clone, PartialEq)]
 enum FmValue {
@@ -178,7 +182,7 @@ pub fn merge_frontmatter(ancestor: &str, ours: &str, theirs: &str) -> Result<(St
     }
 
     let doc_bytes = doc_ours.save();
-    Ok((map_to_yaml(&merged), doc_bytes))
+    Ok((map_to_yaml(&merged)?, doc_bytes))
 }
 
 /// Partition an FmValue map into scalar and list components.
@@ -292,26 +296,15 @@ fn yaml_to_map(yaml: &str) -> Result<BTreeMap<String, FmValue>> {
                 other => serde_yaml::to_string(&other)?.trim().to_string(),
             };
             let val = match &v {
-                serde_yaml::Value::Sequence(seq) => {
-                    let items: Vec<String> = seq
-                        .iter()
-                        .map(|item| match item {
-                            serde_yaml::Value::String(s) => s.clone(),
-                            other => serde_yaml::to_string(other)
-                                .unwrap_or_default()
-                                .trim()
-                                .to_string(),
-                        })
-                        .collect();
-                    FmValue::List(items)
-                }
-                serde_yaml::Value::String(s) => FmValue::Scalar(s.clone()),
-                other => FmValue::Scalar(
-                    serde_yaml::to_string(other)
-                        .unwrap_or_default()
-                        .trim()
-                        .to_string(),
+                serde_yaml::Value::Sequence(seq) => FmValue::List(
+                    seq.iter()
+                        .map(|item| value_to_text(item, key == "tags"))
+                        .collect::<Result<_>>()?,
                 ),
+                other => {
+                    let is_text_field = matches!(key.as_str(), "id" | "title" | "date" | "type");
+                    FmValue::Scalar(value_to_text(other, is_text_field)?)
+                }
             };
             map.insert(key, val);
         }
@@ -319,12 +312,52 @@ fn yaml_to_map(yaml: &str) -> Result<BTreeMap<String, FmValue>> {
     Ok(map)
 }
 
-fn map_to_yaml(map: &BTreeMap<String, FmValue>) -> String {
+/// Encode a YAML value as merge text, behind [`YAML_MARKER`] when plain text would lose its type.
+/// The parser reads a text field as a string whatever its quoting, so there `"123"` equals `123`.
+fn value_to_text(value: &serde_yaml::Value, is_text_field: bool) -> Result<String> {
+    use serde_yaml::Value;
+    let marked = match value {
+        Value::String(s) => {
+            s.starts_with('\0')
+                || match serde_yaml::from_str(s) {
+                    Ok(Value::Null) => true,
+                    Ok(Value::Bool(_) | Value::Number(_)) => !is_text_field,
+                    _ => false,
+                }
+        }
+        Value::Bool(_) | Value::Number(_) => false,
+        _ => true,
+    };
+    match value {
+        _ if marked => Ok(format!("{YAML_MARKER}{}", serde_yaml::to_string(value)?)),
+        Value::String(s) => Ok(s.clone()),
+        other => Ok(serde_yaml::to_string(other)?.trim().to_string()),
+    }
+}
+
+/// Write `value` as the one-entry YAML mapping `{key: value}`.
+fn yaml_entry(key: &str, value: serde_yaml::Value) -> Result<String> {
+    let entry = serde_yaml::Mapping::from_iter([(key.into(), value)]);
+    Ok(serde_yaml::to_string(&entry)?)
+}
+
+fn map_to_yaml(map: &BTreeMap<String, FmValue>) -> Result<String> {
     let mut out = String::new();
     for (k, v) in map {
         match v {
-            FmValue::Scalar(s) => {
-                out.push_str(&format!("{k}: {}\n", crate::parser::yaml_quote(s)));
+            FmValue::Scalar(s) => match s.strip_prefix(YAML_MARKER) {
+                Some(yaml) => out.push_str(&yaml_entry(k, serde_yaml::from_str(yaml)?)?),
+                None => out.push_str(&format!("{k}: {}\n", crate::parser::yaml_quote(s))),
+            },
+            FmValue::List(items) if items.iter().any(|i| i.starts_with(YAML_MARKER)) => {
+                let mut seq = Vec::new();
+                for item in items {
+                    seq.push(match item.strip_prefix(YAML_MARKER) {
+                        Some(yaml) => serde_yaml::from_str(yaml)?,
+                        None => serde_yaml::from_str(&crate::parser::yaml_quote(item))?,
+                    });
+                }
+                out.push_str(&yaml_entry(k, serde_yaml::Value::Sequence(seq))?);
             }
             FmValue::List(items) => {
                 out.push_str(&format!("{k}:\n"));
@@ -334,7 +367,7 @@ fn map_to_yaml(map: &BTreeMap<String, FmValue>) -> String {
             }
         }
     }
-    out
+    Ok(out)
 }
 
 fn apply_scalar_diff(
