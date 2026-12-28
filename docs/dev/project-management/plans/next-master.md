@@ -100,13 +100,13 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Order: the drafts are in a gitignored folder of this computer only, so save them before the release work.
   Done 2026-12-26: PRDs 00260 to 00266, in the order above (166623f). The discovery review step was skipped on purpose. PRD 00267 is new: it covers hold stubs 00258 and 00259, both reproduced with the built binary.
   PRDs 00264, 00266 and 00267 close the hold stubs 00257, 00256, and 00258 with 00259.
->>> - [ ] Run PRD 00268 quote-frontmatter-text-that-yaml-misreads
+- [x] Run PRD 00268 quote-frontmatter-text-that-yaml-misreads
   Why: data loss, reproduced 2026-12-28. An edit to a title such as `"Quoted" text` hides the document, and a sync conflict on a document with such a title drops the edits of one device.
   Source: jink `docs/dev/project-management/audit-results/agoge-2026-12-28.md`, "Causes in ddb". Saved in 1c14d32, scope: repo. No discovery document.
   Decided by the maintainer on 2026-12-28: this repair goes into v0.2.8. Its `eligibility:` line is deleted. All other backlog PRDs still wait for the tag v0.2.8.
   Do: `autoclaude` in this repository. No commits here while the loop runs. Push master after the loop.
   Order: before the nightly check, because the nightly must be green on a commit that contains this repair. Do not cut v0.2.8 before this PRD is in `prds/done/`.
-- [ ] Check that the nightly is green on master (waiting for the scheduled nightly)
+>>> - [ ] Check that the nightly is green on master (waiting for the scheduled nightly)
   Wait check: `gh api repos/doogat/ddb/commits/master/status --jq ".statuses[] | select(.state == \"success\") | .context" | rg -q full-validation/passed`
   Nightly 51306610353 (2026-12-23) and 51565850129 (2026-12-24), both on 5b83de5: `macos-full` was cancelled after 15 minutes with no step.
   Annotation: "The job was not acquired by Runner of type hosted even after multiple attempts" and a GitHub notice on macOS arm64 capacity. It is not a ddb defect. On 2026-12-22 the same job waited 10 minutes and then ran.
@@ -197,3 +197,7 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
 - [ ] Run PRD 00267 show-every-row-under-a-unique-constraint
 - [ ] Run PRD 00269 search-literal-words-and-or-between-filters
   Why: `node.js`, `C++` and `how-to` give an error, and `OR` between filters gives wrong hits. Same source, same commit. Gated on the tag v0.2.8.
+- [ ] Write a PRD for raw frontmatter keys and unquoted date (from the 00268 review)
+  `ddb update <id> --set '@x=1'` commits a key that YAML cannot read; the document is then "not found" (`parser/yaml_bridge.rs:142`, `crdt_resolver/frontmatter.rs:444`, `:463`).
+  A user column named `date` with `@x` fails, and `# x` is stored as empty (`parser/mod.rs:45`). Records: batch 202612281313 deferred JSON.
+  Give it the `eligibility:` line of the other backlog PRDs: the decision of 2026-12-28 put only 00268 into v0.2.8.

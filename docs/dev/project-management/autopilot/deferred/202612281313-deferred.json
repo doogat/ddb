@@ -1,0 +1,25 @@
+{
+  "batch_id": "202612281313",
+  "items": [
+    {
+      "cycle": 2,
+      "issue": "Outside the PRD's title/tag/type scope, same failure: frontmatter keys are written raw. `ddb update <id> --set '@x=1'` commits `@x: '1'`, returns a YAML error, and the document is then \"not found\". The merge writer also writes keys raw (frontmatter.rs:444 and :463), so a key such as \"a: b\" makes the merge fail.",
+      "severity": "\ud83d\udfe1",
+      "file": "ddb-core/src/parser/yaml_bridge.rs:142",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "type": "deferred_decision",
+      "prd": "00268-quote-frontmatter-text-that-yaml-misreads-v1.md"
+    },
+    {
+      "cycle": 2,
+      "issue": "Outside the PRD's title/tag/type scope: `date` is still written unquoted. With a user column named `date`, SQL INSERT of '@x' fails with a YAML error and '# x' is silently stored as empty. A merged quoted date such as \"- x\" yields unreadable output, so the sync falls back to the last writer.",
+      "severity": "\u26aa",
+      "file": "ddb-core/src/parser/mod.rs:45",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "type": "deferred_decision",
+      "prd": "00268-quote-frontmatter-text-that-yaml-misreads-v1.md"
+    }
+  ]
+}

@@ -65,7 +65,11 @@ Generated: 2026-12-26 (00252 build, task 3; full catchup). Older architecture an
 
 ### Current (2026-12-28)
 
-- [ ] 00268 quote-frontmatter-text-that-yaml-misreads (in `wip/`, batch 202612281313; runs before release v0.2.8). Touches `parser/yaml_bridge.rs::yaml_quote` and `crdt_resolver/frontmatter.rs::map_to_yaml`. Other backlog PRDs stay gated on tag v0.2.8.
+### Batch 202612281313
+
+- [x] 00268 quote-frontmatter-text-that-yaml-misreads (2 cycles, in `done/`). Two deferred items in the batch deferred JSON (raw frontmatter keys, unquoted `date`).
+
+Observations: the batch drained; every backlog PRD is gated on tag v0.2.8.
 - GitHub 2026-12-28: 0 issues, 0 PRs, 782 commits since v0.2.7. Nightly 52094406743 (47ca278) failed on windows-full `ddb-server --lib`; commit 8520752 addresses it, not yet confirmed by CI.
 
 #### Earlier (2026-12-26)
