@@ -108,7 +108,9 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Measured 2026-12-25 13:08 CET: nightly 51772077281 (9956580) is red for the same cause. The four other jobs passed (linux-clippy, linux-core, linux-e2e, windows-full). It is run 1 of the "three more runs" below.
   Measured 2026-12-26: nightly 51932541186 (78c0d82, 10:08 UTC) is green with `macos-full`, so the runner problem is over. It does not cover the commits of PRDs 00175 and 00252.
   Test runs 51951804758 and 51968633018 on those commits are red with `NotFound`: a full rebuild recorded a commit that landed during it as indexed. Fixed in ae7e5f4, with a test that failed on the old code.
-  The next nightly starts at 03:17 UTC on 2026-12-27.
+  Nightly 52094406743 (2026-12-27, 10:23 UTC) is red: one Windows test, `get_doogat_returns_the_stored_file_and_its_parsed_doogat`. All other jobs and Windows tests passed, `macos-full` too.
+  Cause: Git for Windows turned CRLF into LF when the test fixture staged its file. ddb is correct. Fixed in 8520752; the failure was reproduced on macOS with `core.autocrlf=true` and is gone with the fix.
+  The first nightly on 8520752 or later decides. GitHub starts the schedule late (about 10:00 UTC on the last days).
   If the job gets no runner in three more runs, decide on another runner label for `macos-full` in `.github/workflows/full-validation.yml`. Optional, by the user: `gh run rerun <run id> --repo doogat/ddb --failed` (the agent token cannot start runs).
   Order: the release needs a validated commit.
 - [ ] Cut v0.2.8 with dev/bin/release (waiting for a green nightly)
@@ -184,3 +186,9 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
 - [ ] Run PRD 00265 finish-column-drop-and-rename
 - [ ] Run PRD 00266 stop-unrequested-writes
 - [ ] Run PRD 00267 show-every-row-under-a-unique-constraint
+- [ ] Run PRD 00268 quote-frontmatter-text-that-yaml-misreads
+  Why: data loss, reproduced 2026-12-28. An edit to a title such as `"Quoted" text` hides the document, and a sync conflict on a document with such a title drops the edits of one device.
+  Source: jink `docs/dev/project-management/audit-results/agoge-2026-12-28.md`, "Causes in ddb". Saved in 1c14d32, scope: repo. No discovery document.
+  Order: gated on the tag v0.2.8 like the others. To run it before the release, delete its `eligibility:` line (the user decides).
+- [ ] Run PRD 00269 search-literal-words-and-or-between-filters
+  Why: `node.js`, `C++` and `how-to` give an error, and `OR` between filters gives wrong hits. Same source, same commit. Gated on the tag v0.2.8.
