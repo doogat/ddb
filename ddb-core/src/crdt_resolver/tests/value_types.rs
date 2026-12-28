@@ -214,3 +214,181 @@ fn merge_ignores_quoting_in_text_fields() {
         }
     }
 }
+
+/// The text fields, read with a typed target so that `1.10` stays visible.
+#[derive(Debug, serde::Deserialize)]
+struct TextFields {
+    id: String,
+    title: String,
+    date: String,
+    r#type: String,
+    tags: Vec<String>,
+}
+
+fn text_fields_both_ways(ancestor: &str, a: &str, b: &str) -> [TextFields; 2] {
+    [(a, b), (b, a)].map(|(ours, theirs)| {
+        let (merged, _) = merge_frontmatter(ancestor, ours, theirs).unwrap();
+        serde_yaml::from_str(&merged).unwrap_or_else(|e| panic!("{e}\n{merged}"))
+    })
+}
+
+fn sorted(mut tags: Vec<String>) -> Vec<String> {
+    tags.sort();
+    tags
+}
+
+#[test]
+fn merge_keeps_source_text_of_unedited_number_and_bool_like_text_fields() {
+    // Each row: id, title, date, type, then two tags.
+    for [id, title, date, kind, tag_a, tag_b] in [
+        ["1.10", "1e3", "True", "+5", "0x1F", "1.10"],
+        ["0x1F", "True", "+5", "1.10", "1e3", "True"],
+        ["+5", "0x1F", "1.10", "1e3", "+5", "0x1F"],
+        ["1e3", "1.10", "1e3", "True", "True", "1e3"],
+        ["True", "+5", "0x1F", "0x1F", "1.10", "+5"],
+    ] {
+        let doc = |status: &str, owner: &str| {
+            format!(
+                "id: {id}\ntitle: {title}\ndate: {date}\ntype: {kind}\n\
+                 tags:\n  - {tag_a}\n  - {tag_b}\nstatus: {status}\nowner: {owner}"
+            )
+        };
+        let base = doc("open", "nobody");
+        let (a, b) = (doc("closed", "nobody"), doc("open", "alice"));
+        // The empty ancestor has no field at all: both sides added them.
+        for (ancestor, a, b) in [(base.as_str(), &a, &b), ("", &base, &base)] {
+            for merged in text_fields_both_ways(ancestor, a, b) {
+                assert_eq!(merged.id, id);
+                assert_eq!(merged.title, title);
+                assert_eq!(merged.date, date);
+                assert_eq!(merged.r#type, kind);
+                assert_eq!(
+                    sorted(merged.tags),
+                    sorted(vec![tag_a.into(), tag_b.into()])
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn merge_treats_requoting_as_no_edit_but_a_new_spelling_as_one() {
+    let doc = |text: &str, tags: &str, owner: &str| {
+        format!(
+            "id: {text}\ntitle: {text}\ndate: {text}\ntype: {text}\n\
+             tags: [{tags}]\nowner: {owner}"
+        )
+    };
+    // Each row: ancestor, the other side's spelling, its tags, the expected text.
+    for (ancestor, other, other_tags, expected) in [
+        // Only the quotes differ, against a real rename.
+        ("\"1.10\"", "2.50", "\"1.10\"", "2.50"),
+        ("1.10", "\"2.50\"", "1.10", "2.50"),
+        // Equal as a number, different as text: an edit.
+        ("\"1.10\"", "1.1", "\"1.10\"", "1.1"),
+        // Nothing but quotes changes anywhere.
+        ("\"0x1F\"", "\"0x1F\"", "\"0x1F\"", "0x1F"),
+    ] {
+        let tag = ancestor.trim_matches('"');
+        let requoted_text = if ancestor.starts_with('"') {
+            tag.to_string()
+        } else {
+            format!("\"{tag}\"")
+        };
+        let base = doc(ancestor, ancestor, "nobody");
+        let requoted = doc(&requoted_text, &requoted_text, "nobody");
+        // `1.1` is a new tag that is numerically equal to `1.10`.
+        let edited = doc(other, &format!("{other_tags}, 1.1"), "alice");
+
+        for merged in text_fields_both_ways(&base, &requoted, &edited) {
+            assert_eq!(merged.id, expected);
+            assert_eq!(merged.title, expected);
+            assert_eq!(merged.date, expected);
+            assert_eq!(merged.r#type, expected);
+            assert_eq!(sorted(merged.tags), sorted(vec![tag.into(), "1.1".into()]));
+        }
+    }
+}
+
+#[test]
+fn merge_keeps_every_tag_a_string_when_one_needs_a_marker() {
+    for tags in [
+        &["null", "TRUE", "true"][..],
+        &["1.10", "1.1", "null"][..],
+        &["1.10"][..],
+    ] {
+        let list: Vec<String> = tags.iter().map(|t| format!("\"{t}\"")).collect();
+        let doc = |status: &str, owner: &str| {
+            format!(
+                "tags: [{}]\nstatus: {status}\nowner: {owner}",
+                list.join(", ")
+            )
+        };
+        let merges = merge_both_ways(
+            &doc("open", "nobody"),
+            &doc("closed", "nobody"),
+            &doc("open", "alice"),
+        );
+        for merged in merges {
+            let mut got: Vec<&str> = merged["tags"]
+                .as_sequence()
+                .unwrap()
+                .iter()
+                .map(|t| t.as_str().unwrap_or_else(|| panic!("not text: {t:?}")))
+                .collect();
+            got.sort();
+            let mut expected = tags.to_vec();
+            expected.sort();
+            assert_eq!(got, expected);
+        }
+    }
+}
+
+#[test]
+fn merge_keeps_an_unchanged_empty_list_an_empty_sequence() {
+    let doc = |status: &str, owner: &str| {
+        format!(
+            "aliases: []\ntags: []\nnone: null\nblank: ''\nfull: [a, b]\n\
+             status: {status}\nowner: {owner}"
+        )
+    };
+    let merges = merge_both_ways(
+        &doc("open", "nobody"),
+        &doc("closed", "nobody"),
+        &doc("open", "alice"),
+    );
+    for merged in merges {
+        assert_eq!(merged["aliases"], Value::Sequence(vec![]));
+        assert_eq!(merged["tags"], Value::Sequence(vec![]));
+        assert_eq!(merged, yaml(&doc("closed", "alice")));
+    }
+
+    let valid = doc("open", "nobody");
+    assert!(merge_frontmatter(&valid, "aliases: [", &valid).is_err());
+    assert!(merge_frontmatter(&valid, &valid, "aliases: [").is_err());
+}
+
+#[test]
+fn merge_leaves_an_empty_sequence_after_the_final_item_is_removed() {
+    let doc = |aliases: &str, tags: &str, owner: &str| {
+        format!("aliases: {aliases}\ntags: {tags}\nowner: {owner}")
+    };
+    // Each row: ancestor lists, one side's lists, the other side's lists.
+    for (base, a, b) in [
+        // One side removes the only item.
+        (["[x]", "[t]"], ["[]", "[]"], ["[x]", "[t]"]),
+        // Both sides remove it.
+        (["[x]", "[t]"], ["[]", "[]"], ["[]", "[]"]),
+        // One side removes every one of several items.
+        (["[x, y]", "[t, u]"], ["[]", "[]"], ["[x, y]", "[t, u]"]),
+    ] {
+        let merges = merge_both_ways(
+            &doc(base[0], base[1], "nobody"),
+            &doc(a[0], a[1], "nobody"),
+            &doc(b[0], b[1], "alice"),
+        );
+        for merged in merges {
+            assert_eq!(merged, yaml(&doc("[]", "[]", "alice")), "{base:?}");
+        }
+    }
+}
