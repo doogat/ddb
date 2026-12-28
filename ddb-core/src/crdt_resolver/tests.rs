@@ -4,6 +4,8 @@ use crate::hlc::Hlc;
 use crate::parser;
 use crate::types::ConflictFile;
 
+mod value_types;
+
 #[test]
 fn frontmatter_different_fields() {
     let ancestor = "title: Original\ndate: 2026-01-01";
@@ -639,130 +641,4 @@ fn merge_frontmatter_is_byte_identical_on_re_resolution() {
 
     assert_eq!(yaml_a, yaml_b);
     assert_eq!(bytes_a, bytes_b);
-}
-
-// --- value types across a frontmatter merge ---
-
-fn yaml(text: &str) -> serde_yaml::Value {
-    serde_yaml::from_str(text).unwrap_or_else(|e| panic!("invalid YAML: {e}\n{text}"))
-}
-
-/// Merge with the two edits in both roles, so neither side is favoured.
-fn merge_both_ways(ancestor: &str, a: &str, b: &str) -> [serde_yaml::Value; 2] {
-    [(a, b), (b, a)].map(|(ours, theirs)| {
-        let (merged, _) = merge_frontmatter(ancestor, ours, theirs).unwrap();
-        yaml(&merged)
-    })
-}
-
-#[test]
-fn merge_keeps_both_edits_when_the_title_needs_quotes() {
-    // `-minus` is the near miss: it is plain text without quotes.
-    for title in ["- minus", "key: value", "-minus"] {
-        let doc = |status: &str, owner: &str| {
-            format!("title: \"{title}\"\nstatus: {status}\nowner: {owner}")
-        };
-        let merges = merge_both_ways(
-            &doc("open", "nobody"),
-            &doc("closed", "nobody"),
-            &doc("open", "alice"),
-        );
-        for merged in merges {
-            assert_eq!(merged, yaml(&doc("closed", "alice")));
-            assert_eq!(merged["title"], serde_yaml::Value::from(title));
-        }
-    }
-
-    // The same title without quotes is not YAML: the merge must say so.
-    let valid = "title: \"- minus\"";
-    assert!(merge_frontmatter(valid, "title: - minus", valid).is_err());
-}
-
-#[test]
-fn merge_keeps_null_and_number_types() {
-    let ancestor = "title: Base\ndue: null\ncount: 42\nratio: 1.5\nrank: 7";
-    let retitled = "title: Edited\ndue: null\ncount: 42\nratio: 1.5\nrank: 7";
-    let reranked = "title: Base\ndue: null\ncount: 42\nratio: 1.5\nrank: 8";
-
-    for merged in merge_both_ways(ancestor, retitled, reranked) {
-        assert_eq!(merged["title"], serde_yaml::Value::from("Edited"));
-        assert_eq!(merged.get("due"), Some(&serde_yaml::Value::Null));
-        assert_eq!(merged["count"], serde_yaml::Value::from(42));
-        assert_eq!(merged["ratio"], serde_yaml::Value::from(1.5));
-        assert_eq!(merged["rank"], serde_yaml::Value::from(8));
-    }
-}
-
-#[test]
-fn merge_keeps_nested_structures_and_the_text_null() {
-    let doc = |version: u32, owner: &str| {
-        format!(
-            r#"title: "null"
-type: typedef
-version: {version}
-owner: {owner}
-columns:
-  - name: email
-    required: true
-    default: null
-  - name: "123"
-    required: false
-    max: 123
-unique_together:
-  - [email, region]
-  - [region, "123"]
-attachments:
-  - name: a.png
-    size: 10
-  - name: b.png
-    size: 20
-code: "123"
-flag: true
-flag_text: "true"
-nothing: null
-tilde: "~"
-mixed: [123, "123"]
-nul_text: "\0yaml:null""#
-        )
-    };
-    let merges = merge_both_ways(&doc(1, "nobody"), &doc(2, "nobody"), &doc(1, "alice"));
-
-    for merged in merges {
-        assert_eq!(merged["title"], serde_yaml::Value::from("null"));
-        assert_eq!(merged["code"], serde_yaml::Value::from("123"));
-        assert_eq!(merged["mixed"][0], serde_yaml::Value::from(123));
-        assert_eq!(merged["mixed"][1], serde_yaml::Value::from("123"));
-        assert_eq!(merged["nul_text"], serde_yaml::Value::from("\0yaml:null"));
-        // Every other value, and nothing dropped or added.
-        assert_eq!(merged, yaml(&doc(2, "alice")));
-    }
-}
-
-#[test]
-fn merge_ignores_quoting_in_text_fields() {
-    for key in ["title", "id", "date", "type"] {
-        let ancestor = format!("{key}: \"123\"\ncode: 123\ntags:\n  - \"7\"\n  - keep");
-        // Quoting only in the text fields, but a real type change in `code`.
-        let requoted = format!("{key}: 123\ncode: \"123\"\ntags:\n  - 7\n  - keep");
-        // `70` is a new tag that only shares a prefix with `7`.
-        let edited = format!("{key}: Renamed\ncode: 123\ntags:\n  - \"7\"\n  - keep\n  - \"70\"");
-
-        for merged in merge_both_ways(&ancestor, &requoted, &edited) {
-            assert_eq!(merged[key], serde_yaml::Value::from("Renamed"), "{key}");
-            assert_eq!(merged["code"], serde_yaml::Value::from("123"));
-
-            // A tag reads as text whatever its quoting, so compare the text.
-            let mut tags: Vec<String> = merged["tags"]
-                .as_sequence()
-                .unwrap()
-                .iter()
-                .map(|tag| match tag {
-                    serde_yaml::Value::Number(n) => n.to_string(),
-                    other => other.as_str().unwrap().to_string(),
-                })
-                .collect();
-            tags.sort();
-            assert_eq!(tags, ["7", "70", "keep"]);
-        }
-    }
 }
