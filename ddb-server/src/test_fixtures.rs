@@ -36,9 +36,11 @@ pub(crate) fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
+/// Write and stage `content` byte for byte: Git for Windows sets
+/// `core.autocrlf`, which would turn CRLF into LF on `add`.
 pub(crate) fn stage(dir: &Path, path: &str, content: &str) {
     std::fs::write(dir.join(path), content).unwrap();
-    git(dir, &["add", "--", path]);
+    git(dir, &["-c", "core.autocrlf=false", "add", "--", path]);
 }
 
 /// Commit each `(id, content)` as `ddb/<id>.md`, all in one commit.
