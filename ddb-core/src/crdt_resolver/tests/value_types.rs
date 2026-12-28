@@ -406,3 +406,71 @@ fn merge_keeps_source_text_beside_a_collection_value() {
         assert!(tags.contains(&Value::from("0x1F")), "{tags:?}");
     }
 }
+
+/// Resolve a conflicted file with the two edits in both roles. Each result is
+/// the parsed tags and the frontmatter of a file the parser accepted.
+fn resolve_both_ways(ancestor: &str, a: &str, b: &str) -> [(Vec<String>, Value); 2] {
+    let file = |frontmatter: &str| format!("---\n{frontmatter}\n---\nBody.");
+    [(a, b), (b, a)].map(|(ours, theirs)| {
+        let conflict = crate::types::ConflictFile {
+            path: "ddb/20260226120000.md".into(),
+            ancestor: Some(file(ancestor)),
+            ours: file(ours),
+            theirs: file(theirs),
+            ours_hlc: None,
+            theirs_hlc: None,
+            ours_blob_oid: None,
+            theirs_blob_oid: None,
+        };
+        let resolved = crate::crdt_resolver::resolve_conflicts(vec![conflict], None).unwrap();
+        assert_eq!(resolved.len(), 1);
+        assert_eq!(resolved[0].path, "ddb/20260226120000.md");
+        let content = &resolved[0].content;
+        let parsed = crate::parser::parse(content, &resolved[0].path)
+            .unwrap_or_else(|e| panic!("{e}\n{content}"));
+        let frontmatter = content.split("---\n").nth(1).unwrap();
+        (parsed.meta.tags, yaml(frontmatter))
+    })
+}
+
+#[test]
+fn conflict_merge_reads_an_unchanged_empty_tags_key_as_no_tags() {
+    // `subtags` is the near miss: its items are not tags and must stay.
+    for [old, new, owner] in [["Base", "Edited", "alice"], ["Draft", "Final", "bob"]] {
+        let doc = |tags: &str, title: &str, owner: &str| {
+            format!("title: {title}\n{tags}\nsubtags: [x, y]\nowner: {owner}")
+        };
+        // The second key holds tags, so they must stay.
+        for (tags, expected) in [("tags:", &[][..]), ("tags: [t, u]", &["t", "u"][..])] {
+            let merges = resolve_both_ways(
+                &doc(tags, old, "nobody"),
+                &doc(tags, new, "nobody"),
+                &doc(tags, old, owner),
+            );
+            for (mut got, merged) in merges {
+                got.sort();
+                assert_eq!(got, expected, "{tags}");
+                assert_eq!(merged["title"], Value::from(new));
+                assert_eq!(merged["owner"], Value::from(owner));
+                assert_eq!(merged["subtags"], yaml("[x, y]"));
+            }
+        }
+    }
+}
+
+#[test]
+fn conflict_merge_reads_a_bare_tags_key_left_by_removing_every_tag_as_no_tags() {
+    for (tags, owner) in [("tags: [alpha]", "alice"), ("tags:\n  - t\n  - u", "bob")] {
+        let doc = |tags: &str, owner: &str| format!("title: Base\n{tags}\nowner: {owner}");
+        let merges = resolve_both_ways(
+            &doc(tags, "nobody"),
+            &doc("tags:", "nobody"),
+            &doc(tags, owner),
+        );
+        for (got, merged) in merges {
+            assert!(got.is_empty(), "{tags}: {got:?}");
+            assert_eq!(merged["title"], Value::from("Base"));
+            assert_eq!(merged["owner"], Value::from(owner));
+        }
+    }
+}
