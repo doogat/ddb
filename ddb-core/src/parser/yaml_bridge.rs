@@ -90,20 +90,38 @@ pub(super) fn to_serde_yaml(v: &Value) -> serde_yaml::Value {
     }
 }
 
-/// Quote a YAML string value if it contains special characters.
+/// Quote a YAML string value unless the plain form reads back unchanged.
 pub(crate) fn yaml_quote(s: &str) -> String {
-    if s.contains(':')
-        || s.contains('[')
-        || s.contains(']')
-        || s.contains('{')
-        || s.contains('}')
-        || s.contains('#')
-        || s.contains("[[")
+    // Chars that must not appear raw, even inside quotes.
+    let needs_escape = |c: char| {
+        c.is_control()
+            || matches!(
+                c,
+                '\u{2028}' | '\u{2029}' | '\u{FEFF}' | '\u{FFFE}' | '\u{FFFF}'
+            )
+    };
+
+    if !s.contains([':', '[', ']', '{', '}', '#'])
+        && !s.contains(needs_escape)
+        && matches!(serde_yaml::from_str::<Option<String>>(s), Ok(Some(ref r)) if r == s)
     {
-        format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
-    } else {
-        s.to_string()
+        return s.to_string();
     }
+
+    let mut out = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if needs_escape(c) => out.push_str(&format!("\\u{:04X}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 /// Serialize a YAML value as a frontmatter field, handling complex types (sequences, mappings)

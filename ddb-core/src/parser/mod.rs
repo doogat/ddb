@@ -30,8 +30,16 @@ pub fn serialize(doogat: &crate::types::ParsedDoogat) -> String {
     if let Some(ref id) = doogat.meta.id {
         out.push_str(&format!("id: {}\n", id.0));
     }
+    // An empty title or type stays bare so that it reads back as absent.
+    let quote_non_empty = |s: &str| {
+        if s.is_empty() {
+            String::new()
+        } else {
+            yaml_quote(s)
+        }
+    };
     if let Some(ref title) = doogat.meta.title {
-        out.push_str(&format!("title: {}\n", yaml_quote(title)));
+        out.push_str(&format!("title: {}\n", quote_non_empty(title)));
     }
     if let Some(ref date) = doogat.meta.date {
         out.push_str(&format!("date: {date}\n"));
@@ -43,7 +51,7 @@ pub fn serialize(doogat: &crate::types::ParsedDoogat) -> String {
         }
     }
     if let Some(ref t) = doogat.meta.doogat_type {
-        out.push_str(&format!("type: {}\n", yaml_quote(t)));
+        out.push_str(&format!("type: {}\n", quote_non_empty(t)));
     }
 
     // Extract publish/processed from extras in canonical position

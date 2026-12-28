@@ -67,6 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **parser**: a title, tag or type that YAML reads differently (for example `@home`, `- minus`, `null` or a leading space) is now quoted, so the write no longer fails, hides the document or changes the text.
 - **sql**: `ALTER TABLE ... RENAME COLUMN` on a column with a `UNIQUE` constraint keeps the constraint under the new name; before, the table showed one row only until the constraint was dropped.
 - **index**: a document that another process commits during a full index rebuild no longer stays invisible until its next edit.
 - **sql**: `ALTER TABLE ... ADD UNIQUE`, raw or from a schema apply, checks the values that the documents hold, so duplicates under a new, renamed or not yet indexed key fail with `UNIQUE_VIOLATION` before any commit instead of dropping a row from the index. In a transaction, `COMMIT` checks the added constraint again against the final data. After `ADD UNIQUE` in the same transaction, a table rename or drop fails, and so does a rename or drop of a constrained column. (PRD 00252)
