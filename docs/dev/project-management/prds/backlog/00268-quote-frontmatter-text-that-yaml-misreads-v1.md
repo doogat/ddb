@@ -2,7 +2,6 @@
 catchup: force
 default_model: sonnet
 model_tier_rationale: one function with the rule given and tried; one exception in the merge writer; each rule has a named test
-eligibility: git rev-parse -q --verify refs/tags/v0.2.8
 ---
 
 # Quote frontmatter text that YAML misreads
