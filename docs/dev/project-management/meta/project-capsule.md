@@ -143,6 +143,8 @@ Numeric order = autopilot execution order (memory `project_ddb_growth_roadmap`);
 
 ## Related context
 
+2026-12-28 (00268 resume): engram not queried this run (autopilot catchup probe skips it). Task restore not run; state.json holds the tasks.
+
 2026-12-26 (topic `Harden unique_together Evolution Before Release`): self-hits in 00252 and its test file `ddb-core/src/service/unique_evolution_tests.rs:1-36` (0.016), plus `tests/e2e/schema_apply.rs:546-620` (0.016, the existing CLI test of ADD UNIQUE over duplicates). No outside prior art. `engram status --scope portfolio` exits 1: code stale=161, prd stale=12.
 
 2026-12-26 (topic `Route read and delete through the app contract`): self-hits in 00175's own PRD, plus 00192 (`:36-43`, 0.016, NoSQL CRUD parity, owns the NoSQL delete) and hold stub 00213 (`:12-19`, 0.016, skip warnings on read verbs). No outside prior art. Index not refreshed this run (hits still name the old `hold/` path).
