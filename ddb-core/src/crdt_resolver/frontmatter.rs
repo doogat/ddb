@@ -319,11 +319,11 @@ fn value_to_text(value: &serde_yaml::Value, is_text_field: bool) -> Result<Strin
     let marked = match value {
         Value::String(s) => {
             s.starts_with('\0')
-                || !is_text_field
-                    && matches!(
-                        serde_yaml::from_str(s),
-                        Ok(Value::Bool(_) | Value::Number(_))
-                    )
+                || match serde_yaml::from_str(s) {
+                    Ok(Value::Null) => true,
+                    Ok(Value::Bool(_) | Value::Number(_)) => !is_text_field,
+                    _ => false,
+                }
         }
         Value::Bool(_) | Value::Number(_) => false,
         _ => true,
@@ -335,6 +335,7 @@ fn value_to_text(value: &serde_yaml::Value, is_text_field: bool) -> Result<Strin
     }
 }
 
+/// Write `value` as the one-entry YAML mapping `{key: value}`.
 fn yaml_entry(key: &str, value: serde_yaml::Value) -> Result<String> {
     let entry = serde_yaml::Mapping::from_iter([(key.into(), value)]);
     Ok(serde_yaml::to_string(&entry)?)
