@@ -1162,3 +1162,13 @@
 {"id":"0e94e41f","kind":"pat","task":"3","queued_at":1798462047,"prompt_bytes":11626}
 {"id":"0e94e41f","ended_at":1798462067,"elapsed_s":20,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1798463929,"phase":"review","prd":"00268-quote-frontmatter-text-that-yaml-misreads-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798463955,"phase":"review","prd":"00268-quote-frontmatter-text-that-yaml-misreads-v1.md"}
+{"id":"cfaee177","kind":"bob","task":"review-00268-c1-20261228","queued_at":1798464029,"prompt_bytes":13532}
+{"id":"95dbc9f8","kind":"carl","task":"review-00268-c1-20261228","queued_at":1798464029,"prompt_bytes":6603}
+{"id":"9a3cada6","kind":"carl","task":"review-00268-c1-20261228","queued_at":1798464643,"detail":"retry of 95dbc9f8"}
+{"id":"cfaee177","ended_at":1798464652,"elapsed_s":623,"outcome":"ok","detail":null}
+{"id":"95dbc9f8","ended_at":1798464652,"elapsed_s":623,"outcome":"error","detail":"exit 1"}
+{"id":"9a3cada6","ended_at":1798464667,"elapsed_s":24,"outcome":"error","detail":"retry: exit 1"}
+{"id":"cfaee177","ended_at":1798464721,"elapsed_s":692,"outcome":"ok","detail":null}
+{"id":"9a3cada6","ended_at":1798464721,"elapsed_s":78,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798464732,"phase":"review","prd":"00268-quote-frontmatter-text-that-yaml-misreads-v1.md"}

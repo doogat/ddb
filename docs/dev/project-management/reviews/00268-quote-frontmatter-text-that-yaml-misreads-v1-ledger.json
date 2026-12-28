@@ -1,0 +1,58 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The convergence test accepts either typed result for `43` against `\"43\"`. The old implementation collapses both to the same number and satisfies the assertion. Add a case where one side changes only the type and the other edits an unrelated field. Assert the exact resulting type.",
+    "file": "ddb-core/src/crdt_resolver/tests/value_types.rs:87",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The saved-document test checks only keys. It passes when the stored values lose their types. Assert that the saved scalar representations distinguish null from `\"null\"` and a number from its text equivalent.",
+    "file": "ddb-core/src/crdt_resolver/tests/value_types.rs:168",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`value_to_text` matches the same value twice to compute and consume `marked`. Use one match with a guarded string arm, a number/boolean arm and a marked fallback. Preserve error propagation.",
+    "file": "ddb-core/src/crdt_resolver/frontmatter.rs:319",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The new marker path explicitly supports tagged YAML values but has no regression case. Add a tagged scalar and tagged mapping to the nested-value fixture and assert their tags and contents survive both merge directions.",
+    "file": "ddb-core/src/crdt_resolver/tests/value_types.rs:102",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Two devices that change the same typedef column now get two columns with the same name, because a mapping item is an opaque set element; the edited column also moves after the untouched ones. Reproduced. The pre-change code was worse (columns became strings), but the result is still a broken schema, and no test edits one item on both sides",
+    "file": "ddb-core/src/crdt_resolver/frontmatter.rs:274",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "`serialize` is over the 50-line limit and grew from 56 to 64 lines; move the `quote_non_empty` closure to a named function beside `yaml_quote`",
+    "file": "ddb-core/src/parser/mod.rs:26",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The unchanged-byte and null/number compatibility tests intentionally pass against the old implementation. The design explicitly requires preservation of these behaviors.",
+    "file": "ddb-core/src/crdt_resolver/tests/value_types.rs:51",
+    "reason": "single-voice"
+  }
+]
