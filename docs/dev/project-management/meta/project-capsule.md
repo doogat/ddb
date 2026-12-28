@@ -63,7 +63,12 @@ Generated: 2026-12-26 (00252 build, task 3; full catchup). Older architecture an
 
 ## Active Work
 
-### Current (2026-12-26)
+### Current (2026-12-28)
+
+- [ ] 00268 quote-frontmatter-text-that-yaml-misreads (in `wip/`, batch 202612281313; runs before release v0.2.8). Touches `parser/yaml_bridge.rs::yaml_quote` and `crdt_resolver/frontmatter.rs::map_to_yaml`. Other backlog PRDs stay gated on tag v0.2.8.
+- GitHub 2026-12-28: 0 issues, 0 PRs, 782 commits since v0.2.7. Nightly 52094406743 (47ca278) failed on windows-full `ddb-server --lib`; commit 8520752 addresses it, not yet confirmed by CI.
+
+#### Earlier (2026-12-26)
 
 - [x] 00186 offline-sdl-export-and-capability-handshake-v1 (2 cycles, in `done/`). Open HIGH: `ddb schema sdl` commits a migration in a non-ddb git repo (hold stub 00256).
 - [x] 00175 route-read-delete-through-contract-v1 (2 cycles, in `done/`). One MEDIUM deferred: typedef names can collide with fixed GraphQL types.

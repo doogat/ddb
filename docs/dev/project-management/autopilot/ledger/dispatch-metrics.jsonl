@@ -1136,3 +1136,11 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1798299046,"phase":"done","prd":"00252-harden-unique-together-evolution-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798299061,"phase":"done","prd":"00252-harden-unique-together-evolution-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798299098,"phase":"done","prd":"00252-harden-unique-together-evolution-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798460010,"phase":"build","prd":"00268-quote-frontmatter-text-that-yaml-misreads-v1.md"}
+{"id":"c7d139e2","kind":"tess","task":"1","queued_at":1798460606,"prompt_bytes":31421}
+{"id":"c7d139e2","ended_at":1798460698,"elapsed_s":92,"outcome":"ok","detail":null}
+{"id":"0386c38d","kind":"ivan","task":"1","queued_at":1798460721,"prompt_bytes":9140}
+{"id":"0386c38d","ended_at":1798460766,"elapsed_s":45,"outcome":"ok","detail":null}
+{"id":"5e5a098e","kind":"pat","task":"1","queued_at":1798460803,"prompt_bytes":14789}
+{"id":"5e5a098e","ended_at":1798460844,"elapsed_s":41,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798460907,"phase":"build","prd":"00268-quote-frontmatter-text-that-yaml-misreads-v1.md"}
