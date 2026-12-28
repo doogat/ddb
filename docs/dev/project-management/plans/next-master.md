@@ -140,7 +140,8 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Why: 4 critical and 3 high findings, reproduced, and no PRD covers them (`audit-results/agoge-2026-12-28.md`). Documents or edits are lost.
   Do: `/create-prd`. One PRD for 1 and the last step of this plan (raw keys, `date`), one for 2 and 5 (the same loop in `sync_manager/mod.rs`), one each for 3, 4, 6 and 7. Give each the `eligibility:` line of the other PRDs.
   Finding 4 changes the documented merge rule of `docs/src/guide/sync.md`: ask the user for that rule first.
-  Order: not before 2027-01-03 10:00 (weekly Claude limit), and before the next start of the loop. Not a condition of v0.2.8: the sync faults 2 and 5 are in v0.2.7 too, the others were not compared.
+  Order: not before 2027-01-03 10:00 (weekly Claude limit), and before the next start of the loop. Not a condition of v0.2.8: none of the seven is new.
+  Compared 2026-12-28 with one script on v0.2.7 (built from the tag) and on the build of PRD 00268: 1, 2, 3, 4 and 6 give the same damage. 7 takes the same time (100 children: 6.1 s and 5.9 s, debug builds; the `/health` stall was not measured on v0.2.7). 5 is reproduced on v0.2.7.
   Security is not tested: the security lane stopped on 2026-12-25 and on 2026-12-28.
 - [ ] Land the git2 0.22 upgrade on master (waiting for the release v0.2.8)
   Wait check: `git rev-parse -q --verify refs/tags/v0.2.8`
