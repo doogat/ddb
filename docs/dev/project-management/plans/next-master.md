@@ -118,7 +118,7 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Cause: Git for Windows turned CRLF into LF when the test fixture staged its file. ddb is correct. Fixed in 8520752; the failure was reproduced on macOS with `core.autocrlf=true` and is gone with the fix.
   Nightly 52287318039 (2026-12-28, 11:40 UTC) started on 47ca278, before the fix, so the same test fails again. Do not read it as a new defect.
   To save a day, the user can start one: `gh workflow run Nightly --repo doogat/ddb --ref master`. It replaces the run on the old commit (`cancel-in-progress`). The agent token gets HTTP 403.
-  The first nightly on 8520752 or later decides. GitHub starts the schedule late (about 10:00 UTC on the last days).
+  PRD 00268 is done (2026-12-28). The first nightly on the commit "ci(release): publish when the validation was skipped" or later decides. GitHub starts the schedule late (about 10:00 UTC on the last days).
   If the job gets no runner in three more runs, decide on another runner label for `macos-full` in `.github/workflows/full-validation.yml`. Optional, by the user: `gh run rerun <run id> --repo doogat/ddb --failed` (the agent token cannot start runs).
   Order: the release needs a validated commit.
 - [ ] Cut v0.2.8 with dev/bin/release (waiting for a green nightly)
@@ -136,6 +136,12 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Do: `dev/bin/release patch`. It needs a clean tree and runs the performance thresholds first.
   The release includes 428b6da: the macOS files link OpenSSL statically. Before it, the macOS download started only on a host with Homebrew `openssl@3`. The release job checks the links with `otool -L`.
   After the release and the step "Land the git2 0.22 upgrade": start the loop again (`autoclaude`, by the user). The tag opens the gate of the other backlog PRDs.
+- [ ] Write PRDs for findings 1 to 7 of the product check of 2026-12-28
+  Why: 4 critical and 3 high findings, reproduced, and no PRD covers them (`audit-results/agoge-2026-12-28.md`). Documents or edits are lost.
+  Do: `/create-prd`. One PRD for 1 and the last step of this plan (raw keys, `date`), one for 2 and 5 (the same loop in `sync_manager/mod.rs`), one each for 3, 4, 6 and 7. Give each the `eligibility:` line of the other PRDs.
+  Finding 4 changes the documented merge rule of `docs/src/guide/sync.md`: ask the user for that rule first.
+  Order: not before 2027-01-03 10:00 (weekly Claude limit), and before the next start of the loop. Not a condition of v0.2.8: the sync faults 2 and 5 are in v0.2.7 too, the others were not compared.
+  Security is not tested: the security lane stopped on 2026-12-25 and on 2026-12-28.
 - [ ] Land the git2 0.22 upgrade on master (waiting for the release v0.2.8)
   Wait check: `git rev-parse -q --verify refs/tags/v0.2.8`
   Why: git2 0.22.0 is released and fixes RUSTSEC-2026-0706. Found 2026-12-23: the advisory (issued 2026-12-22, unsound, `DiffBinaryFile::data()`) stopped the "Dependency policy" step of the Test workflow, so clippy and the tests did not run in CI for 00b108d. Since e1cb3aa one ignore entry in `deny.toml` covers it.
