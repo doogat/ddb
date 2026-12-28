@@ -54,5 +54,77 @@
     "issue": "The unchanged-byte and null/number compatibility tests intentionally pass against the old implementation. The design explicitly requires preservation of these behaviors.",
     "file": "ddb-core/src/crdt_resolver/tests/value_types.rs:51",
     "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟠",
+    "issue": "The new `SourceText` visitor strips explicit YAML tags from tagged scalars. For `title: !custom example`, `is_scalar` accepts the tagged value and replaces the entire value with a string. Preserve `Value::Tagged` and apply source-text recovery only to untagged numbers and booleans. Add a regression test for tagged titles and tag items.",
+    "file": "ddb-core/src/crdt_resolver/frontmatter.rs:296",
+    "reason": "refuted by probe: parse_frontmatter reads a tagged title, type or tag item as plain text, so every ddb write drops the YAML tag with or without a merge"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "🟡",
+    "issue": "Outside the PRD's title/tag/type scope, same failure: frontmatter keys are written raw. `ddb update <id> --set '@x=1'` commits `@x: '1'`, returns a YAML error, and the document is then \"not found\". The merge writer also writes keys raw (frontmatter.rs:444 and :463), so a key such as \"a: b\" makes the merge fail.",
+    "file": "ddb-core/src/parser/yaml_bridge.rs:142",
+    "reason": "outside the PRD scope (title, tag, type); reproduced: a raw key hides the document, so it needs its own PRD"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "⚪",
+    "issue": "Outside the PRD's title/tag/type scope: `date` is still written unquoted. With a user column named `date`, SQL INSERT of '@x' fails with a YAML error and '# x' is silently stored as empty. A merged quoted date such as \"- x\" yields unreadable output, so the sync falls back to the last writer.",
+    "file": "ddb-core/src/parser/mod.rs:45",
+    "reason": "outside the PRD scope (title, tag, type); reproduced: a raw date fails the insert or stores empty text"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The new scalar writer quotes canonical `title: true` and `title: 123` in `merge_frontmatter`, contrary to the specified unchanged-byte rule. Retain `yaml_quote` for canonical spellings and test the merged YAML bytes directly.",
+    "file": "ddb-core/src/crdt_resolver/frontmatter.rs:436",
+    "reason": "single-voice; probe: the saved file keeps true and 123 unquoted"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The quoting-only merge test covers `1.10` and `0x1F` but omits the requested `1e3` and `True` cases. Add both to the table against a real rename.",
+    "file": "ddb-core/src/crdt_resolver/tests/value_types.rs:283",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The collection preservation test would pass if the visitor deleted `date: [x]` and the nested tag `[a]`. Compare the complete expected mapping, including both collections and the owner edit.",
+    "file": "ddb-core/src/crdt_resolver/tests/value_types.rs:397",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The aggregate e2e run had two failures that passed individually. Compare the failing test names and assertions in the `444498b` run with the two `integration_title_quotes` scenarios to establish whether this rework is implicated.",
+    "file": "N/A",
+    "reason": "single-voice; the session log names a REST setup failure and a failed HTTP request, not the title-quote scenarios"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "\"A merge keeps the type of a value\" holds only inside `merge_frontmatter`. The sync output is re-serialized, so null becomes '', 42 becomes 42.0, and 12345678901234567 becomes 1.2345678901234568e16 (digits lost). CHANGELOG.md:71 names the null and float cases but not the precision loss.",
+    "file": "ddb-core/src/crdt_resolver/frontmatter.rs:82",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The quoting tests now live in their own module as requested. The parent test file still exceeds 800 lines because of pre-existing tests. Splitting those tests is outside this incremental rework.",
+    "file": "ddb-core/src/parser/tests.rs:1313",
+    "reason": "single-voice"
   }
 ]
