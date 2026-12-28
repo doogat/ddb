@@ -1,0 +1,553 @@
+{
+  "phase": "done",
+  "next_phase": "",
+  "schema_version": 1,
+  "batch": {
+    "skips": [
+      {
+        "prd": "00187-idempotent-upsert-return-existing-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00188-ephemeral-serve-test-mode-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00189-rust-typedef-codegen-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00190-close-read-freshness-hole-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00191-ffi-git-sync-mobile-replica-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00192-nosql-http-full-crud-parity-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00193-pgwire-ffi-conformance-legs-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00194-ffi-bindings-ci-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00195-guard-batch-rmw-lost-updates-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00196-route-sql-dml-through-write-pipeline-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00197-derive-transport-renders-from-core-types-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00198-verify-zone-default-null-write-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00199-prune-dead-abstractions-and-hygiene-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00205-index-eviction-by-indexed-identity-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00247-migrate-chrono-to-jiff-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00248-rebuild-lock-waiter-reindexes-incrementally-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00253-ffi-field-value-json-form-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00254-anchor-frontmatter-opening-delimiter-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00255-stop-git-auto-maintenance-in-bundle-import-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00260-commit-new-documents-only-under-free-ids-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00261-merge-typedefs-by-column-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00262-bound-sync-and-reindex-cost-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00263-keep-or-reject-each-written-field-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00264-round-trip-body-column-values-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00265-finish-column-drop-and-rename-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00266-stop-unrequested-writes-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00267-show-every-row-under-a-unique-constraint-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T12:13:17Z"
+      },
+      {
+        "prd": "00187-idempotent-upsert-return-existing-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00188-ephemeral-serve-test-mode-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00189-rust-typedef-codegen-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00190-close-read-freshness-hole-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00191-ffi-git-sync-mobile-replica-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00192-nosql-http-full-crud-parity-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00193-pgwire-ffi-conformance-legs-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00194-ffi-bindings-ci-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00195-guard-batch-rmw-lost-updates-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00196-route-sql-dml-through-write-pipeline-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00197-derive-transport-renders-from-core-types-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00198-verify-zone-default-null-write-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00199-prune-dead-abstractions-and-hygiene-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00205-index-eviction-by-indexed-identity-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00247-migrate-chrono-to-jiff-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00248-rebuild-lock-waiter-reindexes-incrementally-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00253-ffi-field-value-json-form-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00254-anchor-frontmatter-opening-delimiter-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00255-stop-git-auto-maintenance-in-bundle-import-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00260-commit-new-documents-only-under-free-ids-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00261-merge-typedefs-by-column-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00262-bound-sync-and-reindex-cost-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00263-keep-or-reject-each-written-field-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00264-round-trip-body-column-values-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00265-finish-column-drop-and-rename-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00266-stop-unrequested-writes-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00267-show-every-row-under-a-unique-constraint-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      },
+      {
+        "prd": "00269-search-literal-words-and-or-between-filters-v1.md",
+        "command": "git rev-parse -q --verify refs/tags/v0.2.8",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-28T14:54:27Z"
+      }
+    ],
+    "id": "202612281313",
+    "mode": "autopilot",
+    "completed_prds": [
+      {
+        "filename": "00268-quote-frontmatter-text-that-yaml-misreads-v1.md",
+        "cycles": 2,
+        "autonomous_decisions": 7,
+        "escalated_decisions": 0,
+        "tasks_completed": 7,
+        "tasks_total": 7,
+        "lane": "full",
+        "lane_reason": "design",
+        "lane_effective": "full",
+        "lane_escalated": null
+      }
+    ],
+    "plugin_versions": {
+      "aegis@buvis-plugins": "0.6.0",
+      "warden@buvis-plugins": "0.14.3"
+    },
+    "catchup_completed_at": "2026-12-28T12:30:00Z",
+    "catchup_head_sha": "1fb3c34",
+    "parks_consecutive": 0
+  },
+  "prd_budget_since": "2026-12-28T12:13:30Z",
+  "prd": "00268-quote-frontmatter-text-that-yaml-misreads-v1.md",
+  "catchup_mode": "force",
+  "design_mode": "run",
+  "doubt_reviewer": "codex",
+  "consensus_engine": "legacy",
+  "session_model": "sonnet",
+  "rework_cap": 2,
+  "lane": "full",
+  "lane_reason": "design",
+  "lane_effective": "full",
+  "catchup_probe": {
+    "batch_id": "202612281313",
+    "gh": "ok",
+    "engram": "absent",
+    "checked_at": "2026-12-28T12:13:49Z"
+  },
+  "design_doc": "docs/dev/project-management/designs/00268-quote-frontmatter-text-that-yaml-misreads-v1-design.md",
+  "autonomous_decisions": [
+    {
+      "type": "design",
+      "label": "autonomous",
+      "issue": "Stricter quoting alone would let a merge turn nested YAML into strings and lose types",
+      "action": "Merge marks non-text and ambiguous values with a private marker; text fields ignore quoting; U+FFFE/U+FFFF escaped; empty title/type keep their bytes",
+      "reason": "Keeps value types across merges; the last review fix is pinned by a test but was not re-reviewed",
+      "cycle": 0,
+      "severity": "high"
+    },
+    {
+      "cycle": 1,
+      "issue": "A conflicted sync rewrites number-like or bool-like titles, types and tags that no side edited: `1.10` to `1.1`, `1e3` (in the PRD read-back list) to `1000.0`, `True` to `true`, `+5` to `5`, `0x1F` to `31`. `serialize` writes these unquoted, so `value_to_text` sees a Number or Bool and re-formats it, and `\"1.10\"` against `1.10` still counts as an edit. Reproduced; the pre-change code does the same, but the new docs and CHANGELOG say it is fixed. Fix: take the text fields (`id`, `title`, `date`, `type`, items of `tags`) from a typed String parse, which keeps the source text, and add `1.10`, `1e3` and `True` merge cases for unrelated edits and for quoting-only changes",
+      "severity": "high",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "cycle": 1,
+      "issue": "A marked tag makes the writer reinterpret every other tag as typed YAML. `tags: [\"null\", \"TRUE\", \"true\"]` becomes a list containing two identical booleans, and a quoted tag `\"1.10\"` becomes 1.1. Construct unmarked tag items as `Value::String` and test that all three original strings survive",
+      "severity": "high",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "cycle": 1,
+      "issue": "An empty list loses its type in a merge: `aliases: []` comes out of `merge_frontmatter` as `aliases:` (null) and out of `resolve_conflicts` as `aliases: ''`. This breaks the PRD must-have \"A merge keeps the type of a value\" (reproduced, also on the pre-change code). Fix: write `key: []` for an empty list, and test an unchanged empty list and removal of the final item",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "cycle": 1,
+      "issue": "The sync entry says a merge keeps null and number types and \"a sync no longer changes it\", but the sync path (`resolve_conflicts`, then `parse_frontmatter` and `serialize`) still writes `due: null` as `due: ''` and `count: 43` as `count: 43.0` (reproduced; the conversion at ddb-core/src/parser/yaml_bridge.rs:73 predates this diff). The new merge tests stop at `merge_frontmatter`, so they miss it. Narrow the CHANGELOG claim or fix the conversion and test through `resolve_conflicts` DECIDED: narrow the claim. Scope the CHANGELOG sync entry, and the 'Values keep their type' line in docs/src/technical/crdt-resolver.md, to what the merge step does; say that the write after the merge still stores null as empty text and a number as a float, as every ddb write does. Do not change `from_serde_yaml` or the public `Value` type.",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "cycle": 1,
+      "issue": "The test file is 1420 lines, over the 800-line limit, and grew by 107; move the quoting tests to a submodule, as was done with `crdt_resolver/tests/value_types.rs`",
+      "severity": "low",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "cycle": 2,
+      "issue": "The changelog says a conflict no longer falls back to the last writer for the whole file, but it still does for two reproduced inputs. (a) An empty `tags:` key, which the parser reads as no tags: the merge writes `tags: null` and `parse_frontmatter` rejects that (\"expected a sequence\"). (b) A title, tag or type that is an integer beyond 64 bits, for example 18446744073709551616: `merge_frontmatter` fails with \"invalid type: integer as u128\". Fix: read a null `tags` as an empty list in `yaml_to_map`, test an unchanged empty `tags:` and one side that removes every tag and leaves `tags:`, both through `resolve_conflicts`, and limit the changelog statement to fallback caused by the values it lists",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    }
+  ],
+  "tasks": [],
+  "tasks_total": 0,
+  "work_start_sha": "c9cad0d2c8497936a76c204de42f0fa1281b229f",
+  "repo_root": "/Users/bob/git/src/github.com/doogat/ddb",
+  "tasks_completed": 0,
+  "contract_card": "step: 00268 converged at cycle 2; tail sweep task 7 done (ba32de0) | invariants: no further review cycle; test gate green at ba32de0: 2370 passed, 0 failed (verify exit 3, no record written), clippy +1.89.0 and build clean | next: finalize (phase done), references/phase-done.md",
+  "review_lenses": {
+    "consensus": "done",
+    "blind": "done",
+    "doubt": "done",
+    "ui": "failed",
+    "fable": "lost"
+  },
+  "rework_task_ids": [
+    "7"
+  ],
+  "doubts_rubric_verdicts": [
+    {
+      "rule_id": "D1",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D2",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D3",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D4",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D5",
+      "verdict": "pass"
+    }
+  ],
+  "applied_review_batches": [
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00268-quote-frontmatter-text-that-yaml-misreads-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00268-quote-frontmatter-text-that-yaml-misreads-v1-review-2.md::decision-gate",
+    "/Users/bob/git/src/github.com/doogat/ddb/docs/dev/project-management/reviews/00268-quote-frontmatter-text-that-yaml-misreads-v1-review-2.md::tail-sweep"
+  ],
+  "cycle": 2,
+  "deferred_decisions": [
+    {
+      "cycle": 2,
+      "issue": "Outside the PRD's title/tag/type scope, same failure: frontmatter keys are written raw. `ddb update <id> --set '@x=1'` commits `@x: '1'`, returns a YAML error, and the document is then \"not found\". The merge writer also writes keys raw (frontmatter.rs:444 and :463), so a key such as \"a: b\" makes the merge fail.",
+      "severity": "\ud83d\udfe1",
+      "file": "ddb-core/src/parser/yaml_bridge.rs:142",
+      "action": "deferred",
+      "reason": "deferred by review-close"
+    },
+    {
+      "cycle": 2,
+      "issue": "Outside the PRD's title/tag/type scope: `date` is still written unquoted. With a user column named `date`, SQL INSERT of '@x' fails with a YAML error and '# x' is silently stored as empty. A merged quoted date such as \"- x\" yields unreadable output, so the sync falls back to the last writer.",
+      "severity": "\u26aa",
+      "file": "ddb-core/src/parser/mod.rs:45",
+      "action": "deferred",
+      "reason": "deferred by review-close"
+    }
+  ],
+  "phases_completed": [
+    "review"
+  ]
+}

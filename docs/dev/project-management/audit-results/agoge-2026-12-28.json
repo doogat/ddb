@@ -1,0 +1,27 @@
+{
+  "fixture": "ddb",
+  "authorization": {"route": "invocation", "source": "autoclaude-drain"},
+  "target_integrity": {"status": "unchanged", "violations": [], "touched": []},
+  "findings": [
+    {"domain": "journey", "severity": "CRITICAL", "status": "verified", "lanes": ["wendy"], "title": "A field named title, date, tags or id reports an error, commits anyway and leaves the document unreadable", "paths": ["ddb-core/src/service/update.rs", "ddb-core/src/service/create.rs", "ddb-core/src/parser/yaml_bridge.rs"]},
+    {"domain": "integration", "severity": "CRITICAL", "status": "verified", "lanes": ["heidi"], "title": "One unreadable document in a sync discards the other device's edits in every conflicting document", "paths": ["ddb-core/src/sync_manager/mod.rs", "ddb-core/src/crdt_resolver/frontmatter.rs"]},
+    {"domain": "journey", "severity": "CRITICAL", "status": "verified", "lanes": ["walter"], "title": "DELETE FROM one table destroys a document that was changed to another type", "paths": ["ddb-core/src/service/update.rs", "ddb-core/src/sql_engine/delete.rs"]},
+    {"domain": "journey", "severity": "CRITICAL", "status": "verified", "lanes": ["walter"], "title": "Two devices editing the same TEXT or DATE column get spliced values after sync", "paths": ["ddb-core/src/crdt_resolver/body.rs", "docs/src/guide/sync.md"]},
+    {"domain": "integration", "severity": "HIGH", "status": "verified", "lanes": ["heidi"], "title": "The first conflicting document's merge strategy is applied to all conflicts", "paths": ["ddb-core/src/sync_manager/mod.rs"]},
+    {"domain": "journey", "severity": "HIGH", "status": "verified", "lanes": ["walter"], "title": "ddb rename breaks every link to the renamed document", "paths": ["ddb-core/src/git_ops/rename.rs", "ddb-core/src/indexer/graph/links.rs"]},
+    {"domain": "performance", "severity": "HIGH", "status": "verified", "lanes": ["peggy"], "title": "A CASCADE delete takes about 63 ms per child and stalls server writes and /health", "paths": ["ddb-core/src/service/delete.rs", "ddb-core/src/nosql.rs"]},
+    {"domain": "integration", "severity": "MEDIUM", "status": "verified", "lanes": ["walter", "heidi", "judy", "wendy"], "title": "ADD UNIQUE is refused inside any multi-statement request", "paths": ["ddb-core/src/sql_engine/mod.rs", "ddb-core/src/sql_engine/ddl/unique_ops.rs", "docs/src/technical/sql-engine.md", "CHANGELOG.md"]},
+    {"domain": "release", "severity": "MEDIUM", "status": "unverified", "lanes": ["wendy"], "title": "A release tag on a validated commit would likely publish no release", "paths": [".github/workflows/release.yml"]},
+    {"domain": "release", "severity": "MEDIUM", "status": "verified", "lanes": ["wendy"], "title": "v0.2.8 is not release-ready: the last Nightly is red on Windows", "paths": ["ddb-server/src/read_pool.rs", "ddb-server/tests/render_sdl_freshness.rs"]},
+    {"domain": "release", "severity": "MEDIUM", "status": "mocked", "lanes": ["heidi"], "title": "The changelog says a stalled remote fails but CLI sync hangs", "paths": ["CHANGELOG.md"]},
+    {"domain": "ux", "severity": "LOW", "status": "verified", "lanes": ["judy"], "title": "A failed executeBatch does not say which statement failed", "paths": ["ddb-server/src/schema/mutations/"]},
+    {"domain": "ux", "severity": "LOW", "status": "verified", "lanes": ["judy"], "title": "REST errors do not match the documented error format", "paths": ["ddb-server/src/rest.rs", "docs/src/technical/rest-api.md"]},
+    {"domain": "journey", "severity": "LOW", "status": "verified", "lanes": ["walter"], "title": "Attaching a second file with the same name silently replaces the first", "paths": ["ddb-core/src/attachments.rs"]},
+    {"domain": "journey", "severity": "LOW", "status": "verified", "lanes": ["walter"], "title": "Deleting a document leaves its attached files in the repository", "paths": ["ddb-core/src/service/delete.rs", "ddb-core/src/attachments.rs"]},
+    {"domain": "journey", "severity": "LOW", "status": "verified", "lanes": ["walter"], "title": "A case-only column rename is refused as column already exists", "paths": ["ddb-core/src/sql_engine/ddl/rename.rs"]},
+    {"domain": "journey", "severity": "LOW", "status": "verified", "lanes": ["walter"], "title": "The indexer doc names the wrong sequence field", "paths": ["docs/src/technical/indexer.md"]},
+    {"domain": "performance", "severity": "LOW", "status": "verified", "lanes": ["peggy"], "title": "Conflict sync time grows about with the square of the frontmatter key count", "paths": ["ddb-core/src/crdt_resolver/frontmatter.rs"]},
+    {"domain": "release", "severity": "LOW", "status": "unverified", "downgraded": "claimed verified; evidence read the code and no run told the two rules apart", "lanes": ["wendy"], "title": "The merge doc says a failed merge keeps the local copy but the code picks the last writer", "paths": ["docs/src/technical/crdt-resolver.md"]},
+    {"domain": "integration", "severity": "LOW", "status": "unverified", "lanes": ["peggy"], "title": "Records deleted through SQL may stay readable over NoSQL", "paths": ["ddb-core/src/service/delete.rs", "ddb-core/src/nosql.rs"]}
+  ]
+}
