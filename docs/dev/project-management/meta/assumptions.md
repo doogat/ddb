@@ -30,3 +30,8 @@
 ## 6: [D1] parser/tests.rs (rework cycle 1)
 
 - Open (Pat, LOW): `parser/tests.rs` is still about 1315 lines, over the 800-line limit, from content older than this PRD.
+
+## 7: [D2] Tail sweep: crdt_resolver/frontmatter.rs
+
+- The empty-`tags:` tests check only that the parser reads no tags, not how the merge writes them.
+- `ConflictFile` comes from `crate::types`; the resolved file keeps the input path.
