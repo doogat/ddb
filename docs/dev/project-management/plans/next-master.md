@@ -110,6 +110,8 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Test runs 51951804758 and 51968633018 on those commits are red with `NotFound`: a full rebuild recorded a commit that landed during it as indexed. Fixed in ae7e5f4, with a test that failed on the old code.
   Nightly 52094406743 (2026-12-27, 10:23 UTC) is red: one Windows test, `get_doogat_returns_the_stored_file_and_its_parsed_doogat`. All other jobs and Windows tests passed, `macos-full` too.
   Cause: Git for Windows turned CRLF into LF when the test fixture staged its file. ddb is correct. Fixed in 8520752; the failure was reproduced on macOS with `core.autocrlf=true` and is gone with the fix.
+  Nightly 52287318039 (2026-12-28, 11:40 UTC) started on 47ca278, before the fix, so the same test fails again. Do not read it as a new defect.
+  To save a day, the user can start one: `gh workflow run Nightly --repo doogat/ddb --ref master`. It replaces the run on the old commit (`cancel-in-progress`). The agent token gets HTTP 403.
   The first nightly on 8520752 or later decides. GitHub starts the schedule late (about 10:00 UTC on the last days).
   If the job gets no runner in three more runs, decide on another runner label for `macos-full` in `.github/workflows/full-validation.yml`. Optional, by the user: `gh run rerun <run id> --repo doogat/ddb --failed` (the agent token cannot start runs).
   Order: the release needs a validated commit.
@@ -164,6 +166,7 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
 - [ ] Run PRD 00254 anchor-frontmatter-opening-delimiter
   Hold stub 00207, the horizontal-rule case only. Saved 2026-12-23 (5ead45e), scope: repo. The discovery review step was skipped on purpose.
   A trial run with the new rule showed that one test changes, the pinned one. The trial change is not in the tree.
+  Extended 2026-12-28 (1c14d32): an indented `---` inside a value no longer closes the block. Today such a value loses its end and the fields after it, and the next edit writes that loss to the file.
   Since 2026-12-24 the loop skips this PRD until the tag v0.2.8 exists (eligibility gate, 0e39203).
 - [x] Decide: when to cut the release v0.2.8
   The last release is v0.2.7 (2026-07-17). The standing policy is one release for each phase; jink takes ddb from releases only.
