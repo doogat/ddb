@@ -118,7 +118,7 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Cause: Git for Windows turned CRLF into LF when the test fixture staged its file. ddb is correct. Fixed in 8520752; the failure was reproduced on macOS with `core.autocrlf=true` and is gone with the fix.
   Nightly 52287318039 (2026-12-28, 11:40 UTC) started on 47ca278, before the fix, so the same test fails again. Do not read it as a new defect.
   To save a day, the user can start one: `gh workflow run Nightly --repo doogat/ddb --ref master`. It replaces the run on the old commit (`cancel-in-progress`). The agent token gets HTTP 403.
-  PRD 00268 is done (2026-12-28). The first nightly on the commit "ci(release): publish when the validation was skipped" or later decides. GitHub starts the schedule late (about 10:00 UTC on the last days).
+  PRD 00268 is done (2026-12-28). The first nightly on the commit "ops(release): publish when the validation was skipped" or later decides. GitHub starts the schedule late (about 10:00 UTC on the last days).
   If the job gets no runner in three more runs, decide on another runner label for `macos-full` in `.github/workflows/full-validation.yml`. Optional, by the user: `gh run rerun <run id> --repo doogat/ddb --failed` (the agent token cannot start runs).
   Order: the release needs a validated commit.
 - [ ] Cut v0.2.8 with dev/bin/release (waiting for a green nightly)
