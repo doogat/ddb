@@ -33,6 +33,8 @@ If `resolve_conflicts` fails, `SyncManager` falls back to ours-wins (keeping loc
 
 1. Convert each YAML string to `BTreeMap<String, FmValue>` where `FmValue` is either `Scalar(String)` or `List(Vec<String>)`
    - YAML sequences (e.g. tags) are preserved as `FmValue::List` for element-level merge
+   - Values keep their type through the merge. When plain text would lose the type (null, a nested list or mapping, text that looks like null, a number or a bool), the merge text holds marked YAML, and step 6 restores the value from it
+   - The text fields `id`, `title`, `date`, `type` and the items of `tags` read number-like and bool-like strings as text, so `"123"` equals `123` there
 2. Create an Automerge document with the ancestor map — scalars as Automerge values, lists as Automerge Lists
 3. Fork for "ours": apply the diff (additions, changes, deletions) from ancestor → ours
    - List diffs use set semantics: added items are appended, removed items are deleted

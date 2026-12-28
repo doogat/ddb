@@ -55,6 +55,7 @@ mod integration_structured_fields_input;
 mod integration_sync;
 mod integration_sync_decoupling;
 mod integration_tags_filter;
+mod integration_title_quotes;
 mod integration_typed_write_cli;
 mod integration_typed_write_polish;
 mod integration_update_bin;

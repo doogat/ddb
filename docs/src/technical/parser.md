@@ -126,7 +126,13 @@ Produces Markdown with canonical field ordering in frontmatter:
 
 ### Quoting Rules
 
-Values containing `:`, `[`, `]`, `{`, `}`, `#`, or `[[` are double-quoted with proper escaping.
+Text is written without quotes only when all of these are true:
+
+- It has none of `: [ ] { } #`.
+- It has no control character, and none of U+2028, U+2029, U+FEFF, U+FFFE and U+FFFF.
+- YAML reads it back as the same text.
+
+All other text is double-quoted, with `\\`, `\"`, `\n`, `\r`, `\t` and `\uXXXX` escapes. An empty `title` or `type` is written empty.
 
 ### Reference Section
 
