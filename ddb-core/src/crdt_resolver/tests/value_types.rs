@@ -392,3 +392,17 @@ fn merge_leaves_an_empty_sequence_after_the_final_item_is_removed() {
         }
     }
 }
+
+#[test]
+fn merge_keeps_source_text_beside_a_collection_value() {
+    let doc = |owner: &str| {
+        format!("title: 1.10\ndate: [x]\ntype: True\ntags: [1.10, [a], 0x1F]\nowner: {owner}")
+    };
+    for merged in merge_both_ways(&doc("nobody"), &doc("nobody"), &doc("alice")) {
+        assert_eq!(merged["title"], Value::from("1.10"));
+        assert_eq!(merged["type"], Value::from("True"));
+        let tags = merged["tags"].as_sequence().unwrap();
+        assert!(tags.contains(&Value::from("1.10")), "{tags:?}");
+        assert!(tags.contains(&Value::from("0x1F")), "{tags:?}");
+    }
+}

@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
 use automerge::{transaction::Transactable, AutoCommit, ObjType, ReadDoc};
+use serde::de::{DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
+use serde::{Deserialize, Deserializer};
 use sha2::{Digest, Sha256};
 
 use super::append_log::resolve_append_log;
@@ -283,44 +285,88 @@ fn merge_list_fields(
     result
 }
 
-/// The text fields as written: a typed `String` target keeps `1.10`, which [`serde_yaml::Value`]
-/// reads as `1.1`.
-#[derive(Default, serde::Deserialize)]
-struct ScalarText {
-    id: Option<String>,
-    title: Option<String>,
-    date: Option<String>,
-    r#type: Option<String>,
+/// The fields the parser reads as strings.
+fn is_text_key(key: &str) -> bool {
+    matches!(key, "id" | "title" | "date" | "type")
 }
 
-#[derive(Default, serde::Deserialize)]
-struct TagText {
-    tags: Option<Vec<Option<String>>>,
-}
-
-/// Replace the non-null text fields of `m` with their source text.
-fn keep_source_text(yaml: &str, m: &mut serde_yaml::Mapping) {
+fn is_scalar(value: &serde_yaml::Value) -> bool {
     use serde_yaml::Value;
-    // A typed parse fails only when a text field holds a collection (or `tags` is not a list
-    // of scalars). There is no source text to keep then.
-    let scalars: ScalarText = serde_yaml::from_str(yaml).unwrap_or_default();
-    let tags: TagText = serde_yaml::from_str(yaml).unwrap_or_default();
-    for (key, text) in [
-        ("id", scalars.id),
-        ("title", scalars.title),
-        ("date", scalars.date),
-        ("type", scalars.r#type),
-    ] {
-        if let (Some(value), Some(text)) = (m.get_mut(key), text) {
-            *value = Value::String(text);
-        }
+    match value {
+        Value::Tagged(tagged) => is_scalar(&tagged.value),
+        Value::Bool(_) | Value::Number(_) | Value::String(_) => true,
+        _ => false,
     }
-    if let (Some(Value::Sequence(seq)), Some(texts)) = (m.get_mut("tags"), tags.tags) {
-        for (value, text) in seq.iter_mut().zip(texts) {
-            if let Some(text) = text {
-                *value = Value::String(text);
+}
+
+/// Replaces a parsed scalar with its source text: a typed `String` target keeps `1.10`, which
+/// [`serde_yaml::Value`] reads as `1.1`. A null or a collection stays as parsed.
+struct SourceText<'a>(&'a mut serde_yaml::Value);
+
+impl<'de> DeserializeSeed<'de> for SourceText<'_> {
+    type Value = ();
+
+    fn deserialize<D: Deserializer<'de>>(self, d: D) -> std::result::Result<(), D::Error> {
+        if is_scalar(self.0) {
+            *self.0 = serde_yaml::Value::String(String::deserialize(d)?);
+        } else {
+            IgnoredAny::deserialize(d)?;
+        }
+        Ok(())
+    }
+}
+
+/// Applies [`SourceText`] to each item of the `tags` list.
+struct TagsText<'a>(&'a mut Vec<serde_yaml::Value>);
+
+impl<'de> DeserializeSeed<'de> for TagsText<'_> {
+    type Value = ();
+
+    fn deserialize<D: Deserializer<'de>>(self, d: D) -> std::result::Result<(), D::Error> {
+        d.deserialize_seq(self)
+    }
+}
+
+impl<'de> Visitor<'de> for TagsText<'_> {
+    type Value = ();
+
+    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("a sequence")
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> std::result::Result<(), A::Error> {
+        for item in self.0 {
+            seq.next_element_seed(SourceText(item))?;
+        }
+        Ok(())
+    }
+}
+
+/// Applies [`SourceText`] to the text fields of the frontmatter mapping, one entry at a time.
+struct FieldsText<'a>(&'a mut serde_yaml::Mapping);
+
+impl<'de> Visitor<'de> for FieldsText<'_> {
+    type Value = ();
+
+    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("a mapping")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> std::result::Result<(), A::Error> {
+        while let Some(key) = map.next_key::<serde_yaml::Value>()? {
+            match (key.as_str(), self.0.get_mut(&key)) {
+                (Some(name), Some(value)) if is_text_key(name) => {
+                    map.next_value_seed(SourceText(value))?
+                }
+                (Some("tags"), Some(serde_yaml::Value::Sequence(seq))) => {
+                    map.next_value_seed(TagsText(seq))?
+                }
+                _ => {
+                    map.next_value::<IgnoredAny>()?;
+                }
             }
         }
+        Ok(())
     }
 }
 
@@ -331,7 +377,7 @@ fn yaml_to_map(yaml: &str) -> Result<BTreeMap<String, FmValue>> {
     let value: serde_yaml::Value = serde_yaml::from_str(yaml)?;
     let mut map = BTreeMap::new();
     if let serde_yaml::Value::Mapping(mut m) = value {
-        keep_source_text(yaml, &mut m);
+        serde_yaml::Deserializer::from_str(yaml).deserialize_map(FieldsText(&mut m))?;
         for (k, v) in m {
             let key = match k {
                 serde_yaml::Value::String(s) => s,
@@ -343,10 +389,7 @@ fn yaml_to_map(yaml: &str) -> Result<BTreeMap<String, FmValue>> {
                         .map(|item| value_to_text(item, key == "tags"))
                         .collect::<Result<_>>()?,
                 ),
-                other => {
-                    let is_text_field = matches!(key.as_str(), "id" | "title" | "date" | "type");
-                    FmValue::Scalar(value_to_text(other, is_text_field)?)
-                }
+                other => FmValue::Scalar(value_to_text(other, is_text_key(&key))?),
             };
             map.insert(key, val);
         }
@@ -389,6 +432,15 @@ fn map_to_yaml(map: &BTreeMap<String, FmValue>) -> Result<String> {
         match v {
             FmValue::Scalar(s) => match s.strip_prefix(YAML_MARKER) {
                 Some(yaml) => out.push_str(&yaml_entry(k, serde_yaml::from_str(yaml)?)?),
+                // Unmarked number or boolean text in a text field is text: quote it.
+                None if is_text_key(k)
+                    && matches!(
+                        serde_yaml::from_str(s),
+                        Ok(serde_yaml::Value::Bool(_) | serde_yaml::Value::Number(_))
+                    ) =>
+                {
+                    out.push_str(&yaml_entry(k, serde_yaml::Value::String(s.clone()))?)
+                }
                 None => out.push_str(&format!("{k}: {}\n", crate::parser::yaml_quote(s))),
             },
             // Serialized as a whole: tags stay strings, and an empty list is written as `[]`.
