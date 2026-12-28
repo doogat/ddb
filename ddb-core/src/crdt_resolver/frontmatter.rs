@@ -283,13 +283,55 @@ fn merge_list_fields(
     result
 }
 
+/// The text fields as written: a typed `String` target keeps `1.10`, which [`serde_yaml::Value`]
+/// reads as `1.1`.
+#[derive(Default, serde::Deserialize)]
+struct ScalarText {
+    id: Option<String>,
+    title: Option<String>,
+    date: Option<String>,
+    r#type: Option<String>,
+}
+
+#[derive(Default, serde::Deserialize)]
+struct TagText {
+    tags: Option<Vec<Option<String>>>,
+}
+
+/// Replace the non-null text fields of `m` with their source text.
+fn keep_source_text(yaml: &str, m: &mut serde_yaml::Mapping) {
+    use serde_yaml::Value;
+    // A typed parse fails only when a text field holds a collection (or `tags` is not a list
+    // of scalars). There is no source text to keep then.
+    let scalars: ScalarText = serde_yaml::from_str(yaml).unwrap_or_default();
+    let tags: TagText = serde_yaml::from_str(yaml).unwrap_or_default();
+    for (key, text) in [
+        ("id", scalars.id),
+        ("title", scalars.title),
+        ("date", scalars.date),
+        ("type", scalars.r#type),
+    ] {
+        if let (Some(value), Some(text)) = (m.get_mut(key), text) {
+            *value = Value::String(text);
+        }
+    }
+    if let (Some(Value::Sequence(seq)), Some(texts)) = (m.get_mut("tags"), tags.tags) {
+        for (value, text) in seq.iter_mut().zip(texts) {
+            if let Some(text) = text {
+                *value = Value::String(text);
+            }
+        }
+    }
+}
+
 fn yaml_to_map(yaml: &str) -> Result<BTreeMap<String, FmValue>> {
     if yaml.trim().is_empty() {
         return Ok(BTreeMap::new());
     }
     let value: serde_yaml::Value = serde_yaml::from_str(yaml)?;
     let mut map = BTreeMap::new();
-    if let serde_yaml::Value::Mapping(m) = value {
+    if let serde_yaml::Value::Mapping(mut m) = value {
+        keep_source_text(yaml, &mut m);
         for (k, v) in m {
             let key = match k {
                 serde_yaml::Value::String(s) => s,
@@ -349,11 +391,17 @@ fn map_to_yaml(map: &BTreeMap<String, FmValue>) -> Result<String> {
                 Some(yaml) => out.push_str(&yaml_entry(k, serde_yaml::from_str(yaml)?)?),
                 None => out.push_str(&format!("{k}: {}\n", crate::parser::yaml_quote(s))),
             },
-            FmValue::List(items) if items.iter().any(|i| i.starts_with(YAML_MARKER)) => {
+            // Serialized as a whole: tags stay strings, and an empty list is written as `[]`.
+            FmValue::List(items)
+                if k == "tags"
+                    || items.is_empty()
+                    || items.iter().any(|i| i.starts_with(YAML_MARKER)) =>
+            {
                 let mut seq = Vec::new();
                 for item in items {
                     seq.push(match item.strip_prefix(YAML_MARKER) {
                         Some(yaml) => serde_yaml::from_str(yaml)?,
+                        None if k == "tags" => serde_yaml::Value::String(item.clone()),
                         None => serde_yaml::from_str(&crate::parser::yaml_quote(item))?,
                     });
                 }
