@@ -389,6 +389,8 @@ fn yaml_to_map(yaml: &str) -> Result<BTreeMap<String, FmValue>> {
                         .map(|item| value_to_text(item, key == "tags"))
                         .collect::<Result<_>>()?,
                 ),
+                // A bare `tags:` key is what removing every tag leaves behind: no tags.
+                serde_yaml::Value::Null if key == "tags" => FmValue::List(Vec::new()),
                 other => FmValue::Scalar(value_to_text(other, is_text_key(&key))?),
             };
             map.insert(key, val);
