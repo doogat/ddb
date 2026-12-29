@@ -140,6 +140,7 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Measured 2026-12-25 10:25: the same test failed two more Test runs (51755776748 on abc898d, 51757531794 on 81fa0a6; 642 passed, 1 failed). That is 3 of the 9 Test runs since 2026-12-24.
   Measured 2026-12-25 13:08 CET: the Test run on 9956580 passed, so 3 of the 10 completed Test runs since 2026-12-24 failed on this test.
   Measured 2026-12-26: 4 of the 12 completed Test runs since 2026-12-24 failed on this test. The newest is run 51782356592 on fc8482b.
+  Measured 2026-12-29: the Test runs on bf41fec (52492918935) and 130cfe9 (52493701519) failed on this test only (690 passed, 1 failed; `error: sql: no such table: _ddb_fts`). The e2e job of nightly 52507765322 passed on 130cfe9.
   State 2026-12-26: 00175, 00186, 00250, 00251 and 00252 are done. A green nightly on the release commit is the open condition.
   Hold stubs 00258 and 00259 (high, index drops a duplicate row) are not release conditions of the 2026-12-24 decision. PRD 00267 covers them after the release.
   The release includes c09df0d: a rename of a column with a UNIQUE constraint left one visible row in the table. Found 2026-12-26 during the check of the two stubs.
