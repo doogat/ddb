@@ -106,8 +106,8 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Decided by the maintainer on 2026-12-28: this repair goes into v0.2.8. Its `eligibility:` line is deleted. All other backlog PRDs still wait for the tag v0.2.8.
   Do: `autoclaude` in this repository. No commits here while the loop runs. Push master after the loop.
   Order: before the nightly check, because the nightly must be green on a commit that contains this repair. Do not cut v0.2.8 before this PRD is in `prds/done/`.
->>> - [ ] Check that the nightly is green on master (waiting for the scheduled nightly)
-  Wait check: `gh api repos/doogat/ddb/commits/master/status --jq ".statuses[] | select(.state == \"success\") | .context" | rg -q full-validation/passed`
+>>> - [ ] Check that the nightly is green on master (waiting for a macOS runner)
+  Wait check: `for c in master 130cfe9f35b4fbf10727546c08feab5ab085e9ab; do gh api repos/doogat/ddb/commits/$c/status --jq ".statuses[] | select(.state == \"success\") | .context" | rg -q full-validation/passed && exit 0; done; exit 1`
   Nightly 51306610353 (2026-12-23) and 51565850129 (2026-12-24), both on 5b83de5: `macos-full` was cancelled after 15 minutes with no step.
   Annotation: "The job was not acquired by Runner of type hosted even after multiple attempts" and a GitHub notice on macOS arm64 capacity. It is not a ddb defect. On 2026-12-22 the same job waited 10 minutes and then ran.
   Effect: `mark-validated` is skipped, so the nightly stays red and runs again each night.
@@ -119,15 +119,20 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Nightly 52287318039 (2026-12-28, 11:40 UTC) ran on 47ca278, before the fix, so the same test fails again. Its log, read 2026-12-29, shows two more faults.
   Fault 2: three `render_sdl_freshness` tests failed on Windows. `delete .ddb` got OS error 32 (file in use). The same commit passed them on 2026-12-27, so it is a timing fault of the test.
   Cause, read from code: `render_sdl` starts two actor threads that are not joined, so they close the index a moment after it returns. `ddb schema` exits after the call, so the product has no fault.
-  Repaired in bf41fec: the test helper retries the delete for 30 s. The nine tests pass on macOS. Not proven on Windows: the first Windows nightly on bf41fec or later decides.
+  Repaired in bf41fec: the test helper retries the delete for 30 s. The nine tests pass on macOS. Proven on Windows 2026-12-29: `windows-full` of nightly 52507765322 passed (63 minutes), with both test repairs.
   Fault 3: `macos-full` got no runner again (cancelled after 15 minutes, the same annotation). It is run 2 of the "three more runs" below.
   To save a day, the user can start one: `gh workflow run Nightly --repo doogat/ddb --ref master`. It replaces the run on the old commit (`cancel-in-progress`). The agent token gets HTTP 403.
   PRD 00268 is done (2026-12-28). The first nightly on the commit "ops(release): publish when the validation was skipped" or later decides. GitHub starts the schedule late (about 10:00 UTC on the last days).
   Since 2026-12-29 the deciding nightly is the first one on bf41fec or later: it has both Windows test repairs.
   If the job gets no runner in three more runs, decide on another runner label for `macos-full` in `.github/workflows/full-validation.yml`. Optional, by the user: `gh run rerun <run id> --repo doogat/ddb --failed` (the agent token cannot start runs).
+  Nightly 52507765322 (2026-12-29, 11:09 UTC, on 130cfe9): each job passed but `macos-full`, which got no runner again. It is run 3 of 3.
+  Decided 2026-12-29: no other runner label. The new workflow `rerun-without-runner.yml` reruns the failed jobs of a Nightly or Release run when a job got no runner, three times at most.
+  Why: an Intel label tests another target than the released one, and no arm64 label is known to have capacity. Not proven: its first run is the next Nightly or Release run with such a job.
+  Do, by the user: `gh run rerun 52507765322 --repo doogat/ddb --failed`. It runs `macos-full` again, then `mark-validated` puts the status on 130cfe9. The agent token is refused (tried 2026-12-29).
+  The commits after 130cfe9 change only this plan and the new workflow file (`git diff --stat 130cfe9 HEAD`). So a green status on 130cfe9 meets the release condition; the release workflow validates the tag commit again.
   Order: the release needs a validated commit.
 - [ ] Cut v0.2.8 with dev/bin/release (waiting for a green nightly)
-  Wait check: `gh api repos/doogat/ddb/commits/master/status --jq ".statuses[] | select(.state == \"success\") | .context" | rg -q full-validation/passed`
+  Wait check: `for c in master 130cfe9f35b4fbf10727546c08feab5ab085e9ab; do gh api repos/doogat/ddb/commits/$c/status --jq ".statuses[] | select(.state == \"success\") | .context" | rg -q full-validation/passed && exit 0; done; exit 1`
   Decided by the maintainer on 2026-12-24. Conditions: PRD 00186 is reviewed and done; PRDs 00175, 00250, 00251 and 00252 are done; one nightly is green on the commit to release.
   The release workflow runs the full validation when the commit has no `full-validation/passed` status, so `macos-full` must get a runner (see the step "Check that the nightly is green").
   `dev/bin/release` is the only release path. jink PRD 00033 waits for 00250, 00251 and 00252, so this release unblocks it.
