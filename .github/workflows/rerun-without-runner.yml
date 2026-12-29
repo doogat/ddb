@@ -1,0 +1,35 @@
+name: Rerun jobs without a runner
+
+# GitHub cancels a job that gets no hosted runner in about 15 minutes ("The job
+# was not acquired by Runner of type hosted"). macOS arm64 capacity did this to
+# `macos-full` in 5 of the 7 nightlies up to 2026-12-29. Such a run needs only a
+# rerun of its failed jobs, so do that, three times at most.
+on:
+  workflow_run:
+    workflows: [Nightly, Release]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  rerun:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4 }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rerun the failed jobs if one of them got no runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "cancelled") | .id')
+          for id in $jobs; do
+            if gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations" --jq '.[].message' \
+              | grep -q 'not acquired by Runner'; then
+              gh run rerun "$RUN_ID" --repo "$GITHUB_REPOSITORY" --failed
+              exit 0
+            fi
+          done
+          echo "No job without a runner: nothing to rerun."
