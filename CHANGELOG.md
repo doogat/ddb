@@ -7,10 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- **indexer**: a writer that waits on the rebuild lock now catches up incrementally instead of dropping the index under concurrent writers (`no such table: _ddb_meta`).
-
 ## [0.2.8] - 2026-12-29
 
 ### Added
@@ -73,6 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **indexer**: a writer that waits on the rebuild lock now catches up incrementally instead of dropping the index under concurrent writers (`no such table: _ddb_meta`).
 - **parser**: a title, tag or type that YAML reads differently (for example `@home`, `- minus`, `null` or a leading space) is now quoted, so the write no longer fails, hides the document or changes the text.
 - **sync**: the merge step keeps the type of each frontmatter value (null, number, text that looks like one, nested list or mapping, empty list, an empty `tags:` key as no tags) and the spelling of titles, types and tags such as `1.10` or `True`, so these values no longer make a conflict fall back to the last writer for the whole file. The write after the merge still stores a null as empty text and a number as a float, as every write does.
 - **sql**: `ALTER TABLE ... RENAME COLUMN` on a column with a `UNIQUE` constraint keeps the constraint under the new name; before, the table showed one row only until the constraint was dropped.
