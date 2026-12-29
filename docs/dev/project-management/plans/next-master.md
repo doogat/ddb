@@ -106,8 +106,7 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Decided by the maintainer on 2026-12-28: this repair goes into v0.2.8. Its `eligibility:` line is deleted. All other backlog PRDs still wait for the tag v0.2.8.
   Do: `autoclaude` in this repository. No commits here while the loop runs. Push master after the loop.
   Order: before the nightly check, because the nightly must be green on a commit that contains this repair. Do not cut v0.2.8 before this PRD is in `prds/done/`.
->>> - [ ] Check that the nightly is green on master (waiting for a macOS runner)
-  Wait check: `for c in master 130cfe9f35b4fbf10727546c08feab5ab085e9ab; do gh api repos/doogat/ddb/commits/$c/status --jq ".statuses[] | select(.state == \"success\") | .context" | rg -q full-validation/passed && exit 0; done; exit 1`
+- [x] Check that the nightly is green on master
   Nightly 51306610353 (2026-12-23) and 51565850129 (2026-12-24), both on 5b83de5: `macos-full` was cancelled after 15 minutes with no step.
   Annotation: "The job was not acquired by Runner of type hosted even after multiple attempts" and a GitHub notice on macOS arm64 capacity. It is not a ddb defect. On 2026-12-22 the same job waited 10 minutes and then ran.
   Effect: `mark-validated` is skipped, so the nightly stays red and runs again each night.
@@ -131,8 +130,9 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Do, by the user: `gh run rerun 52507765322 --repo doogat/ddb --failed`. It runs `macos-full` again, then `mark-validated` puts the status on 130cfe9. The agent token is refused (tried 2026-12-29).
   The commits after 130cfe9 change only this plan and the new workflow file (`git diff --stat 130cfe9 HEAD`). So a green status on 130cfe9 meets the release condition; the release workflow validates the tag commit again.
   Order: the release needs a validated commit.
-- [ ] Cut v0.2.8 with dev/bin/release (waiting for a green nightly)
-  Wait check: `for c in master 130cfe9f35b4fbf10727546c08feab5ab085e9ab; do gh api repos/doogat/ddb/commits/$c/status --jq ".statuses[] | select(.state == \"success\") | .context" | rg -q full-validation/passed && exit 0; done; exit 1`
+  Done 2026-12-29: the user started the rerun. `macos-full` ran 55 minutes and passed (attempt 2), so nightly 52507765322 is green and 130cfe9 has the status `full-validation/passed`.
+  The rerun also shows that `gh run rerun --failed` includes a job that was cancelled for no runner. The new workflow ran on the end of the nightly and skipped, as it must for a green run.
+>>> - [ ] Cut v0.2.8 with dev/bin/release
   Decided by the maintainer on 2026-12-24. Conditions: PRD 00186 is reviewed and done; PRDs 00175, 00250, 00251 and 00252 are done; one nightly is green on the commit to release.
   The release workflow runs the full validation when the commit has no `full-validation/passed` status, so `macos-full` must get a runner (see the step "Check that the nightly is green").
   `dev/bin/release` is the only release path. jink PRD 00033 waits for 00250, 00251 and 00252, so this release unblocks it.
