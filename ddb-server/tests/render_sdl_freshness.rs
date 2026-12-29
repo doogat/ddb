@@ -205,8 +205,20 @@ fn worktree_snapshot(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 }
 
 /// Delete the derived index, leaving the state of a fresh clone.
+///
+/// The actor threads of an earlier `render_sdl` close the index a moment after
+/// it returns, and Windows refuses to delete an open file, so retry for a
+/// bounded time.
 fn drop_index(dir: &Path) {
-    std::fs::remove_dir_all(dir.join(".ddb")).expect("delete .ddb");
+    let index = dir.join(".ddb");
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    loop {
+        match std::fs::remove_dir_all(&index) {
+            Ok(()) => return,
+            Err(e) if std::time::Instant::now() >= deadline => panic!("delete .ddb: {e}"),
+            Err(_) => std::thread::sleep(Duration::from_millis(50)),
+        }
+    }
 }
 
 /// Path of the only typedef file in the repo at `dir`.
