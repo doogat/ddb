@@ -112,13 +112,18 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Annotation: "The job was not acquired by Runner of type hosted even after multiple attempts" and a GitHub notice on macOS arm64 capacity. It is not a ddb defect. On 2026-12-22 the same job waited 10 minutes and then ran.
   Effect: `mark-validated` is skipped, so the nightly stays red and runs again each night.
   Measured 2026-12-25 13:08 CET: nightly 51772077281 (9956580) is red for the same cause. The four other jobs passed (linux-clippy, linux-core, linux-e2e, windows-full). It is run 1 of the "three more runs" below.
-  Measured 2026-12-26: nightly 51932541186 (78c0d82, 10:08 UTC) is green with `macos-full`, so the runner problem is over. It does not cover the commits of PRDs 00175 and 00252.
+  Measured 2026-12-26: nightly 51932541186 (78c0d82, 10:08 UTC) is green with `macos-full`. It does not cover the commits of PRDs 00175 and 00252.
   Test runs 51951804758 and 51968633018 on those commits are red with `NotFound`: a full rebuild recorded a commit that landed during it as indexed. Fixed in ae7e5f4, with a test that failed on the old code.
   Nightly 52094406743 (2026-12-27, 10:23 UTC) is red: one Windows test, `get_doogat_returns_the_stored_file_and_its_parsed_doogat`. All other jobs and Windows tests passed, `macos-full` too.
   Cause: Git for Windows turned CRLF into LF when the test fixture staged its file. ddb is correct. Fixed in 8520752; the failure was reproduced on macOS with `core.autocrlf=true` and is gone with the fix.
-  Nightly 52287318039 (2026-12-28, 11:40 UTC) started on 47ca278, before the fix, so the same test fails again. Do not read it as a new defect.
+  Nightly 52287318039 (2026-12-28, 11:40 UTC) ran on 47ca278, before the fix, so the same test fails again. Its log, read 2026-12-29, shows two more faults.
+  Fault 2: three `render_sdl_freshness` tests failed on Windows. `delete .ddb` got OS error 32 (file in use). The same commit passed them on 2026-12-27, so it is a timing fault of the test.
+  Cause, read from code: `render_sdl` starts two actor threads that are not joined, so they close the index a moment after it returns. `ddb schema` exits after the call, so the product has no fault.
+  Repaired in bf41fec: the test helper retries the delete for 30 s. The nine tests pass on macOS. Not proven on Windows: the first Windows nightly on bf41fec or later decides.
+  Fault 3: `macos-full` got no runner again (cancelled after 15 minutes, the same annotation). It is run 2 of the "three more runs" below.
   To save a day, the user can start one: `gh workflow run Nightly --repo doogat/ddb --ref master`. It replaces the run on the old commit (`cancel-in-progress`). The agent token gets HTTP 403.
   PRD 00268 is done (2026-12-28). The first nightly on the commit "ops(release): publish when the validation was skipped" or later decides. GitHub starts the schedule late (about 10:00 UTC on the last days).
+  Since 2026-12-29 the deciding nightly is the first one on bf41fec or later: it has both Windows test repairs.
   If the job gets no runner in three more runs, decide on another runner label for `macos-full` in `.github/workflows/full-validation.yml`. Optional, by the user: `gh run rerun <run id> --repo doogat/ddb --failed` (the agent token cannot start runs).
   Order: the release needs a validated commit.
 - [ ] Cut v0.2.8 with dev/bin/release (waiting for a green nightly)
@@ -134,6 +139,9 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Hold stubs 00258 and 00259 (high, index drops a duplicate row) are not release conditions of the 2026-12-24 decision. PRD 00267 covers them after the release.
   The release includes c09df0d: a rename of a column with a UNIQUE constraint left one visible row in the table. Found 2026-12-26 during the check of the two stubs.
   Do: `dev/bin/release patch`. It needs a clean tree and runs the performance thresholds first.
+  Checked 2026-12-29 on bf41fec: `dev/bin/release --dry-run patch` gives 0.2.8, and the four threshold tests of the script pass on this host (`nfr01_`, `nfr02_`).
+  The version commit changes `CHANGELOG.md`, so the release workflow runs the full validation again, also after a green nightly (`release.yml`, job `validate`).
+  If that validation is red (no macOS runner, a flaky test), the tag exists and no release is published. Then the user runs `gh run rerun <run id> --repo doogat/ddb --failed`.
   The release includes 428b6da: the macOS files link OpenSSL statically. Before it, the macOS download started only on a host with Homebrew `openssl@3`. The release job checks the links with `otool -L`.
   After the release and the step "Land the git2 0.22 upgrade": start the loop again (`autoclaude`, by the user). The tag opens the gate of the other backlog PRDs.
 - [ ] Write PRDs for findings 1 to 7 of the product check of 2026-12-28
@@ -141,7 +149,7 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Do: `/create-prd`. One PRD for 1 and the last step of this plan (raw keys, `date`), one for 2 and 5 (the same loop in `sync_manager/mod.rs`), one each for 3, 4, 6 and 7. Give each the `eligibility:` line of the other PRDs.
   Finding 4 changes the documented merge rule of `docs/src/guide/sync.md`: ask the user for that rule first.
   Order: not before 2027-01-03 10:00 (weekly Claude limit), and before the next start of the loop. Not a condition of v0.2.8: none of the seven is new.
-  Compared 2026-12-28 with one script on v0.2.7 (built from the tag) and on the build of PRD 00268: 1, 2, 3, 4 and 6 give the same damage. 7 takes the same time (100 children: 6.1 s and 5.9 s, debug builds; the `/health` stall was not measured on v0.2.7). 5 is reproduced on v0.2.7.
+  Compared 2026-12-28 with one script on v0.2.7 (built from the tag) and on the build of PRD 00268: 1, 2, 3, 4 and 6 give the same damage. 7 takes the same time (100 children: 6.1 s and 5.9 s, debug builds; the `/health` stall was not measured on v0.2.7). 5 gives the same result on v0.2.7 and on the build of bf41fec (2026-12-29).
   Security is not tested: the security lane stopped on 2026-12-25 and on 2026-12-28.
 - [ ] Land the git2 0.22 upgrade on master (waiting for the release v0.2.8)
   Wait check: `git rev-parse -q --verify refs/tags/v0.2.8`
