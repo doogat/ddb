@@ -544,8 +544,23 @@ impl Index {
         repo: &impl DoogatSource,
     ) -> Result<crate::types::RebuildReport> {
         let _guard = Self::acquire_rebuild_lock(&self.db_dir)?;
-        if self.check_integrity()? && !self.is_stale(repo)? {
-            return Ok(crate::types::RebuildReport::default());
+        if self.check_integrity()? {
+            if !self.is_stale(repo)? {
+                return Ok(crate::types::RebuildReport::default());
+            }
+            // Intact but behind HEAD: the process we waited for already
+            // rebuilt, and other writers have committed since. Catch up
+            // incrementally. A destructive rebuild here drops tables under
+            // writers that passed their own freshness check and are mid
+            // index-write ("no such table: _ddb_meta"). Only take this branch
+            // when the diff is computable, so `incremental_reindex` cannot
+            // fall back into this (non-reentrant) lock.
+            if let Some(old_head) = self.stored_head_oid() {
+                let new_head = repo.head_oid()?.to_string();
+                if repo.diff_paths(&old_head, &new_head).is_ok() {
+                    return self.incremental_reindex(repo, &old_head, false);
+                }
+            }
         }
         self.rebuild(repo)
     }

@@ -6845,3 +6845,57 @@ fn incremental_reindex_strict_returns_err_for_a_change_set_with_a_poisoned_file(
         "a strict abort must leave the stored HEAD at old_head"
     );
 }
+
+#[test]
+fn locked_rebuild_catches_up_incrementally_when_the_index_is_intact_but_stale() {
+    // A writer that saw a transient missing table (another process mid-rebuild)
+    // lands in `locked_rebuild`. After waiting for the lock the index is intact
+    // and only behind HEAD. A destructive rebuild would drop tables under
+    // writers mid index-write; it must catch up incrementally instead.
+    let dir = tempfile::TempDir::new().unwrap();
+    let repo = GitRepo::init(dir.path()).unwrap();
+    repo.commit_file(
+        "ddb/20260401000000.md",
+        "---\nid: 20260401000000\ntitle: First\n---\nBody.",
+        "add first",
+    )
+    .unwrap();
+    let db_dir = dir.path().join(".ddb");
+    std::fs::create_dir_all(&db_dir).unwrap();
+    let idx = Index::open(&db_dir.join("index.db")).unwrap();
+    idx.rebuild(&repo).unwrap();
+    idx.conn
+        .execute(
+            "INSERT INTO _ddb_meta (key, value) VALUES ('sentinel', 'kept')",
+            [],
+        )
+        .unwrap();
+    repo.commit_file(
+        "ddb/20260401000001.md",
+        "---\nid: 20260401000001\ntitle: Second\n---\nBody.",
+        "add second",
+    )
+    .unwrap();
+
+    idx.locked_rebuild(&repo).unwrap();
+
+    let sentinel: Option<String> = idx
+        .conn
+        .query_row(
+            "SELECT value FROM _ddb_meta WHERE key = 'sentinel'",
+            [],
+            |r| r.get(0),
+        )
+        .ok();
+    assert_eq!(
+        sentinel.as_deref(),
+        Some("kept"),
+        "an intact-but-stale index was destructively rebuilt"
+    );
+    let rows: i64 = idx
+        .conn
+        .query_row("SELECT COUNT(*) FROM doogats", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(rows, 2, "the new doogat must be indexed");
+    assert!(!idx.is_stale(&repo).unwrap());
+}

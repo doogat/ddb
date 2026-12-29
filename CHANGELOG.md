@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **indexer**: a writer that waits on the rebuild lock now catches up incrementally instead of dropping the index under concurrent writers (`no such table: _ddb_meta`).
+
 ## [0.2.8] - 2026-12-29
 
 ### Added
