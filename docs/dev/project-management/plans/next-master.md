@@ -132,8 +132,7 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Order: the release needs a validated commit.
   Done 2026-12-29: the user started the rerun. `macos-full` ran 55 minutes and passed (attempt 2), so nightly 52507765322 is green and 130cfe9 has the status `full-validation/passed`.
   The rerun also shows that `gh run rerun --failed` includes a job that was cancelled for no runner. The new workflow ran on the end of the nightly and skipped, as it must for a green run.
->>> - [ ] Cut v0.2.8 with dev/bin/release (waiting for Release run 52623146890)
-  Wait check: `curl -fsS -o /dev/null https://api.github.com/repos/doogat/ddb/releases/tags/v0.2.8`
+>>> - [ ] Cut v0.2.8 with dev/bin/release
   Decided by the maintainer on 2026-12-24. Conditions: PRD 00186 is reviewed and done; PRDs 00175, 00250, 00251 and 00252 are done; one nightly is green on the commit to release.
   The release workflow runs the full validation when the commit has no `full-validation/passed` status, so `macos-full` must get a runner (see the step "Check that the nightly is green").
   `dev/bin/release` is the only release path. jink PRD 00033 waits for 00250, 00251 and 00252, so this release unblocks it.
