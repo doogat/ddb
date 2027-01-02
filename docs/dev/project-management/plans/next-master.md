@@ -132,7 +132,7 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   Order: the release needs a validated commit.
   Done 2026-12-29: the user started the rerun. `macos-full` ran 55 minutes and passed (attempt 2), so nightly 52507765322 is green and 130cfe9 has the status `full-validation/passed`.
   The rerun also shows that `gh run rerun --failed` includes a job that was cancelled for no runner. The new workflow ran on the end of the nightly and skipped, as it must for a green run.
->>> - [ ] Cut v0.2.8 with dev/bin/release
+- [x] Cut v0.2.8 with dev/bin/release
   Decided by the maintainer on 2026-12-24. Conditions: PRD 00186 is reviewed and done; PRDs 00175, 00250, 00251 and 00252 are done; one nightly is green on the commit to release.
   The release workflow runs the full validation when the commit has no `full-validation/passed` status, so `macos-full` must get a runner (see the step "Check that the nightly is green").
   `dev/bin/release` is the only release path. jink PRD 00033 waits for 00250, 00251 and 00252, so this release unblocks it.
@@ -152,8 +152,9 @@ PRD 00196: SQL writes update the NoSQL mirror, best-effort.
   After the release and the step "Land the git2 0.22 upgrade": start the loop again (`autoclaude`, by the user). The tag opens the gate of the other backlog PRDs.
   Tag pushed 2026-12-29 14:17 UTC, re-tagged 20:40 UTC at 5c0b4ab (run 52539543198 failed on a Windows index-rebuild race, fixed in f71395c): `dev/bin/release patch` made commit c291d35 ("build(ddb): bump to v0.2.8") and the tag v0.2.8. Release run 52623146890 validates the tag, builds four targets and publishes.
   If that run is red on the flaky test, the user runs `gh run rerun 52623146890 --repo doogat/ddb --failed`. A job with no runner is rerun by `rerun-without-runner.yml`.
+  Done 2026-12-29: Release run 52623146890 is green on tag v0.2.8 (re-tagged at the `ops(release)` commit after f71395c and the aarch64 Linux OpenSSL fix). GitHub release v0.2.8 has four targets with checksums.
   Do not start `autoclaude` before 2027-01-03 10:00 (weekly Claude limit, message of session t2d3 on 2026-12-28).
-- [ ] Write PRDs for findings 1 to 7 of the product check of 2026-12-28
+>>> - [ ] Write PRDs for findings 1 to 7 of the product check of 2026-12-28
   Why: 4 critical and 3 high findings, reproduced, and no PRD covers them (`audit-results/agoge-2026-12-28.md`). Documents or edits are lost.
   Do: `/create-prd`. One PRD for 1 and the last step of this plan (raw keys, `date`), one for 2 and 5 (the same loop in `sync_manager/mod.rs`), one each for 3, 4, 6 and 7. Give each the `eligibility:` line of the other PRDs.
   Finding 4 changes the documented merge rule of `docs/src/guide/sync.md`: ask the user for that rule first.
